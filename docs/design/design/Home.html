@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>blush &amp; bae — Home desktop</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&amp;family=Pinyon+Script&amp;family=Caveat:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#4A2E24}a:hover{color:#8F4F55}</style>
+</helmet>
+<div style="min-width: 1100px; background: #FFF6F4; position: relative">
+
+<div class="ann"><div class="track">
+<span>♡ free shipping above ₹799</span><span>new drop every friday, 7 pm</span><span>pay online &amp; save ₹50</span><span>custom name tumblers now live</span><span>gift wrap + handwritten note ₹49</span>
+<span>♡ free shipping above ₹799</span><span>new drop every friday, 7 pm</span><span>pay online &amp; save ₹50</span><span>custom name tumblers now live</span><span>gift wrap + handwritten note ₹49</span>
+</div></div>
+
+<header class="hdr" onMouseLeave="{{closeMenu}}">
+<div class="hdr-in">
+<nav class="nav" aria-label="Main">
+<a href="PLP.html" onMouseEnter="{{openShop}}">shop</a>
+<a href="#new" onMouseEnter="{{closeMenu}}">new in</a>
+<a href="Gifting.html" onMouseEnter="{{closeMenu}}">gifting studio</a>
+<a href="PLP.html" onMouseEnter="{{closeMenu}}">hampers &amp; bouquets</a>
+<a href="PLP.html" onMouseEnter="{{closeMenu}}" style="color: #8F4F55">under ₹499</a>
+</nav>
+<a href="#" aria-label="blush and bae home"><img src="assets/wordmark.png" alt="blush &amp; bae" style="height: 38px; display: block"></a>
+<div style="display: flex; justify-content: flex-end; align-items: center; gap: 6px">
+<button class="search" aria-label="Search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>search “name tumbler”</button>
+<a class="ico" href="#" aria-label="Account"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg></a>
+<a class="ico" href="#" aria-label="Wishlist, {{likedCount}} items"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"></path></svg><sc-if value="{{hasLiked}}" hint-placeholder-val="{{ false }}"><span class="count pink">{{likedCount}}</span></sc-if></a>
+<button class="ico" onClick="{{openBag}}" aria-label="Bag, {{bagCount}} items"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg><span class="count {{bumpClass}}">{{bagCount}}</span></button>
+</div>
+</div>
+<sc-if value="{{showMega}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 0; right: 0; top: 76px; background: #FFF6F4; border-bottom: 1px solid #F0CFCB; box-shadow: 0 30px 60px -30px rgba(143,79,85,.35); animation: drop .32s cubic-bezier(.65,0,.35,1) both">
+<div style="max-width: 1440px; margin: 0 auto; padding: 36px 48px 44px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 1.5fr; gap: 40px">
+<sc-for list="{{megaCols}}" as="col" hint-placeholder-count="4">
+<div class="rise" style="display: flex; flex-direction: column; gap: 11px; font-size: 15px; animation-delay: {{col.delay}}"><div class="eyebrow" style="margin-bottom: 4px">{{col.title}}</div><sc-for list="{{col.links}}" as="l" hint-placeholder-count="5"><a href="PLP.html">{{l}}</a></sc-for></div>
+</sc-for>
+<a class="rise" href="Gifting.html" style="position: relative; display: block; border-radius: 120px 120px 12px 12px; overflow: hidden; height: 250px; animation-delay: .14s">
+<div class="ph t3" style="position: absolute; inset: 0"></div>
+<div style="position: absolute; left: 24px; right: 24px; bottom: 22px"><div class="eyebrow">gifting studio</div><div style="font-size: 26px; font-weight: 300; letter-spacing: .04em; color: #4A2E24">build her a box, <span class="script" style="font-size: 34px">your way</span></div></div>
+</a>
+</div>
+</div>
+</sc-if>
+</header>
+
+<!-- HERO -->
+<section class="hearts-bg" style="background-color: #FFE9E8; position: relative; overflow: hidden">
+<div style="max-width: 1440px; margin: 0 auto; padding: 56px 48px 72px; display: grid; grid-template-columns: 6fr 6fr; gap: 40px; align-items: center; min-height: 700px">
+<div>
+<div class="eyebrow rise d1">♡ for her, always · drop 07</div>
+<h1 style="margin: 22px 0 0; font-weight: 300; line-height: .98; letter-spacing: .05em; color: #9C684E">
+<span class="rise d2" style="display: block; font-size: 92px">everything</span>
+<span class="rise d3" style="display: block; font-size: 92px">she <span class="script" style="font-size: 120px; letter-spacing: 0; line-height: .6">loves</span></span>
+<span class="rise d4" style="display: block; font-size: 44px; letter-spacing: .1em; margin-top: 14px; color: #7A4B37">all in one place</span>
+</h1>
+<p class="rise d4" style="margin: 26px 0 0; font-size: 18px; line-height: 1.65; color: #7A4B37; max-width: 470px">Jewellery, handbags, watches, tumblers and cute gifts, picked for the girls who notice the little things. Packed by hand, with love.</p>
+<div class="rise d5" style="display: flex; gap: 12px; margin-top: 34px">
+<a class="btn btn-dark" href="PLP.html">shop new in</a>
+<a class="btn btn-line" href="Gifting.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="1"></rect><path d="M3 13h18M12 9v12"></path><path d="M12 9c-2-4-6-4-6-1.5S9 9 12 9c3 0 6 0 6-1.5S14 5 12 9z"></path></svg>build a gift box</a>
+</div>
+<div class="rise d5" style="display: flex; gap: 26px; margin-top: 44px; font-size: 14px; color: #7A4B37">
+<span>♡ ships in 24 hrs</span><span>♡ 4.8 from 2,300+ girls</span><span>♡ visit our store</span>
+</div>
+</div>
+<div style="position: relative; height: 600px">
+<div style="position: absolute; inset: 30px 40px; border-radius: 50%; background: #FFF6F4; opacity: .7"></div>
+<img class="float" src="assets/illustration.png" alt="Blush &amp; Bae illustration: a girl holding pink flowers" style="position: absolute; left: 50%; top: 50%; width: 560px; margin-left: -280px; margin-top: -250px">
+<a class="rise d4 float" href="PDP.html" style="--r: -4deg; position: absolute; left: 0; top: 70px; background: #FFF6F4; border-radius: 16px; padding: 10px 14px 10px 10px; display: flex; gap: 10px; align-items: center; box-shadow: 0 16px 30px -18px rgba(143,79,85,.6); animation-delay: .6s"><span class="ph t2" style="width: 46px; height: 46px; border-radius: 12px; display: block"></span><span style="font-size: 13px; line-height: 1.3">pearl huggies<br><b class="price">₹649</b></span></a>
+<a class="rise d5 float" href="PDP.html" style="--r: 3deg; position: absolute; right: 0; top: 250px; background: #FFF6F4; border-radius: 16px; padding: 10px 14px 10px 10px; display: flex; gap: 10px; align-items: center; box-shadow: 0 16px 30px -18px rgba(143,79,85,.6); animation-delay: .8s, 1s"><span class="ph t3" style="width: 46px; height: 46px; border-radius: 12px; display: block"></span><span style="font-size: 13px; line-height: 1.3">name tumbler<br><b class="price">₹799</b></span></a>
+<div class="rise d5" style="position: absolute; left: 70px; bottom: 30px; background: #B67477; color: #FFF6F4; border-radius: 999px; padding: 10px 18px; font-size: 14px; transform: rotate(-3deg)"><span class="hand" style="font-size: 22px">new drop friday 7 pm ♡</span></div>
+</div>
+</div>
+</section>
+
+<!-- CATEGORY NICHES -->
+<section class="reveal" style="max-width: 1440px; margin: 0 auto; padding: 96px 48px 0">
+<div style="text-align: center"><div class="eyebrow">shop by category</div><h2 class="h2">find your <span class="script" style="font-size: 64px">little</span> thing</h2>
+<div class="orn" style="max-width: 420px; margin: 14px auto 0; font-size: 14px">♡</div></div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 20px; margin-top: 40px">
+<sc-for list="{{cats}}" as="c" hint-placeholder-count="7">
+<a class="niche" href="PLP.html"><div class="arch"><div class="ph {{c.ph}}"></div></div><div class="label">{{c.name}}</div><div class="sub">{{c.count}} pieces</div></a>
+</sc-for>
+</div>
+</section>
+
+<!-- NEW ARRIVALS -->
+<section id="new" class="reveal" style="max-width: 1440px; margin: 0 auto; padding: 96px 48px 0">
+<div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 32px">
+<div><div class="eyebrow">just landed · friday drop</div><h2 class="h2">new <span class="script" style="font-size: 64px">arrivals</span></h2></div>
+<div style="display: flex; gap: 8px"><button class="btn btn-line" aria-label="Previous" style="width: 48px; padding: 0">←</button><button class="btn btn-line" aria-label="Next" style="width: 48px; padding: 0">→</button></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px">
+<sc-for list="{{newIn}}" as="p" hint-placeholder-count="4">
+<article class="card">
+<a class="media" href="PDP.html" style="display: block"><div class="ph {{p.ph}}"></div><div class="ph alt {{p.ph2}}"><span class="lab">on model</span></div>
+<sc-if value="{{p.hasBadge}}" hint-placeholder-val="{{ true }}"><span class="badge tag">{{p.badge}}</span></sc-if>
+<sc-if value="{{p.low}}" hint-placeholder-val="{{ false }}"><span class="low">only {{p.stock}} left</span></sc-if></a>
+<button class="wish" onClick="{{p.toggleLike}}" aria-pressed="{{p.liked}}" aria-label="Save {{p.name}}"><span class="{{p.heartClass}}" style="display: flex; position: relative"><svg width="20" height="20" viewBox="0 0 24 24" fill="{{p.heartFill}}" stroke="{{p.heartStroke}}" stroke-width="1.6" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"></path></svg><sc-if value="{{p.liked}}" hint-placeholder-val="{{ false }}"><i class="petal" style="--dx: -18px; --dy: -16px"></i><i class="petal" style="--dx: 18px; --dy: -14px"></i><i class="petal" style="--dx: -20px; --dy: 10px"></i><i class="petal" style="--dx: 20px; --dy: 12px"></i><i class="petal" style="--dx: 0px; --dy: -22px"></i></sc-if></span></button>
+<button class="qa btn btn-dark btn-sm" onClick="{{p.add}}">quick add · {{p.priceText}}</button>
+<div class="info"><a class="name" href="PDP.html">{{p.name}}</a>
+<div style="display: flex; gap: 8px; align-items: baseline"><span class="price" style="font-size: 16px">{{p.priceText}}</span><sc-if value="{{p.onSale}}" hint-placeholder-val="{{ true }}"><span class="mrp">{{p.mrpText}}</span><span class="off">{{p.off}}</span></sc-if></div>
+<div style="display: flex; gap: 6px; margin-top: 4px"><sc-for list="{{p.sw}}" as="s" hint-placeholder-count="2"><span class="sw" style="background: {{s}}"></span></sc-for></div></div>
+</article>
+</sc-for>
+</div>
+</section>
+
+<!-- COLLECTIONS -->
+<section class="reveal" style="max-width: 1440px; margin: 0 auto; padding: 96px 48px 0">
+<div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 32px">
+<div><div class="eyebrow">curated aesthetics</div><h2 class="h2">pick your <span class="script" style="font-size: 64px">era</span></h2></div>
+<p style="margin: 0; max-width: 340px; font-size: 15px; line-height: 1.6; color: #7A4B37">Four moods, styled head to toe. Shop the whole vibe or one piece at a time.</p>
+</div>
+<div style="display: grid; grid-template-columns: 1.2fr 1fr 1fr; grid-template-rows: 300px 300px; gap: 16px">
+<a href="PLP.html" style="grid-row: span 2; position: relative; border-radius: 260px 260px 16px 16px; overflow: hidden; display: block"><div class="ph" style="position: absolute; inset: 0"></div><div style="position: absolute; left: 32px; bottom: 30px"><div class="eyebrow">24 pieces</div><div style="font-size: 52px; font-weight: 300; letter-spacing: .05em">coquette</div><div style="font-size: 14px; margin-top: 6px">bows, pearls &amp; blush →</div></div></a>
+<a href="PLP.html" style="position: relative; border-radius: 16px; overflow: hidden; display: block"><div class="ph t4" style="position: absolute; inset: 0"></div><div style="position: absolute; left: 24px; bottom: 22px"><div class="eyebrow">18 pieces</div><div style="font-size: 36px; font-weight: 300; letter-spacing: .05em">clean girl</div></div></a>
+<a href="PLP.html" style="position: relative; border-radius: 16px; overflow: hidden; display: block"><div class="ph dark" style="position: absolute; inset: 0"></div><div style="position: absolute; left: 24px; bottom: 22px; color: #FFF6F4"><div style="font-size: 12px; letter-spacing: .24em">21 pieces</div><div style="font-size: 36px; font-weight: 300; letter-spacing: .05em">old money</div></div></a>
+<a href="PLP.html" style="grid-column: span 2; position: relative; border-radius: 16px; overflow: hidden; display: block"><div class="ph t3" style="position: absolute; inset: 0"></div><div style="position: absolute; left: 30px; bottom: 26px"><div class="eyebrow">festive · 32 pieces</div><div style="font-size: 44px; font-weight: 300; letter-spacing: .05em">desi <span class="script" style="font-size: 58px">glam</span></div><div style="font-size: 14px; margin-top: 4px">jhumkis, potli bags &amp; gold everything →</div></div></a>
+</div>
+</section>
+
+<!-- TRENDING -->
+<section class="reveal" style="max-width: 1440px; margin: 0 auto; padding: 96px 48px 0">
+<div style="text-align: center; margin-bottom: 34px"><h2 class="h2" style="margin: 0">what everyone's <span class="script" style="font-size: 64px">adding</span></h2>
+<div role="tablist" style="display: inline-flex; gap: 6px; margin-top: 22px">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button role="tab" class="chip {{t.cls}}" aria-selected="{{t.active}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
+</div></div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 24px">
+<sc-for list="{{tabProducts}}" as="p" hint-placeholder-count="8">
+<article class="card rise" style="animation-delay: {{p.delay}}">
+<a class="media" href="PDP.html" style="display: block"><div class="ph {{p.ph}}"></div><div class="ph alt {{p.ph2}}"><span class="lab">on model</span></div>
+<sc-if value="{{p.hasBadge}}" hint-placeholder-val="{{ true }}"><span class="badge tag">{{p.badge}}</span></sc-if>
+<sc-if value="{{p.low}}" hint-placeholder-val="{{ false }}"><span class="low">only {{p.stock}} left</span></sc-if></a>
+<button class="wish" onClick="{{p.toggleLike}}" aria-pressed="{{p.liked}}" aria-label="Save {{p.name}}"><span class="{{p.heartClass}}" style="display: flex; position: relative"><svg width="20" height="20" viewBox="0 0 24 24" fill="{{p.heartFill}}" stroke="{{p.heartStroke}}" stroke-width="1.6" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"></path></svg><sc-if value="{{p.liked}}" hint-placeholder-val="{{ false }}"><i class="petal" style="--dx: -18px; --dy: -16px"></i><i class="petal" style="--dx: 18px; --dy: -14px"></i><i class="petal" style="--dx: -20px; --dy: 10px"></i><i class="petal" style="--dx: 20px; --dy: 12px"></i></sc-if></span></button>
+<button class="qa btn btn-dark btn-sm" onClick="{{p.add}}">quick add · {{p.priceText}}</button>
+<div class="info"><div class="rating"><span style="color: #4A2E24">★ {{p.rating}}</span>({{p.reviews}})</div><a class="name" href="PDP.html">{{p.name}}</a>
+<div style="display: flex; gap: 8px; align-items: baseline"><span class="price" style="font-size: 16px">{{p.priceText}}</span><sc-if value="{{p.onSale}}" hint-placeholder-val="{{ true }}"><span class="mrp">{{p.mrpText}}</span><span class="off">{{p.off}}</span></sc-if></div></div>
+</article>
+</sc-for>
+</div>
+</section>
+
+<!-- HAMPERS BAND -->
+<section class="reveal" style="margin-top: 96px; background: #B67477; color: #FFF6F4; position: relative; overflow: hidden">
+<div style="max-width: 1440px; margin: 0 auto; padding: 80px 48px; display: grid; grid-template-columns: 5fr 7fr; gap: 56px; align-items: center">
+<div>
+<div style="font-size: 12px; letter-spacing: .24em; color: #FFE1DF">hampers &amp; bouquets</div>
+<h2 style="margin: 10px 0 0; font-weight: 300; font-size: 56px; letter-spacing: .05em; line-height: 1.04">chocolate bouquets, teddy hampers &amp; <span class="script" style="font-size: 70px; color: #FFE1DF">little surprises</span></h2>
+<p style="font-size: 16px; line-height: 1.65; color: #FFE9E8; max-width: 440px; margin: 20px 0 0">Ready-made gifts wrapped in our blush boxes and satin ribbons. Same-day dispatch before 2 pm.</p>
+<div style="display: flex; gap: 12px; margin-top: 30px"><a class="btn btn-light" href="PLP.html">shop hampers</a><a class="btn" href="Gifting.html" style="color: #FFF6F4; border-color: #FFF6F4">build your own</a></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+<sc-for list="{{hampers}}" as="h" hint-placeholder-count="3">
+<a href="PDP.html" style="display: block; color: #FFF6F4; transform: translateY({{h.offset}})"><div style="position: relative; aspect-ratio: 3/4; border-radius: 999px 999px 12px 12px; overflow: hidden"><div class="ph t2" style="position: absolute; inset: 0"></div></div><div style="margin-top: 12px; font-size: 15px">{{h.name}}</div><div class="price" style="font-size: 15px">{{h.price}}</div></a>
+</sc-for>
+</div>
+</div>
+</section>
+
+<!-- SHOP THE LOOK -->
+<section class="reveal" style="max-width: 1440px; margin: 0 auto; padding: 96px 48px 0; display: grid; grid-template-columns: 7fr 5fr; gap: 48px; align-items: center">
+<div style="position: relative; aspect-ratio: 6/5; border-radius: 24px; overflow: hidden"><div class="ph t2" style="position: absolute; inset: 0"><span class="lab">look photo · tap the dots</span></div>
+<sc-for list="{{look}}" as="h" hint-placeholder-count="3">
+<button onClick="{{h.pick}}" aria-label="Show {{h.name}}" style="position: absolute; left: {{h.x}}; top: {{h.y}}; width: 34px; height: 34px; margin: -17px; border-radius: 50%; border: 2px solid #FFF6F4; background: {{h.bg}}; color: {{h.fg}}; font-size: 12px; font-weight: 600; z-index: 3"><span class="{{h.pulse}}" style="position: absolute; inset: -2px; border-radius: 50%"></span>{{h.n}}</button>
+</sc-for>
+</div>
+<div>
+<div class="eyebrow">shop the look</div>
+<h2 class="h2">brunch, <span class="script" style="font-size: 60px">but make it</span> pearls</h2>
+<div style="margin-top: 26px; border-top: 1px solid #F0CFCB">
+<sc-for list="{{look}}" as="h" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 16px; padding: 14px 12px; border-bottom: 1px solid #F0CFCB; background: {{h.row}}; transition: background .2s; border-radius: 12px">
+<span style="width: 28px; height: 28px; border-radius: 50%; background: #4A2E24; color: #FFF6F4; font-size: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0">{{h.n}}</span>
+<span class="ph {{h.ph}}" style="width: 60px; height: 74px; border-radius: 30px 30px 6px 6px; flex-shrink: 0; display: block"></span>
+<div style="flex: 1"><div style="font-size: 15px">{{h.name}}</div><div class="price" style="font-size: 15px; margin-top: 3px">{{h.priceText}}</div></div>
+<button class="btn btn-line" onClick="{{h.add}}" aria-label="Add {{h.name}}" style="width: 44px; height: 44px; padding: 0; font-size: 20px">+</button>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; align-items: center; margin-top: 22px">
+<div><div style="font-size: 13px; color: #7A4B37">complete look</div><div class="price" style="font-size: 22px">₹2,147 <span style="font-size: 14px; color: #8F4F55; font-weight: 500">save ₹150 as a set</span></div></div>
+<button class="btn btn-dark" onClick="{{addLook}}">add all 3 to bag</button>
+</div>
+</div>
+</section>
+
+<!-- GIFTING STUDIO -->
+<section class="reveal hearts-bg" style="margin-top: 96px; background-color: #FFE9E8">
+<div style="max-width: 1440px; margin: 0 auto; padding: 88px 48px; display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center">
+<div style="position: relative; height: 440px; display: flex; align-items: center; justify-content: center">
+<div style="position: absolute; width: 400px; height: 400px; border-radius: 50%; background: #FFF6F4"></div>
+<div style="position: absolute; width: 420px; height: 420px; border-radius: 50%; border: 1.5px solid #C08868; opacity: .6"></div>
+<div class="rise" style="position: relative; width: 300px; height: 210px; background: #FFF6F4; border: 1px solid #F0CFCB; box-shadow: 0 24px 60px -20px rgba(143,79,85,.45); border-radius: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 16px">
+<span class="ph flyin" style="border-radius: 10px; animation-delay: .2s"></span><span class="ph t4 flyin" style="border-radius: 10px; animation-delay: .35s"></span><span class="ph t3 flyin" style="border-radius: 10px; animation-delay: .5s"></span><span class="ph t2 flyin" style="border-radius: 10px; animation-delay: .65s"></span><span style="border: 1.5px dashed #F0CFCB; border-radius: 10px"></span><span style="border: 1.5px dashed #F0CFCB; border-radius: 10px"></span>
+<div style="position: absolute; left: 50%; top: -16px; bottom: -16px; width: 16px; margin-left: -8px; background: #C08868; border-radius: 2px"></div>
+</div>
+<div class="rise d3" style="position: absolute; right: 30px; bottom: 50px; background: #FFF6F4; padding: 12px 18px; border-radius: 12px; transform: rotate(-3deg); box-shadow: 0 10px 24px -12px rgba(143,79,85,.5)"><span class="hand" style="font-size: 26px; color: #7A4B37">happy 21st, bestie ♡</span></div>
+</div>
+<div>
+<div class="eyebrow">the gifting studio</div>
+<h2 style="margin: 8px 0 0; font-weight: 300; font-size: 58px; letter-spacing: .05em; line-height: 1.02; color: #9C684E">build a box she'll <span class="script" style="font-size: 72px">screenshot</span></h2>
+<div style="margin-top: 30px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; gap: 16px"><span class="script" style="font-size: 38px; line-height: .8; width: 30px">1</span><div><div style="font-weight: 500; font-size: 16px">pick a box</div><div style="font-size: 14px; color: #7A4B37">mini, classic or grand, from ₹149</div></div></div>
+<div style="display: flex; gap: 16px"><span class="script" style="font-size: 38px; line-height: .8; width: 30px">2</span><div><div style="font-weight: 500; font-size: 16px">fill it with her favourites</div><div style="font-size: 14px; color: #7A4B37">watch it come together live, price updates as you go</div></div></div>
+<div style="display: flex; gap: 16px"><span class="script" style="font-size: 38px; line-height: .8; width: 30px">3</span><div><div style="font-weight: 500; font-size: 16px">wrap, write, send</div><div style="font-size: 14px; color: #7A4B37">satin ribbon, handwritten note, prices hidden</div></div></div>
+</div>
+<div style="display: flex; gap: 12px; margin-top: 34px"><a class="btn btn-dark" href="Gifting.html">start building</a><a class="btn btn-line" href="Gifting.html">gift finder quiz</a></div>
+</div>
+</div>
+</section>
+
+<!-- CUSTOMISATION + STORE -->
+<section class="reveal" style="max-width: 1440px; margin: 0 auto; padding: 96px 48px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 24px">
+<div style="background: #FFE9E8; border-radius: 24px; padding: 44px; display: grid; grid-template-columns: 1fr 190px; gap: 24px; align-items: center">
+<div><div class="eyebrow">customisation ✨</div><h3 style="margin: 8px 0 0; font-weight: 300; font-size: 40px; letter-spacing: .05em; line-height: 1.05; color: #9C684E">make it <span class="script" style="font-size: 52px">hers</span></h3>
+<p style="font-size: 15px; line-height: 1.6; color: #7A4B37">Her name on a tumbler, an initial charm, a monogrammed pouch. Preview it live before you order.</p>
+<a class="btn btn-dark btn-sm" href="PDP.html">personalise a tumbler</a></div>
+<div style="position: relative; height: 240px; border-radius: 95px 95px 14px 14px; overflow: hidden"><div class="ph t2" style="position: absolute; inset: 0"></div><span class="script" style="position: absolute; left: 0; right: 0; top: 46%; text-align: center; font-size: 40px; color: #8F4F55">ananya</span></div>
+</div>
+<div style="background: #4A2E24; color: #FFF6F4; border-radius: 24px; padding: 44px; display: grid; grid-template-columns: 1fr 200px; gap: 24px; align-items: center">
+<div><div style="font-size: 12px; letter-spacing: .24em; color: #FAD9D6">visit us</div><h3 style="margin: 8px 0 0; font-weight: 300; font-size: 40px; letter-spacing: .05em; line-height: 1.05">come say <span class="script" style="font-size: 52px; color: #FAD9D6">hi</span></h3>
+<p style="font-size: 15px; line-height: 1.6; color: #FAD9D6">Our pink store, arches and all. [Store address], open 11 am to 9 pm, all days.</p>
+<div style="display: flex; gap: 10px"><a class="btn btn-light btn-sm" href="#">get directions</a><a class="btn btn-sm" href="#" style="color: #FFF6F4; border-color: #FFF6F4">whatsapp us</a></div></div>
+<div style="position: relative; height: 240px; border-radius: 14px; overflow: hidden"><div class="ph dark" style="position: absolute; inset: 0"><span class="lab">storefront photo</span></div></div>
+</div>
+</section>
+
+<!-- REVIEWS -->
+<section class="reveal" style="max-width: 1440px; margin: 0 auto; padding: 96px 48px 0; display: grid; grid-template-columns: 4fr 8fr; gap: 48px">
+<div>
+<div class="eyebrow">#blushandbae</div><h2 class="h2">worn &amp; <span class="script" style="font-size: 64px">loved</span></h2>
+<div style="margin-top: 26px; display: flex; align-items: baseline; gap: 12px"><span style="font-size: 72px; font-weight: 300; line-height: 1; color: #9C684E">4.8</span><span style="font-size: 14px; color: #7A4B37">out of 5<br>from 2,300+ reviews</span></div>
+<div style="margin-top: 30px; padding: 26px; background: #FFE9E8; border-radius: 20px">
+<p style="margin: 0; font-size: 20px; line-height: 1.45; font-weight: 300">“The packaging alone made my sister cry. The huggies haven't left my ears since.”</p>
+<div style="margin-top: 12px; font-size: 13px; font-weight: 500">Aanya R. <span style="color: #7A4B37; font-weight: 400">· verified buyer</span></div>
+</div>
+<p style="font-size: 13px; color: #7A4B37; margin-top: 16px">tag @blushandbae.in to be featured</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start">
+<sc-for list="{{ugc}}" as="u" hint-placeholder-count="6">
+<a href="#" style="position: relative; display: block; height: {{u.h}}; border-radius: {{u.r}}; overflow: hidden"><div class="ph {{u.ph}}" style="position: absolute; inset: 0"></div><span class="lab" style="position: absolute; left: 12px; bottom: 12px; font-size: 12px; color: #4A2E24; background: rgba(255,246,244,.88); padding: 4px 10px; border-radius: 999px">{{u.handle}}</span></a>
+</sc-for>
+</div>
+</section>
+
+<!-- NEWSLETTER -->
+<section class="reveal" style="max-width: 1440px; margin: 0 auto; padding: 96px 48px">
+<div class="hearts-bg" style="background-color: #FFE9E8; border-radius: 28px; padding: 60px; display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center">
+<div><div class="eyebrow">the bae list</div><h2 class="h2">₹100 off your <span class="script" style="font-size: 64px">first order</span></h2><p style="margin: 14px 0 0; font-size: 15px; color: #7A4B37; line-height: 1.6">Early access to friday drops, restock alerts and birthday surprises on WhatsApp. No spam, pinky promise.</p></div>
+<sc-if value="{{notJoined}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<label for="nl" style="font-size: 13px; font-weight: 500">WhatsApp number</label>
+<div style="display: flex; gap: 8px"><input id="nl" inputmode="tel" placeholder="+91 98765 43210" style="flex: 1; height: 52px; padding: 0 20px; border: 1px solid #F0CFCB; background: #FFF6F4; border-radius: 999px; font-size: 15px; color: #4A2E24"><button class="btn btn-dark" onClick="{{join}}">get my ₹100</button></div>
+<span style="font-size: 12px; color: #7A4B37">By joining you agree to receive offers on WhatsApp. Opt out anytime.</span>
+</div>
+</sc-if>
+<sc-if value="{{joined}}" hint-placeholder-val="{{ false }}"><div class="rise" style="text-align: center"><div class="hand" style="font-size: 42px; color: #8F4F55">you're on the list ♡</div><div style="font-size: 15px">code <b style="letter-spacing: .1em">HELLOBAE</b> is on its way to WhatsApp</div></div></sc-if>
+</div>
+</section>
+
+<!-- FOOTER -->
+<footer class="ftr">
+<div style="max-width: 1440px; margin: 0 auto; padding: 64px 48px 28px">
+<div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr; gap: 40px">
+<div><img src="assets/wordmark-ivory.png" alt="blush &amp; bae" style="height: 40px; display: block"><p style="margin: 16px 0 0; font-size: 14px; line-height: 1.6; color: #FFE9E8; max-width: 300px">for her, always. jewellery, handbags, watches, tumblers &amp; gifts, packed by hand in India.</p>
+<div style="display: flex; gap: 10px; margin-top: 18px; font-size: 14px"><a href="#" style="border: 1px solid #FFE1DF; border-radius: 999px; padding: 8px 14px">instagram</a><a href="#" style="border: 1px solid #FFE1DF; border-radius: 999px; padding: 8px 14px">whatsapp</a></div></div>
+<div style="display: flex; flex-direction: column; gap: 9px; font-size: 14px"><div class="colh">shop</div><a href="#">new in</a><a href="#">jewellery</a><a href="#">handbags</a><a href="#">watches</a><a href="#">tumblers</a><a href="#">bag charms</a></div>
+<div style="display: flex; flex-direction: column; gap: 9px; font-size: 14px"><div class="colh">gifting</div><a href="#">build a box</a><a href="#">hampers</a><a href="#">bouquets</a><a href="#">gift finder</a><a href="#">customisation</a></div>
+<div style="display: flex; flex-direction: column; gap: 9px; font-size: 14px"><div class="colh">help</div><a href="#">track order</a><a href="#">shipping</a><a href="#">returns</a><a href="#">faq</a><a href="#">contact</a></div>
+<div style="display: flex; flex-direction: column; gap: 9px; font-size: 14px"><div class="colh">about</div><a href="#">our story</a><a href="#">visit the store</a><a href="#">blush points</a><a href="#">privacy</a><a href="#">terms</a></div>
+</div>
+<div style="margin-top: 48px; padding-top: 22px; border-top: 1px solid rgba(255,225,223,.4); display: flex; justify-content: space-between; font-size: 12px; color: #FFE9E8"><span>© 2026 blush &amp; bae · everything she loves, all in one place</span><span>UPI · cards · wallets · COD on eligible orders</span></div>
+</div>
+</footer>
+
+<sc-if value="{{showToast}}" hint-placeholder-val="{{ false }}">
+<div class="rise" role="status" style="position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); z-index: 70; background: #4A2E24; color: #FFF6F4; padding: 14px 22px; border-radius: 999px; font-size: 14px; box-shadow: 0 20px 50px -20px rgba(74,46,36,.6)">♡ {{toast}}</div>
+</sc-if>
+
+<sc-if value="{{bagOpen}}" hint-placeholder-val="{{ false }}">
+<div class="scrim" onClick="{{closeBag}}" style="position: fixed; inset: 0; background: rgba(74,46,36,.35); z-index: 50"></div>
+<aside class="drawer" role="dialog" aria-label="Your bag" style="position: fixed; top: 0; right: 0; bottom: 0; width: 440px; background: #FFF6F4; z-index: 51; display: flex; flex-direction: column; border-radius: 24px 0 0 24px; box-shadow: -30px 0 60px -30px rgba(74,46,36,.5)">
+<div style="height: 76px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #F0CFCB"><div style="font-size: 22px; font-weight: 300; letter-spacing: .05em; color: #9C684E">your bag <span style="font-size: 15px; color: #7A4B37">({{bagCount}})</span></div><button class="ico" onClick="{{closeBag}}" aria-label="Close bag">✕</button></div>
+<div style="padding: 18px 24px; background: #FFE9E8"><div style="font-size: 14px">{{shipMsg}}</div><div style="margin-top: 10px; height: 6px; background: #FFF6F4; border-radius: 999px; overflow: hidden"><div class="bar" style="height: 100%; width: {{shipPct}}; background: linear-gradient(90deg, #C08868, #8F4F55); border-radius: 999px"></div></div></div>
+<div style="flex: 1; overflow: auto; padding: 6px 24px">
+<sc-for list="{{bagItems}}" as="b" hint-placeholder-count="2">
+<div class="rise" style="display: flex; gap: 14px; padding: 16px 0; border-bottom: 1px solid #F0CFCB"><span class="ph {{b.ph}}" style="width: 76px; height: 96px; border-radius: 38px 38px 8px 8px; display: block; flex-shrink: 0"></span><div style="flex: 1; display: flex; flex-direction: column; gap: 4px"><div style="font-size: 14px">{{b.name}}</div><div style="font-size: 13px; color: #7A4B37">qty {{b.qty}}</div><div class="price" style="margin-top: auto">{{b.line}}</div></div></div>
+</sc-for>
+</div>
+<div style="padding: 18px 24px 24px; border-top: 1px solid #F0CFCB; display: flex; flex-direction: column; gap: 12px">
+<label style="display: flex; align-items: center; gap: 10px; font-size: 14px; padding: 12px 14px; border: 1px solid #C08868; border-radius: 14px"><input type="checkbox" style="accent-color: #4A2E24; width: 18px; height: 18px">make it a gift: box, ribbon &amp; note <b style="margin-left: auto">₹49</b></label>
+<div style="display: flex; justify-content: space-between; font-size: 16px"><span>subtotal</span><b class="price">{{subtotal}}</b></div>
+<a class="btn btn-dark" href="Checkout.html" style="width: 100%">checkout securely</a>
+<div style="text-align: center; font-size: 12px; color: #7A4B37">UPI · cards · wallets · pay online &amp; save ₹50</div>
+</div>
+</aside>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":6300}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { menu: null, tab: 'trending', liked: { p5: true }, bag: [{ id: 'p2', qty: 1 }], bump: 0, bagOpen: false, look: 0, joined: false, toast: '' };
+  }
+  inr(n) { return '₹' + n.toLocaleString('en-IN'); }
+  cat() {
+    return [
+      { id: 'p1', name: 'Pearl Drop Huggie Hoops', price: 649, mrp: 899, badge: 'new', ph: '', ph2: 't3', rating: '4.9', reviews: 312, stock: 3, sw: ['#C9A96E', '#D9D4CC'] },
+      { id: 'p2', name: 'Satin Bow Claw Clips, Set of 3', price: 399, mrp: 399, badge: 'bestseller', ph: 't2', ph2: 't4', rating: '4.8', reviews: 841, stock: 40, sw: ['#FAD9D6', '#4A2E24', '#FFF6F4'] },
+      { id: 'p3', name: 'Daisy Crochet Shoulder Bag', price: 1299, mrp: 1699, badge: '', ph: 't4', ph2: 't2', rating: '4.7', reviews: 156, stock: 6, sw: ['#FFF0E0', '#FAD9D6', '#B5D3E8'] },
+      { id: 'p4', name: 'Rose Gold Petite Mesh Watch', price: 1899, mrp: 2499, badge: 'gift pick', ph: 't3', ph2: '', rating: '4.8', reviews: 204, stock: 2, sw: ['#E0B8A8', '#D9D4CC'] },
+      { id: 'p5', name: 'Bunny Plush Bag Charm', price: 349, mrp: 349, badge: 'new', ph: 't2', ph2: 't3', rating: '4.9', reviews: 98, stock: 22, sw: ['#FFF6F4', '#FAD9D6', '#C4A484'] },
+      { id: 'p6', name: 'Personalised Name Tumbler, 600 ml', price: 799, mrp: 999, badge: 'customise', ph: '', ph2: 't4', rating: '4.9', reviews: 433, stock: 30, sw: ['#FAD9D6', '#B5D3E8', '#FFF6F4'] },
+      { id: 'p7', name: 'Heart Locket Bracelet', price: 499, mrp: 699, badge: '', ph: 't4', ph2: 't2', rating: '4.8', reviews: 276, stock: 4, sw: ['#C9A96E', '#D9D4CC'] },
+      { id: 'p8', name: 'Teddy & Chocolate Hamper', price: 1499, mrp: 1499, badge: 'gift pick', ph: 't3', ph2: '', rating: '4.9', reviews: 189, stock: 12, sw: ['#FAD9D6'] }
+    ];
+  }
+  dec(p, i) {
+    const liked = !!this.state.liked[p.id];
+    return Object.assign({}, p, {
+      priceText: this.inr(p.price), mrpText: this.inr(p.mrp), onSale: p.mrp > p.price, off: Math.round((1 - p.price / p.mrp) * 100) + '% off',
+      hasBadge: !!p.badge, low: p.stock <= 4, liked: liked, delay: (i * .05) + 's',
+      heartFill: liked ? '#D9667A' : 'none', heartStroke: liked ? '#D9667A' : '#4A2E24', heartClass: liked ? 'pop' : '',
+      toggleLike: () => { const l = Object.assign({}, this.state.liked); l[p.id] = !l[p.id]; this.setState({ liked: l }); },
+      add: () => this.add(p.id)
+    });
+  }
+  add(id) {
+    const bag = this.state.bag.map(b => Object.assign({}, b));
+    const f = bag.find(b => b.id === id); if (f) f.qty += 1; else bag.push({ id: id, qty: 1 });
+    const p = this.cat().find(x => x.id === id);
+    this.setState({ bag: bag, bump: this.state.bump + 1, toast: p.name + ' added to your bag' });
+    clearTimeout(this._t); this._t = setTimeout(() => this.setState({ toast: '' }), 2200);
+  }
+  componentWillUnmount() { clearTimeout(this._t); }
+  renderVals() {
+    const cat = this.cat(); const by = {}; cat.forEach(p => { by[p.id] = p; });
+    const tabMap = { trending: ['p6', 'p2', 'p5', 'p1', 'p8', 'p3', 'p7', 'p4'], best: ['p2', 'p6', 'p1', 'p7', 'p5', 'p4', 'p8', 'p3'], gifts: ['p8', 'p4', 'p6', 'p3', 'p1', 'p7', 'p5', 'p2'] };
+    const tabs = [{ k: 'trending', l: 'trending now' }, { k: 'best', l: 'bestsellers' }, { k: 'gifts', l: "gifts she'll love" }];
+    const subtotal = this.state.bag.reduce((s, b) => s + by[b.id].price * b.qty, 0);
+    const count = this.state.bag.reduce((s, b) => s + b.qty, 0);
+    const left = Math.max(0, 799 - subtotal);
+    const likedCount = Object.keys(this.state.liked).filter(k => this.state.liked[k]).length;
+    const lookIds = [['p1', '46%', '24%'], ['p5', '30%', '62%'], ['p3', '62%', '66%']];
+    return {
+      openShop: () => this.setState({ menu: 'shop' }), closeMenu: () => this.setState({ menu: null }), showMega: this.state.menu === 'shop',
+      megaCols: [
+        { title: 'jewellery', delay: '0s', links: ['earrings', 'necklaces', 'rings', 'bracelets', 'jewellery sets'] },
+        { title: 'bags & watches', delay: '.03s', links: ['shoulder bags', 'crochet bags', 'mini bags', 'watches', 'bag charms'] },
+        { title: 'little things', delay: '.06s', links: ['tumblers', 'claw clips', 'scrunchies & bows', 'lip & cheek', 'keychains'] },
+        { title: 'shop by price', delay: '.09s', links: ['under ₹299', 'under ₹499', 'under ₹999', 'shop all →'] }
+      ],
+      cats: [
+        { name: 'jewellery', count: 186, ph: '' }, { name: 'handbags', count: 68, ph: 't4' }, { name: 'watches', count: 41, ph: 't3' },
+        { name: 'tumblers', count: 36, ph: 't2' }, { name: 'bag charms', count: 52, ph: '' }, { name: 'hair', count: 142, ph: 't4' }, { name: 'hampers', count: 24, ph: 't3' }
+      ],
+      newIn: ['p5', 'p6', 'p3', 'p1'].map((id, i) => this.dec(by[id], i)),
+      tabs: tabs.map(t => ({ label: t.l, active: this.state.tab === t.k, cls: this.state.tab === t.k ? 'on' : '', pick: () => this.setState({ tab: t.k }) })),
+      tabProducts: tabMap[this.state.tab].map((id, i) => this.dec(by[id], i)),
+      hampers: [{ name: 'Teddy & Chocolate Hamper', price: '₹1,499', offset: '0px' }, { name: 'KitKat Bouquet, 12 pc', price: '₹699', offset: '32px' }, { name: 'Pamper Me Self-care Box', price: '₹1,199', offset: '0px' }],
+      look: lookIds.map((l, i) => { const p = by[l[0]]; const on = this.state.look === i; return { n: i + 1, x: l[1], y: l[2], name: p.name, priceText: this.inr(p.price), ph: p.ph, bg: on ? '#4A2E24' : '#FFF6F4', fg: on ? '#FFF6F4' : '#4A2E24', pulse: on ? '' : 'pulse', row: on ? '#FFE9E8' : 'transparent', pick: () => this.setState({ look: i }), add: () => this.add(l[0]) }; }),
+      addLook: () => { ['p1', 'p5', 'p3'].forEach(id => this.add(id)); this.setState({ bagOpen: true }); },
+      ugc: [
+        { handle: '@aanya.wears', h: '280px', r: '140px 140px 16px 16px', ph: '' }, { handle: '@thatpinkdiary', h: '220px', r: '16px', ph: 't3' }, { handle: '@meher.styles', h: '300px', r: '16px', ph: 't4' },
+        { handle: '@kavya_k', h: '220px', r: '16px', ph: 't2' }, { handle: '@dear.ishita', h: '280px', r: '16px', ph: 't3' }, { handle: '@soft.sana', h: '200px', r: '100px 100px 16px 16px', ph: '' }
+      ],
+      likedCount: likedCount, hasLiked: likedCount > 0, bagCount: count, bumpClass: this.state.bump % 2 ? 'bump' : '',
+      openBag: () => this.setState({ bagOpen: true }), closeBag: () => this.setState({ bagOpen: false }), bagOpen: this.state.bagOpen,
+      bagItems: this.state.bag.map(b => ({ name: by[b.id].name, qty: b.qty, ph: by[b.id].ph, line: this.inr(by[b.id].price * b.qty) })),
+      subtotal: this.inr(subtotal), shipPct: Math.min(100, Math.round(subtotal / 799 * 100)) + '%',
+      shipMsg: left > 0 ? 'you’re ' + this.inr(left) + ' away from free shipping ♡' : '✦ yay, free shipping unlocked',
+      showToast: !!this.state.toast && !this.state.bagOpen, toast: this.state.toast,
+      notJoined: !this.state.joined, joined: this.state.joined, join: () => this.setState({ joined: true })
+    };
+  }
+}
+</script>
+</body>
+</html>

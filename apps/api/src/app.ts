@@ -1,0 +1,73 @@
+/**
+ * Express app: middleware order + route mounting. Every route lives under /api.
+ * Order: security headers → CORS (WEB_ORIGIN only) → cookies → JSON body → CSRF guard → routes.
+ */
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import express, { type Express } from 'express';
+import helmet from 'helmet';
+import type { Logger } from 'pino';
+import type { Db } from './db/client';
+import type { Env } from './env';
+import { csrfGuard, errorHandler, notFoundHandler } from './lib/http';
+import { DEFAULT_RATE_LIMITS, type RateLimits } from './lib/rate-limit';
+import { adminAuthRouter } from './routes/admin-auth';
+import { authRouter } from './routes/auth';
+import { catalogRouter } from './routes/catalog';
+import { newsletterRouter } from './routes/newsletter';
+import type { RouteContext } from './routes/context';
+import { createCatalogService } from './services/catalog';
+import { createNotifier, type Notifier } from './services/notify';
+import { createSettingsService, type SettingsService } from './services/settings';
+
+export type { ApiErrorBody } from './lib/http';
+
+export interface AppDeps {
+  env: Env;
+  logger: Logger;
+  db: Db;
+  rateLimits?: RateLimits;
+  notifier?: Notifier;
+  settings?: SettingsService;
+  now?: () => Date;
+}
+
+/** Paths that skip the CSRF header check (signed by the payment gateway instead). */
+const CSRF_EXEMPT = ['/api/payments/webhook'];
+
+export function createApp(deps: AppDeps): Express {
+  const ctx: RouteContext = {
+    env: deps.env,
+    logger: deps.logger,
+    db: deps.db,
+    rateLimits: deps.rateLimits ?? DEFAULT_RATE_LIMITS,
+    notifier: deps.notifier ?? createNotifier(deps.env, deps.logger),
+    settings: deps.settings ?? createSettingsService(deps.db),
+    catalog: createCatalogService(deps.db),
+    now: deps.now ?? (() => new Date()),
+  };
+
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+  app.use(helmet());
+  // An allow-list (not a string): only the storefront origin gets CORS headers back.
+  app.use(cors({ origin: [deps.env.WEB_ORIGIN], credentials: true }));
+  app.use(cookieParser());
+  app.use(express.json({ limit: '100kb' }));
+  app.use(csrfGuard(CSRF_EXEMPT));
+
+  const api = express.Router();
+  api.get('/health', (_req, res) => {
+    res.json({ ok: true });
+  });
+  api.use('/auth', authRouter(ctx));
+  api.use('/admin/auth', adminAuthRouter(ctx));
+  api.use('/catalog', catalogRouter(ctx));
+  api.use('/newsletter', newsletterRouter(ctx));
+  app.use('/api', api);
+
+  app.use(notFoundHandler);
+  app.use(errorHandler(deps.logger));
+  return app;
+}

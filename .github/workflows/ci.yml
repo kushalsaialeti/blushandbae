@@ -1,0 +1,72 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    # No database service: tests use an embedded in-memory Postgres (PGlite) from Phase 2.
+
+    env:
+      CI: 'true'
+      DATABASE_URL: 'pglite:./.data/pglite'
+      WEB_ORIGIN: http://localhost:3000
+      API_URL: http://localhost:4000
+      # Throwaway CI-only secrets; production secrets live in the hosting provider.
+      JWT_ACCESS_SECRET: ci-access-secret-000000000000000000000000
+      JWT_REFRESH_SECRET: ci-refresh-secret-00000000000000000000000
+      ADMIN_JWT_ACCESS_SECRET: ci-admin-access-secret-000000000000000000
+      ADMIN_JWT_REFRESH_SECRET: ci-admin-refresh-secret-00000000000000000
+      ORDER_TOKEN_SECRET: ci-order-token-secret-0000000000000000000
+      PAYMENT_PROVIDER: mock
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: install
+        run: pnpm install --frozen-lockfile
+
+      - name: typecheck
+        run: pnpm typecheck
+
+      - name: lint
+        run: pnpm lint
+
+      - name: format
+        run: pnpm format:check
+
+      - name: unit + integration tests
+        run: pnpm test
+
+      - name: build
+        run: pnpm build
+
+      - name: install playwright browsers
+        run: pnpm --filter @bb/web exec playwright install --with-deps chromium
+
+      - name: e2e
+        run: pnpm e2e
+
+      - name: upload playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7

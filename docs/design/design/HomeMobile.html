@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>blush &amp; bae — Home mobile</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&amp;family=Pinyon+Script&amp;family=Caveat:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#4A2E24}a:hover{color:#8F4F55}</style>
+</helmet>
+<div style="width: 390px; min-height: 5600px; background: #FFF6F4; position: relative; overflow: hidden">
+<div style="height: 32px; background: #B67477; color: #FFF6F4; font-size: 11px; letter-spacing: .12em; display: flex; align-items: center; justify-content: center">♡ free shipping above ₹799 · UPI saves ₹50</div>
+<header style="position: sticky; top: 0; z-index: 30; height: 58px; background: rgba(255,246,244,.95); backdrop-filter: blur(10px); border-bottom: 1px solid #F0CFCB; display: grid; grid-template-columns: 92px 1fr 92px; align-items: center; padding: 0 6px">
+<div style="display: flex"><button class="ico" onClick="{{openMenu}}" aria-label="Menu">☰</button><button class="ico" aria-label="Search">⌕</button></div>
+<img src="assets/wordmark.png" alt="blush &amp; bae" style="height: 24px; justify-self: center">
+<div style="display: flex; justify-content: flex-end"><button class="ico" aria-label="Wishlist">♡<sc-if value="{{hasLiked}}" hint-placeholder-val="{{ true }}"><span class="count pink">{{likedCount}}</span></sc-if></button><a class="ico" href="CheckoutMobile.html" aria-label="Bag"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg><span class="count {{bumpClass}}">{{bag}}</span></a></div>
+</header>
+
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
+<div class="scrim" onClick="{{closeMenu}}" style="position: absolute; inset: 0; background: rgba(74,46,36,.35); z-index: 50"></div>
+<nav class="drawer" style="position: absolute; top: 0; left: 0; width: 320px; height: 900px; background: #FFF6F4; z-index: 51; padding: 22px; animation-name: none; transform: none; border-radius: 0 24px 24px 0">
+<div style="display: flex; justify-content: space-between; align-items: center"><img src="assets/wordmark.png" alt="blush &amp; bae" style="height: 24px"><button class="ico" onClick="{{closeMenu}}" aria-label="Close menu">✕</button></div>
+<div style="display: flex; flex-direction: column; margin-top: 18px">
+<sc-for list="{{menu}}" as="m" hint-placeholder-count="8"><a class="rise" href="PLPMobile.html" style="display: flex; justify-content: space-between; padding: 16px 0; border-bottom: 1px solid #F0CFCB; font-size: 19px; font-weight: 300; letter-spacing: .05em; animation-delay: {{m.d}}">{{m.l}}<span style="color: #C08868">›</span></a></sc-for>
+</div>
+<div style="margin-top: 22px; padding: 18px; background: #FFE9E8; border-radius: 18px; font-size: 14px">chat with us on WhatsApp<br><span style="color: #7A4B37">replies in minutes, 10 am–10 pm</span></div>
+</nav>
+</sc-if>
+
+<section class="hearts-bg" style="background-color: #FFE9E8; padding: 26px 20px 30px; position: relative">
+<div style="position: relative; height: 330px">
+<div style="position: absolute; left: 20px; right: 20px; top: 10px; bottom: 0; border-radius: 50%; background: #FFF6F4; opacity: .7"></div>
+<img class="float" src="assets/illustration.png" alt="Blush &amp; Bae illustration" style="position: absolute; left: 50%; width: 340px; margin-left: -170px; top: 10px">
+<div class="rise d4" style="position: absolute; right: 0; top: 30px; background: #B67477; color: #FFF6F4; border-radius: 999px; padding: 6px 12px; transform: rotate(4deg)"><span class="hand" style="font-size: 18px">drop 07 is live ♡</span></div>
+</div>
+<div class="eyebrow rise d1" style="font-size: 11px; margin-top: 16px">♡ for her, always</div>
+<h1 style="margin: 8px 0 0; font-weight: 300; color: #9C684E; letter-spacing: .05em; line-height: .98">
+<span class="rise d2" style="display: block; font-size: 48px">everything she</span>
+<span class="rise d3 script" style="display: block; font-size: 72px; line-height: .9">loves</span>
+<span class="rise d4" style="display: block; font-size: 22px; letter-spacing: .1em; margin-top: 4px; color: #7A4B37">all in one place</span></h1>
+<div class="rise d5" style="display: flex; gap: 10px; margin-top: 20px"><a class="btn btn-dark" href="PLPMobile.html" style="flex: 1; padding: 0">shop new in</a><a class="btn btn-line" href="GiftingMobile.html" style="flex: 1; padding: 0">gift box</a></div>
+</section>
+
+<section style="padding: 24px 0 0">
+<div style="display: flex; gap: 14px; padding: 0 20px; overflow-x: auto; scrollbar-width: none">
+<sc-for list="{{stories}}" as="s" hint-placeholder-count="7">
+<a href="PLPMobile.html" style="display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; font-size: 12px"><span style="width: 70px; height: 84px; border-radius: 35px 35px 12px 12px; padding: 3px; border: {{s.ring}}; display: block"><span class="ph {{s.ph}}" style="display: block; width: 100%; height: 100%; border-radius: 32px 32px 9px 9px"></span></span>{{s.l}}</a>
+</sc-for>
+</div>
+</section>
+
+<section style="padding: 40px 0 0">
+<div style="padding: 0 20px; display: flex; justify-content: space-between; align-items: flex-end"><div><div class="eyebrow" style="font-size: 11px">friday drop</div><h2 class="h2m">new <span class="script" style="font-size: 42px">arrivals</span></h2></div><a href="PLPMobile.html" style="font-size: 13px; text-decoration: underline">view all</a></div>
+<div style="display: flex; gap: 12px; padding: 16px 20px 0; overflow-x: auto; scrollbar-width: none">
+<sc-for list="{{newIn}}" as="p" hint-placeholder-count="4">
+<article class="card" style="width: 158px; flex-shrink: 0"><a class="media" href="PDPMobile.html" style="display: block"><div class="ph {{p.ph}}"></div><sc-if value="{{p.hasBadge}}" hint-placeholder-val="{{ true }}"><span class="badge tag" style="top: 8px; left: 8px">{{p.badge}}</span></sc-if></a>
+<button class="wish" onClick="{{p.toggleLike}}" aria-label="Save {{p.name}}" style="width: 34px; height: 34px; top: 8px; right: 8px"><span class="{{p.heartClass}}" style="display: flex; position: relative"><svg width="17" height="17" viewBox="0 0 24 24" fill="{{p.heartFill}}" stroke="{{p.heartStroke}}" stroke-width="1.6" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"></path></svg><sc-if value="{{p.liked}}" hint-placeholder-val="{{ false }}"><i class="petal" style="--dx: -14px; --dy: -12px"></i><i class="petal" style="--dx: 14px; --dy: -12px"></i><i class="petal" style="--dx: 0px; --dy: 16px"></i></sc-if></span></button>
+<button onClick="{{p.add}}" aria-label="Add {{p.name}}" style="position: absolute; right: 8px; top: 156px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: #4A2E24; color: #FFF6F4; font-size: 20px; z-index: 3">+</button>
+<div class="info" style="padding-top: 10px"><div class="name" style="font-size: 13px">{{p.name}}</div><div><span class="price" style="font-size: 14px">{{p.priceText}}</span> <sc-if value="{{p.onSale}}" hint-placeholder-val="{{ true }}"><span class="mrp" style="font-size: 12px">{{p.mrpText}}</span></sc-if></div></div></article>
+</sc-for>
+</div>
+</section>
+
+<section style="padding: 40px 20px 0">
+<div style="text-align: center"><div class="eyebrow" style="font-size: 11px">shop by category</div><h2 class="h2m">find your <span class="script" style="font-size: 42px">little</span> thing</h2></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 18px">
+<sc-for list="{{cats}}" as="c" hint-placeholder-count="6"><a class="niche" href="PLPMobile.html"><div class="arch"><div class="ph {{c.ph}}"></div></div><div class="label" style="font-size: 13px; margin-top: 8px">{{c.l}}</div></a></sc-for>
+</div>
+</section>
+
+<section style="padding: 40px 20px 0">
+<h2 class="h2m" style="text-align: center">what everyone's <span class="script" style="font-size: 42px">adding</span></h2>
+<div style="display: flex; gap: 8px; justify-content: center; margin: 14px 0 18px"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button class="chip {{t.cls}}" onClick="{{t.pick}}" style="height: 36px; padding: 0 14px; font-size: 13px">{{t.l}}</button></sc-for></div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px 12px">
+<sc-for list="{{grid}}" as="p" hint-placeholder-count="6">
+<article class="card rise" style="animation-delay: {{p.delay}}"><a class="media" href="PDPMobile.html" style="display: block"><div class="ph {{p.ph}}"></div><sc-if value="{{p.low}}" hint-placeholder-val="{{ false }}"><span class="low" style="bottom: 8px; left: 8px; font-size: 10px">only {{p.stock}} left</span></sc-if></a>
+<button class="wish" onClick="{{p.toggleLike}}" aria-label="Save {{p.name}}" style="width: 34px; height: 34px; top: 8px; right: 8px"><span class="{{p.heartClass}}" style="display: flex"><svg width="17" height="17" viewBox="0 0 24 24" fill="{{p.heartFill}}" stroke="{{p.heartStroke}}" stroke-width="1.6" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"></path></svg></span></button>
+<div class="info" style="padding-top: 10px"><div class="rating" style="font-size: 11px">★ {{p.rating}} ({{p.reviews}})</div><div class="name" style="font-size: 13px">{{p.name}}</div><div><span class="price" style="font-size: 14px">{{p.priceText}}</span> <sc-if value="{{p.onSale}}" hint-placeholder-val="{{ true }}"><span class="off" style="font-size: 12px">{{p.off}}</span></sc-if></div></div></article>
+</sc-for>
+</div>
+<a class="btn btn-line" href="PLPMobile.html" style="width: 100%; margin-top: 22px">view all</a>
+</section>
+
+<section style="margin-top: 44px; background: #B67477; color: #FFF6F4; padding: 34px 20px">
+<div style="font-size: 11px; letter-spacing: .24em; color: #FFE1DF">hampers &amp; bouquets</div>
+<h2 style="margin: 8px 0 0; font-weight: 300; font-size: 32px; letter-spacing: .05em; line-height: 1.08">chocolate bouquets &amp; <span class="script" style="font-size: 44px; color: #FFE1DF">teddy hampers</span></h2>
+<div style="display: flex; gap: 12px; margin-top: 18px; overflow-x: auto; scrollbar-width: none">
+<sc-for list="{{hampers}}" as="h" hint-placeholder-count="3"><a href="PDPMobile.html" style="width: 150px; flex-shrink: 0; color: #FFF6F4"><span class="ph t2" style="display: block; aspect-ratio: 3/4; border-radius: 75px 75px 10px 10px"></span><div style="font-size: 13px; margin-top: 8px">{{h.n}}</div><div class="price" style="font-size: 14px">{{h.p}}</div></a></sc-for>
+</div>
+<a class="btn btn-light" href="PLPMobile.html" style="width: 100%; margin-top: 18px">shop hampers</a>
+</section>
+
+<section class="hearts-bg" style="background-color: #FFE9E8; padding: 36px 20px">
+<div style="position: relative; height: 210px; display: flex; align-items: center; justify-content: center">
+<div style="position: absolute; width: 200px; height: 200px; border-radius: 50%; background: #FFF6F4"></div>
+<div style="position: relative; width: 200px; height: 140px; background: #FFF6F4; border: 1px solid #F0CFCB; border-radius: 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; padding: 10px; box-shadow: 0 20px 40px -20px rgba(143,79,85,.5)"><span class="ph flyin" style="border-radius: 8px"></span><span class="ph t4 flyin" style="border-radius: 8px; animation-delay: .15s"></span><span class="ph t3 flyin" style="border-radius: 8px; animation-delay: .3s"></span><span class="ph t2 flyin" style="border-radius: 8px; animation-delay: .45s"></span><span style="border: 1.5px dashed #F0CFCB; border-radius: 8px"></span><span style="border: 1.5px dashed #F0CFCB; border-radius: 8px"></span><span style="position: absolute; left: 50%; top: -10px; bottom: -10px; width: 12px; margin-left: -6px; background: #C08868"></span></div>
+<span style="position: absolute; right: 4px; bottom: 6px; background: #FFF6F4; border-radius: 10px; padding: 6px 10px; transform: rotate(-3deg)" class="hand"><span style="font-size: 18px; color: #7A4B37">for my bestie ♡</span></span>
+</div>
+<div class="eyebrow" style="font-size: 11px; margin-top: 14px">the gifting studio</div>
+<h2 class="h2m">build a box she'll <span class="script" style="font-size: 44px">screenshot</span></h2>
+<div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; margin: 16px 0 18px; font-size: 12px"><div><span class="script" style="font-size: 30px; display: block">1</span>pick a box</div><div><span class="script" style="font-size: 30px; display: block">2</span>fill it</div><div><span class="script" style="font-size: 30px; display: block">3</span>wrap &amp; send</div></div>
+<a class="btn btn-dark" href="GiftingMobile.html" style="width: 100%">start building</a>
+</section>
+
+<section style="padding: 36px 20px 0">
+<div style="background: #FFE9E8; border-radius: 22px; padding: 24px; display: flex; gap: 16px; align-items: center"><div style="flex: 1"><div class="eyebrow" style="font-size: 11px">customisation ✨</div><div style="font-size: 26px; font-weight: 300; letter-spacing: .05em; color: #9C684E; margin-top: 4px">make it <span class="script" style="font-size: 36px">hers</span></div><a href="PDPMobile.html" style="font-size: 13px; text-decoration: underline">name tumblers →</a></div><div style="width: 96px; height: 120px; border-radius: 48px 48px 10px 10px; position: relative; overflow: hidden"><span class="ph t2" style="position: absolute; inset: 0; display: block"></span><span class="script" style="position: absolute; left: 0; right: 0; top: 46%; text-align: center; font-size: 22px; color: #8F4F55">riya</span></div></div>
+<div style="background: #4A2E24; color: #FFF6F4; border-radius: 22px; padding: 24px; margin-top: 12px"><div style="font-size: 11px; letter-spacing: .24em; color: #FAD9D6">visit us</div><div style="font-size: 26px; font-weight: 300; letter-spacing: .05em; margin-top: 4px">come say <span class="script" style="font-size: 36px; color: #FAD9D6">hi</span></div><p style="font-size: 13px; color: #FAD9D6; margin: 6px 0 14px">our pink store · [store address] · 11 am–9 pm</p><div style="display: flex; gap: 8px"><a class="btn btn-light btn-sm" href="#" style="flex: 1; padding: 0">directions</a><a class="btn btn-sm" href="#" style="flex: 1; padding: 0; color: #FFF6F4; border-color: #FFF6F4">WhatsApp</a></div></div>
+</section>
+
+<section style="padding: 40px 20px 0">
+<div style="display: flex; justify-content: space-between; align-items: flex-end"><div><div class="eyebrow" style="font-size: 11px">#blushandbae</div><h2 class="h2m">worn &amp; <span class="script" style="font-size: 42px">loved</span></h2></div><div style="text-align: right"><div style="font-size: 22px">4.8 ★</div><div style="font-size: 12px; color: #7A4B37">2,300+ reviews</div></div></div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px"><span class="ph" style="height: 200px; border-radius: 100px 100px 12px 12px; display: block"></span><span class="ph t3" style="height: 200px; border-radius: 12px; display: block"></span><span class="ph t4" style="height: 150px; border-radius: 12px; display: block"></span><span class="ph t2" style="height: 150px; border-radius: 12px; display: block"></span></div>
+</section>
+
+<section style="padding: 40px 20px">
+<div class="hearts-bg" style="background-color: #FFE9E8; border-radius: 24px; padding: 26px 22px">
+<div class="eyebrow" style="font-size: 11px">the bae list</div><h2 class="h2m">₹100 off your <span class="script" style="font-size: 42px">first order</span></h2>
+<sc-if value="{{notJoined}}" hint-placeholder-val="{{ true }}"><input inputmode="tel" placeholder="WhatsApp number" aria-label="WhatsApp number" style="width: 100%; margin-top: 16px; height: 50px; padding: 0 18px; border: 1px solid #F0CFCB; border-radius: 999px; background: #FFF6F4; font-size: 15px; color: #4A2E24"><button class="btn btn-dark" onClick="{{join}}" style="width: 100%; margin-top: 10px">get my ₹100</button></sc-if>
+<sc-if value="{{joined}}" hint-placeholder-val="{{ false }}"><div class="rise hand" style="font-size: 30px; color: #8F4F55; margin-top: 12px">you're on the list ♡</div></sc-if>
+</div>
+</section>
+
+<footer style="background: #B67477; color: #FFF6F4; padding: 30px 20px 90px; text-align: center">
+<img src="assets/wordmark-ivory.png" alt="blush &amp; bae" style="height: 30px">
+<div style="margin-top: 16px; text-align: left">
+<sc-for list="{{fcols}}" as="f" hint-placeholder-count="4"><div style="border-bottom: 1px solid rgba(255,225,223,.4)"><button onClick="{{f.toggle}}" style="width: 100%; display: flex; justify-content: space-between; padding: 16px 0; border: 0; background: none; color: #FFF6F4; font-size: 15px; letter-spacing: .06em">{{f.t}}<span>{{f.sign}}</span></button><sc-if value="{{f.open}}" hint-placeholder-val="{{ false }}"><div class="rise" style="padding-bottom: 14px; font-size: 14px; color: #FFE9E8; line-height: 2">{{f.links}}</div></sc-if></div></sc-for>
+</div>
+<div style="font-size: 11px; color: #FFE9E8; margin-top: 18px">© 2026 blush &amp; bae · UPI · cards · COD</div>
+</footer>
+
+<nav style="position: sticky; bottom: 0; z-index: 30; height: 66px; background: rgba(255,246,244,.97); border-top: 1px solid #F0CFCB; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; text-align: center; font-size: 10px; letter-spacing: .06em">
+<a href="HomeMobile.html" style="font-weight: 600"><span style="display: block; font-size: 20px">⌂</span>home</a><a href="PLPMobile.html" style="color: #7A4B37"><span style="display: block; font-size: 20px">▦</span>shop</a><a href="GiftingMobile.html" style="color: #7A4B37"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" style="display:block;margin:0 auto"><rect x="3" y="9" width="18" height="12" rx="1"></rect><path d="M3 13h18M12 9v12"></path><path d="M12 9c-2-4-6-4-6-1.5S9 9 12 9c3 0 6 0 6-1.5S14 5 12 9z"></path></svg>gifting</a><a href="#" style="color: #7A4B37"><span style="display: block; font-size: 20px">♡</span>wishlist</a><a href="#" style="color: #7A4B37"><span style="display: block; font-size: 20px">◯</span>account</a>
+</nav>
+<sc-if value="{{showToast}}" hint-placeholder-val="{{ false }}"><div class="rise" role="status" style="position: sticky; bottom: 80px; margin: 0 20px; z-index: 40; background: #4A2E24; color: #FFF6F4; padding: 12px 18px; border-radius: 999px; font-size: 13px; text-align: center">♡ {{toast}}</div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":5600}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { menu: false, tab: 0, liked: { p5: true }, bag: 2, bump: 0, joined: false, toast: '', fopen: -1 }; }
+  inr(n) { return '₹' + n.toLocaleString('en-IN'); }
+  cat() { return [
+    ['p1', 'Pearl Drop Huggie Hoops', 649, 899, 'new', '', 3, '4.9', 312], ['p2', 'Satin Bow Claw Clips, 3', 399, 399, 'bestseller', 't2', 40, '4.8', 841],
+    ['p3', 'Daisy Crochet Shoulder Bag', 1299, 1699, '', 't4', 6, '4.7', 156], ['p4', 'Rose Gold Mesh Watch', 1899, 2499, 'gift pick', 't3', 2, '4.8', 204],
+    ['p5', 'Bunny Plush Bag Charm', 349, 349, 'new', 't2', 22, '4.9', 98], ['p6', 'Name Tumbler, 600 ml', 799, 999, 'customise', '', 30, '4.9', 433],
+    ['p7', 'Heart Locket Bracelet', 499, 699, '', 't4', 4, '4.8', 276], ['p8', 'Teddy & Chocolate Hamper', 1499, 1499, 'gift pick', 't3', 12, '4.9', 189]
+  ].map(r => ({ id: r[0], name: r[1], price: r[2], mrp: r[3], badge: r[4], ph: r[5], stock: r[6], rating: r[7], reviews: r[8] })); }
+  dec(p, i) { const S = this.state; const liked = !!S.liked[p.id]; return Object.assign({}, p, { priceText: this.inr(p.price), mrpText: this.inr(p.mrp), onSale: p.mrp > p.price, off: Math.round((1 - p.price / p.mrp) * 100) + '% off', hasBadge: !!p.badge, low: p.stock <= 4, liked: liked, delay: i * .05 + 's', heartFill: liked ? '#D9667A' : 'none', heartStroke: liked ? '#D9667A' : '#4A2E24', heartClass: liked ? 'pop' : '', toggleLike: () => { const l = Object.assign({}, S.liked); l[p.id] = !l[p.id]; this.setState({ liked: l }); }, add: () => { this.setState({ bag: S.bag + 1, bump: S.bump + 1, toast: p.name + ' added' }); clearTimeout(this._t); this._t = setTimeout(() => this.setState({ toast: '' }), 2000); } }); }
+  renderVals() {
+    const S = this.state; const by = {}; this.cat().forEach(p => { by[p.id] = p; });
+    const tabs = [['trending', ['p6', 'p2', 'p5', 'p1', 'p8', 'p3']], ['bestsellers', ['p2', 'p6', 'p1', 'p7', 'p5', 'p4']], ['gifts', ['p8', 'p4', 'p6', 'p3', 'p1', 'p7']]];
+    const likedCount = Object.keys(S.liked).filter(k => S.liked[k]).length;
+    const fcols = [['shop', 'new in · jewellery · handbags · watches · tumblers · bag charms'], ['gifting', 'build a box · hampers · bouquets · gift finder'], ['help', 'track order · shipping · returns · faq · contact'], ['about', 'our story · visit the store · blush points']];
+    return {
+      menuOpen: S.menu, openMenu: () => this.setState({ menu: true }), closeMenu: () => this.setState({ menu: false }),
+      menu: ['new in', 'jewellery', 'handbags', 'watches', 'tumblers', 'bag charms', 'hampers & bouquets', 'gifting studio', 'under ₹499'].map((l, i) => ({ l: l, d: i * .03 + 's' })),
+      stories: [['new', ''], ['jewellery', 't2'], ['bags', 't4'], ['tumblers', 't3'], ['charms', ''], ['hair', 't2'], ['hampers', 't3']].map((s, i) => ({ l: s[0], ph: s[1], ring: i < 2 ? '2px solid #D9667A' : '1px solid #F0CFCB' })),
+      newIn: ['p5', 'p6', 'p3', 'p1'].map((id, i) => this.dec(by[id], i)),
+      cats: [['jewellery', ''], ['handbags', 't4'], ['watches', 't3'], ['tumblers', 't2'], ['bag charms', ''], ['hampers', 't3']].map(c => ({ l: c[0], ph: c[1] })),
+      tabs: tabs.map((t, i) => ({ l: t[0], cls: S.tab === i ? 'on' : '', pick: () => this.setState({ tab: i }) })),
+      grid: tabs[S.tab][1].map((id, i) => this.dec(by[id], i)),
+      hampers: [{ n: 'Teddy & Chocolate Hamper', p: '₹1,499' }, { n: 'KitKat Bouquet, 12 pc', p: '₹699' }, { n: 'Pamper Me Box', p: '₹1,199' }],
+      fcols: fcols.map((f, i) => ({ t: f[0], links: f[1], open: S.fopen === i, sign: S.fopen === i ? '−' : '+', toggle: () => this.setState({ fopen: S.fopen === i ? -1 : i }) })),
+      likedCount: likedCount, hasLiked: likedCount > 0, bag: S.bag, bumpClass: S.bump % 2 ? 'bump' : '',
+      notJoined: !S.joined, joined: S.joined, join: () => this.setState({ joined: true }), showToast: !!S.toast, toast: S.toast
+    };
+  }
+  componentWillUnmount() { clearTimeout(this._t); }
+}
+</script>
+</body>
+</html>

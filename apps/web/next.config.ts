@@ -1,0 +1,22 @@
+import type { NextConfig } from 'next';
+
+// Rewrites are baked in at build time, so a deployed build must know the real API URL.
+if (process.env.VERCEL && !process.env.API_URL) {
+  throw new Error('API_URL must be set for deployed builds (the Express API base URL).');
+}
+const apiUrl = process.env.API_URL ?? 'http://localhost:4000';
+
+const config: NextConfig = {
+  reactStrictMode: true,
+  poweredByHeader: false,
+  // @bb/shared ships TypeScript source.
+  transpilePackages: ['@bb/shared'],
+  // Product, category and collection photos are uploaded to Cloudinary from the admin (Phase 7).
+  images: {
+    remotePatterns: [{ protocol: 'https', hostname: 'res.cloudinary.com' }],
+  },
+  // The browser talks only to Next.js; /api/* is proxied so auth cookies stay first-party.
+  rewrites: () => Promise.resolve([{ source: '/api/:path*', destination: `${apiUrl}/api/:path*` }]),
+};
+
+export default config;

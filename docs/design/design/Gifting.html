@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>blush &amp; bae — Gifting Studio desktop</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&amp;family=Pinyon+Script&amp;family=Caveat:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#4A2E24}a:hover{color:#8F4F55}</style>
+</helmet>
+<div style="min-width: 1100px; background: #FFF6F4">
+<div class="ann"><div class="track"><span>♡ every box packed by hand</span><span>handwritten notes, free</span><span>same-day dispatch before 2 pm</span><span>♡ every box packed by hand</span><span>handwritten notes, free</span><span>same-day dispatch before 2 pm</span></div></div>
+<header class="hdr"><div class="hdr-in">
+<nav class="nav"><a href="PLP.html">shop</a><a href="Home.html">new in</a><a class="on" href="Gifting.html">gifting studio</a><a href="#">hampers &amp; bouquets</a><a href="#" style="color: #8F4F55">under ₹499</a></nav>
+<a href="Home.html" aria-label="blush and bae home"><img src="assets/wordmark.png" alt="blush &amp; bae" style="height: 38px; display: block"></a>
+<div style="display: flex; justify-content: flex-end; align-items: center; gap: 6px"><span class="search">⌕ search</span><a class="ico" href="#" aria-label="Wishlist">♡</a><a class="ico" href="Checkout.html" aria-label="Bag"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg><span class="count">2</span></a></div>
+</div></header>
+
+<section class="hearts-bg" style="background-color: #FFE9E8">
+<div style="max-width: 1440px; margin: 0 auto; padding: 36px 48px 30px; display: flex; justify-content: space-between; align-items: flex-end">
+<div><div class="eyebrow">the gifting studio</div><h1 style="margin: 8px 0 0; font-weight: 300; font-size: 60px; letter-spacing: .05em; color: #9C684E; line-height: 1">gifts, <span class="script" style="font-size: 76px">made personal</span></h1></div>
+<div role="tablist" style="display: flex; gap: 6px; background: #FFF6F4; padding: 6px; border-radius: 999px">
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="3"><button role="tab" class="chip {{m.cls}}" aria-selected="{{m.on}}" onClick="{{m.pick}}" style="border: 0; height: 42px; padding: 0 22px">{{m.label}}</button></sc-for>
+</div>
+</div>
+</section>
+
+<!-- BUILDER -->
+<sc-if value="{{isBuild}}" hint-placeholder-val="{{ true }}">
+<div style="max-width: 1440px; margin: 0 auto; padding: 32px 48px 96px; display: grid; grid-template-columns: 220px 1fr 400px; gap: 36px; align-items: start">
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; position: sticky; top: 100px">
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="4">
+<li><button onClick="{{s.go}}" style="width: 100%; display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 0; border-radius: 16px; background: {{s.bg}}; text-align: left; color: #4A2E24; transition: background .2s"><span style="width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; background: {{s.dotBg}}; color: {{s.dotFg}}; flex-shrink: 0">{{s.mark}}</span><span><span style="display: block; font-size: 15px; font-weight: 500">{{s.title}}</span><span style="font-size: 12px; color: #7A4B37">{{s.sub}}</span></span></button></li>
+</sc-for>
+</ol>
+
+<div>
+<sc-if value="{{step1}}" hint-placeholder-val="{{ false }}">
+<div class="rise"><h2 class="h2" style="margin: 0">pick a <span class="script" style="font-size: 58px">box</span></h2><p style="color: #7A4B37; margin: 8px 0 22px">Every box comes with tissue, a satin ribbon and a free handwritten note.</p>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px">
+<sc-for list="{{boxes}}" as="b" hint-placeholder-count="3">
+<button onClick="{{b.pick}}" aria-pressed="{{b.on}}" style="text-align: left; padding: 18px; border: 1.5px solid {{b.border}}; border-radius: 22px; background: {{b.bg}}; color: #4A2E24; transition: all .25s">
+<div style="height: 150px; display: flex; align-items: flex-end; justify-content: center"><div style="width: {{b.w}}; height: {{b.h}}; background: #FFF6F4; border: 1px solid #F0CFCB; border-radius: 12px; position: relative; box-shadow: 0 16px 30px -18px rgba(143,79,85,.5)"><div style="position: absolute; left: 50%; top: -8px; bottom: -8px; width: 12px; margin-left: -6px; background: #C08868"></div></div></div>
+<div style="font-size: 20px; font-weight: 400; letter-spacing: .04em; margin-top: 14px">{{b.name}}</div><div style="font-size: 13px; color: #7A4B37">{{b.cap}} items · {{b.price}}</div></button>
+</sc-for>
+</div>
+<button class="btn btn-dark" onClick="{{toStep2}}" style="margin-top: 26px">next: fill it ♡</button>
+</div>
+</sc-if>
+
+<sc-if value="{{step2}}" hint-placeholder-val="{{ true }}">
+<div class="rise">
+<div style="display: flex; justify-content: space-between; align-items: flex-end"><div><h2 class="h2" style="margin: 0">fill it with her <span class="script" style="font-size: 58px">favourites</span></h2><p style="color: #7A4B37; margin: 8px 0 0">Tap to add. {{slotsLeft}}</p></div></div>
+<div style="display: flex; gap: 8px; margin: 18px 0 22px; flex-wrap: wrap"><sc-for list="{{icats}}" as="c" hint-placeholder-count="6"><button class="chip {{c.cls}}" onClick="{{c.pick}}">{{c.label}}</button></sc-for></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px">
+<sc-for list="{{items}}" as="it" hint-placeholder-count="6">
+<button onClick="{{it.toggle}}" aria-pressed="{{it.in}}" disabled="{{it.disabled}}" style="position: relative; text-align: left; padding: 10px 10px 14px; border: 1.5px solid {{it.border}}; border-radius: 20px; background: #FFF6F4; color: #4A2E24; opacity: {{it.op}}; transition: all .25s; cursor: pointer">
+<span class="ph {{it.ph}}" style="display: block; aspect-ratio: 1; border-radius: 80px 80px 10px 10px"></span>
+<span style="position: absolute; top: 18px; right: 18px; width: 32px; height: 32px; border-radius: 50%; background: {{it.btnBg}}; color: {{it.btnFg}}; display: flex; align-items: center; justify-content: center; font-size: 18px; transition: all .25s">{{it.mark}}</span>
+<span style="display: block; font-size: 14px; margin-top: 10px">{{it.name}}</span><span class="price" style="font-size: 14px">{{it.priceText}}</span></button>
+</sc-for>
+</div>
+<button class="btn btn-dark" onClick="{{toStep3}}" style="margin-top: 26px">next: wrap &amp; note</button>
+</div>
+</sc-if>
+
+<sc-if value="{{step3}}" hint-placeholder-val="{{ false }}">
+<div class="rise"><h2 class="h2" style="margin: 0">wrap it, <span class="script" style="font-size: 58px">write it</span></h2>
+<div style="font-weight: 500; margin: 24px 0 12px">ribbon</div>
+<div style="display: flex; gap: 12px"><sc-for list="{{wraps}}" as="w" hint-placeholder-count="3"><button onClick="{{w.pick}}" class="chip {{w.cls}}" style="height: 48px"><span style="width: 18px; height: 18px; border-radius: 50%; background: {{w.hex}}; box-shadow: inset 0 0 0 1px rgba(0,0,0,.1)"></span>{{w.label}}</button></sc-for></div>
+<div style="font-weight: 500; margin: 26px 0 12px">your note (we handwrite it)</div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
+<input value="{{to}}" onInput="{{setTo}}" placeholder="to" aria-label="To" style="height: 48px; padding: 0 18px; border: 1px solid #F0CFCB; border-radius: 999px; background: #FFF6F4; font-size: 15px; color: #4A2E24">
+<input value="{{from}}" onInput="{{setFrom}}" placeholder="from" aria-label="From" style="height: 48px; padding: 0 18px; border: 1px solid #F0CFCB; border-radius: 999px; background: #FFF6F4; font-size: 15px; color: #4A2E24">
+</div>
+<textarea onInput="{{setMsg}}" maxlength="160" aria-label="Message" style="margin-top: 12px; width: 100%; height: 110px; padding: 16px 18px; border: 1px solid #F0CFCB; border-radius: 20px; background: #FFF6F4; font-size: 15px; color: #4A2E24; resize: none; font-family: Jost, sans-serif">{{msg}}</textarea>
+<label style="display: flex; gap: 10px; align-items: center; margin-top: 16px; font-size: 15px"><input type="checkbox" checked="{{hidePrice}}" onChange="{{toggleHide}}" style="width: 18px; height: 18px; accent-color: #4A2E24">hide prices on the invoice inside the box</label>
+<button class="btn btn-dark" onClick="{{toStep4}}" style="margin-top: 26px">review my box</button>
+</div>
+</sc-if>
+
+<sc-if value="{{step4}}" hint-placeholder-val="{{ false }}">
+<div class="rise" style="text-align: center; padding: 40px 0">
+<div style="font-size: 44px; font-weight: 300; letter-spacing: .05em; color: #9C684E">she's going to <span class="script" style="font-size: 60px">love this</span></div>
+<p style="color: #7A4B37">{{boxName}} · {{count}} items · {{wrapName}} ribbon · note for {{toName}}</p>
+<div style="display: flex; gap: 12px; justify-content: center; margin-top: 20px"><a class="btn btn-dark" href="Checkout.html">add box to bag · {{totalText}}</a><button class="btn btn-line" onClick="{{toStep2}}">edit items</button></div>
+</div>
+</sc-if>
+</div>
+
+<!-- live preview -->
+<aside style="position: sticky; top: 100px; background: #FFE9E8; border-radius: 28px; padding: 24px; display: flex; flex-direction: column; gap: 18px" aria-label="Your box">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><div style="font-size: 20px; font-weight: 400; letter-spacing: .04em">your {{boxName}}</div><div style="font-size: 13px; color: #7A4B37">{{count}} / {{cap}} filled</div></div>
+<div style="position: relative; background: #FFF6F4; border: 1px solid #F0CFCB; border-radius: 18px; padding: 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; box-shadow: 0 30px 50px -30px rgba(143,79,85,.55)">
+<sc-for list="{{slots}}" as="s" hint-placeholder-count="6">
+<div style="position: relative; aspect-ratio: 1; border-radius: 12px; border: 1.5px dashed {{s.dash}}">
+<sc-if value="{{s.filled}}" hint-placeholder-val="{{ false }}"><span class="ph {{s.ph}} flyin" style="position: absolute; inset: -1.5px; border-radius: 12px; display: block"></span><span style="position: absolute; left: 4px; right: 4px; bottom: 4px; z-index: 2; font-size: 9px; text-align: center; background: rgba(255,246,244,.9); border-radius: 999px; padding: 2px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{s.name}}</span></sc-if>
+</div>
+</sc-for>
+<sc-if value="{{complete}}" hint-placeholder-val="{{ false }}">
+<svg viewBox="0 0 300 220" preserveAspectRatio="none" style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none" aria-hidden="true"><path d="M150 0 V220" stroke="#C08868" stroke-width="10" fill="none" style="stroke-dasharray: 220; --len: 220; animation: drawline .6s cubic-bezier(.22,1,.36,1) both"></path><path d="M0 110 H300" stroke="#C08868" stroke-width="10" fill="none" style="stroke-dasharray: 300; --len: 300; animation: drawline .6s .2s cubic-bezier(.22,1,.36,1) both"></path></svg>
+<div class="pop" style="position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px; border-radius: 50%; background: #C08868; color: #FFF6F4; display: flex; align-items: center; justify-content: center; font-size: 28px; animation-delay: .6s">♡</div>
+</sc-if>
+</div>
+<div><div style="height: 8px; background: #FFF6F4; border-radius: 999px; overflow: hidden"><div class="bar" style="height: 100%; width: {{fillPct}}; background: linear-gradient(90deg, #C08868, #8F4F55); border-radius: 999px"></div></div><div style="font-size: 13px; color: #7A4B37; margin-top: 8px">{{nudge}}</div></div>
+<div style="background: #FFF6F4; border-radius: 14px; padding: 14px 16px; transform: rotate(-1.5deg)"><div class="hand" style="font-size: 22px; color: #7A4B37; line-height: 1.25">dear {{toName}},<br>{{msgPreview}}<br>— {{fromName}} ♡</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px">
+<div style="display: flex; justify-content: space-between"><span>{{boxName}}</span><span>{{boxPrice}}</span></div>
+<div style="display: flex; justify-content: space-between"><span>items ({{count}})</span><span>{{itemsText}}</span></div>
+<sc-if value="{{hasSave}}" hint-placeholder-val="{{ false }}"><div style="display: flex; justify-content: space-between; color: #5E7D64"><span>box bundle saving</span><span>−{{saveText}}</span></div></sc-if>
+<div style="display: flex; justify-content: space-between; font-size: 18px; padding-top: 10px; border-top: 1px solid #F0CFCB"><b style="font-weight: 500">total</b><b key="{{totalText}}" class="price pop">{{totalText}}</b></div>
+</div>
+<a class="btn btn-dark" href="Checkout.html" style="width: 100%">add box to bag</a>
+</aside>
+</div>
+</sc-if>
+
+<!-- READY BUNDLES -->
+<sc-if value="{{isBundles}}" hint-placeholder-val="{{ false }}">
+<div style="max-width: 1440px; margin: 0 auto; padding: 36px 48px 96px">
+<div style="display: flex; gap: 8px; margin-bottom: 26px"><span class="chip on">all</span><span class="chip">birthday</span><span class="chip">bestie</span><span class="chip">anniversary</span><span class="chip">rakhi &amp; diwali</span><span class="chip">under ₹999</span></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px">
+<sc-for list="{{bundles}}" as="b" hint-placeholder-count="6">
+<article class="card rise" style="animation-delay: {{b.delay}}"><div class="media" style="aspect-ratio: 1; border-radius: 200px 200px 18px 18px"><div class="ph {{b.ph}}"></div><span class="badge tag">{{b.tag}}</span></div>
+<div class="info"><div style="font-size: 20px; font-weight: 400; letter-spacing: .03em">{{b.name}}</div><div style="font-size: 13px; color: #7A4B37">{{b.inside}}</div>
+<div style="display: flex; gap: 8px; align-items: baseline"><span class="price" style="font-size: 17px">{{b.price}}</span><span class="mrp">{{b.mrp}}</span><span class="off">you save {{b.save}}</span></div>
+<a class="btn btn-dark btn-sm" href="Checkout.html" style="align-self: flex-start; margin-top: 8px">add to bag</a></div></article>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<!-- GIFT FINDER -->
+<sc-if value="{{isFinder}}" hint-placeholder-val="{{ false }}">
+<div style="max-width: 900px; margin: 0 auto; padding: 48px 48px 96px; text-align: center">
+<div style="font-size: 13px; color: #7A4B37">question {{qNum}} of 3</div>
+<div style="height: 4px; background: #FFE9E8; border-radius: 999px; margin: 12px auto 0; max-width: 300px; overflow: hidden"><div class="bar" style="height: 100%; width: {{qPct}}; background: #4A2E24"></div></div>
+<sc-if value="{{quizOn}}" hint-placeholder-val="{{ true }}">
+<h2 key="{{qNum}}" class="h2 rise" style="margin-top: 28px">{{question}}</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 28px">
+<sc-for list="{{answers}}" as="a" hint-placeholder-count="6"><button class="rise" onClick="{{a.pick}}" style="padding: 22px; border: 1.5px solid #F0CFCB; border-radius: 22px; background: #FFF6F4; font-size: 17px; color: #4A2E24; animation-delay: {{a.delay}}"><span style="display: block; font-size: 30px; margin-bottom: 6px">{{a.icon}}</span>{{a.label}}</button></sc-for>
+</div>
+</sc-if>
+<sc-if value="{{quizDone}}" hint-placeholder-val="{{ false }}">
+<div class="rise"><h2 class="h2" style="margin-top: 28px">we found <span class="script" style="font-size: 60px">her vibe</span></h2><p style="color: #7A4B37">{{summary}}</p>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 24px; text-align: left">
+<sc-for list="{{picks}}" as="p" hint-placeholder-count="3"><div class="card"><div class="media"><div class="ph {{p.ph}}"></div></div><div class="info"><div class="name">{{p.name}}</div><span class="price">{{p.price}}</span></div></div></sc-for>
+</div>
+<div style="display: flex; gap: 12px; justify-content: center; margin-top: 26px"><button class="btn btn-dark" onClick="{{buildFromQuiz}}">put these in a box</button><button class="btn btn-line" onClick="{{restart}}">start again</button></div></div>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2300}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { mode: 'build', step: 2, box: 1, picked: ['g1', 'g4', 'g7'], icat: 'all', wrap: 0, to: 'riya', from: 'meher', msg: 'happy 21st to my forever person. stay this cute.', hidePrice: true, q: 0, ans: [] }; }
+  inr(n) { return '₹' + n.toLocaleString('en-IN'); }
+  catalog() { return [
+    ['g1', 'Pearl Huggie Hoops', 649, 'jewellery', ''], ['g2', 'Initial Heart Necklace', 599, 'jewellery', 't3'], ['g3', 'Bunny Bag Charm', 349, 'charms', 't2'],
+    ['g4', 'Name Tumbler 600 ml', 799, 'tumblers', 't4'], ['g5', 'Satin Bow Clips, 3', 399, 'hair', ''], ['g6', 'Mini Rose Perfume', 449, 'self-care', 't3'],
+    ['g7', 'KitKat Mini Bouquet', 299, 'treats', 't2'], ['g8', 'Teddy, 20 cm', 399, 'treats', 't4'], ['g9', 'Lip Oil, Rosewood', 449, 'self-care', '']
+  ].map(r => ({ id: r[0], name: r[1], price: r[2], cat: r[3], ph: r[4] })); }
+  renderVals() {
+    const S = this.state; const cat = this.catalog(); const by = {}; cat.forEach(c => { by[c.id] = c; });
+    const boxes = [{ name: 'mini box', cap: 3, price: 149, w: '64%', h: '70px' }, { name: 'classic box', cap: 6, price: 199, w: '78%', h: '96px' }, { name: 'grand box', cap: 9, price: 299, w: '92%', h: '124px' }];
+    const box = boxes[S.box]; const picked = S.picked.slice(0, box.cap); const count = picked.length;
+    const itemsTotal = picked.reduce((s, id) => s + by[id].price, 0);
+    const savePct = count >= 6 ? .12 : count >= 4 ? .08 : 0; const save = Math.round(itemsTotal * savePct);
+    const wraps = [['blush satin', '#F6C9C6'], ['ivory & gold', '#F3E6D3'], ['deep rose', '#B67477']];
+    const total = box.price + itemsTotal - save;
+    const stepsDef = [['1', 'pick a box', box.name], ['2', 'fill it', count + ' of ' + box.cap + ' items'], ['3', 'wrap & note', wraps[S.wrap][0]], ['4', 'review', this.inr(total)]];
+    const nudge = count >= box.cap ? 'box complete ♡ ribbon tied' : count < 4 ? 'add ' + (4 - count) + ' more to save 8% on the box' : count < 6 ? 'add ' + (6 - count) + ' more to save 12%' : (box.cap - count) + ' slots left';
+    const quiz = [
+      ['what’s the occasion?', [['🎂', 'birthday'], ['💞', 'bestie day'], ['🌸', 'just because'], ['💍', 'anniversary'], ['🪔', 'festive'], ['🎓', 'congrats']]],
+      ['her vibe is…', [['🎀', 'coquette'], ['🤍', 'clean girl'], ['✨', 'desi glam'], ['☕', 'cosy homebody'], ['📚', 'college cutie'], ['🖤', 'old money']]],
+      ['your budget?', [['₹', 'under ₹999'], ['₹₹', '₹1,000–2,000'], ['₹₹₹', '₹2,000+']]]
+    ];
+    const quizDone = S.q >= 3;
+    return {
+      modes: [['build', 'build your own'], ['bundles', 'ready bundles'], ['finder', 'gift finder']].map(m => ({ label: m[1], on: S.mode === m[0], cls: S.mode === m[0] ? 'on' : '', pick: () => this.setState({ mode: m[0] }) })),
+      isBuild: S.mode === 'build', isBundles: S.mode === 'bundles', isFinder: S.mode === 'finder',
+      steps: stepsDef.map((s, i) => { const n = i + 1; const done = n < S.step; const on = n === S.step; return { title: s[1], sub: s[2], mark: done ? '✓' : s[0], bg: on ? '#FFE9E8' : 'transparent', dotBg: on || done ? '#4A2E24' : '#FFF6F4', dotFg: on || done ? '#FFF6F4' : '#4A2E24', go: () => this.setState({ step: n }) }; }),
+      step1: S.step === 1, step2: S.step === 2, step3: S.step === 3, step4: S.step === 4,
+      toStep2: () => this.setState({ step: 2 }), toStep3: () => this.setState({ step: 3 }), toStep4: () => this.setState({ step: 4 }),
+      boxes: boxes.map((b, i) => ({ name: b.name, cap: b.cap, price: this.inr(b.price), w: b.w, h: b.h, on: S.box === i, border: S.box === i ? '#4A2E24' : '#F0CFCB', bg: S.box === i ? '#FFE9E8' : '#FFF6F4', pick: () => this.setState({ box: i, picked: S.picked.slice(0, b.cap) }) })),
+      icats: ['all', 'jewellery', 'tumblers', 'charms', 'hair', 'self-care', 'treats'].map(c => ({ label: c, cls: S.icat === c ? 'on' : '', pick: () => this.setState({ icat: c }) })),
+      items: cat.filter(c => S.icat === 'all' || c.cat === S.icat).map(c => { const inn = picked.includes(c.id); const full = count >= box.cap && !inn; return { name: c.name, ph: c.ph, priceText: this.inr(c.price), in: inn, disabled: full, op: full ? .45 : 1, border: inn ? '#4A2E24' : '#F0CFCB', btnBg: inn ? '#4A2E24' : '#FFF6F4', btnFg: inn ? '#FFF6F4' : '#4A2E24', mark: inn ? '✓' : '+', toggle: () => this.setState({ picked: inn ? S.picked.filter(x => x !== c.id) : S.picked.concat([c.id]) }) }; }),
+      slotsLeft: count >= box.cap ? 'Your box is full. Remove one to swap.' : (box.cap - count) + ' slots left in your ' + box.name + '.',
+      slots: Array.from({ length: box.cap }, (_, i) => { const id = picked[i]; return { filled: !!id, name: id ? by[id].name : '', ph: id ? by[id].ph : '', dash: id ? 'transparent' : '#F0CFCB' }; }),
+      complete: count >= box.cap, count: count, cap: box.cap, boxName: box.name, boxPrice: this.inr(box.price), itemsText: this.inr(itemsTotal),
+      hasSave: save > 0, saveText: this.inr(save), totalText: this.inr(total), fillPct: Math.round(count / box.cap * 100) + '%', nudge: nudge,
+      wraps: wraps.map((w, i) => ({ label: w[0], hex: w[1], cls: S.wrap === i ? 'on' : '', pick: () => this.setState({ wrap: i }) })), wrapName: wraps[S.wrap][0],
+      to: S.to, from: S.from, msg: S.msg, setTo: e => this.setState({ to: e.target.value }), setFrom: e => this.setState({ from: e.target.value }), setMsg: e => this.setState({ msg: e.target.value }),
+      toName: S.to || 'her', fromName: S.from || 'you', msgPreview: S.msg || 'your note appears here…',
+      hidePrice: S.hidePrice, toggleHide: () => this.setState({ hidePrice: !S.hidePrice }),
+      bundles: [['the bestie box', 'huggies · bag charm · KitKat bouquet · note', '₹1,149', '₹1,296', '₹147', 'bestseller', ''], ['pamper me', 'lip oil · mini perfume · scrunchies · candle', '₹1,299', '₹1,496', '₹197', 'self-care', 't3'], ['birthday girl', 'name tumbler · teddy · chocolates · balloon', '₹1,599', '₹1,846', '₹247', 'birthday', 't2'], ['desi glam edit', 'jhumkis · potli · bangles · mithai', '₹1,799', '₹2,096', '₹297', 'festive', 't4'], ['little love', 'heart locket · rose · chocolates', '₹849', '₹997', '₹148', 'under ₹999', ''], ['study buddy', 'tumbler · claw clips · planner · pens', '₹999', '₹1,147', '₹148', 'college', 't3']].map((b, i) => ({ name: b[0], inside: b[1], price: b[2], mrp: b[3], save: b[4], tag: b[5], ph: b[6], delay: i * .06 + 's' })),
+      qNum: Math.min(S.q + 1, 3), qPct: Math.round(Math.min(S.q, 3) / 3 * 100) + '%', quizOn: !quizDone, quizDone: quizDone,
+      question: quizDone ? '' : quiz[S.q][0],
+      answers: quizDone ? [] : quiz[S.q][1].map((a, i) => ({ icon: a[0], label: a[1], delay: i * .05 + 's', pick: () => this.setState({ q: S.q + 1, ans: S.ans.concat([a[1]]) }) })),
+      summary: S.ans.join(' · '),
+      picks: [{ name: 'Pearl Huggie Hoops', price: '₹649', ph: '' }, { name: 'Name Tumbler 600 ml', price: '₹799', ph: 't4' }, { name: 'KitKat Mini Bouquet', price: '₹299', ph: 't2' }],
+      buildFromQuiz: () => this.setState({ mode: 'build', step: 2, picked: ['g1', 'g4', 'g7'] }), restart: () => this.setState({ q: 0, ans: [] })
+    };
+  }
+}
+</script>
+</body>
+</html>

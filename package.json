@@ -1,0 +1,35 @@
+{
+  "name": "blush-and-bae",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.18.0",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel --filter @bb/api --filter @bb/web dev",
+    "build": "pnpm -r build",
+    "typecheck": "tsc --noEmit -p tsconfig.json && pnpm -r typecheck",
+    "lint": "eslint . --max-warnings=0 && node scripts/check-no-js.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "pnpm -r test",
+    "e2e": "pnpm --filter @bb/web e2e",
+    "db:generate": "pnpm --filter @bb/api db:generate",
+    "db:migrate": "pnpm --filter @bb/api db:migrate",
+    "db:seed": "pnpm --filter @bb/api db:seed",
+    "db:reset-owner-password": "pnpm --filter @bb/api db:reset-owner-password"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@next/eslint-plugin-next": "^16.4.6",
+    "@types/node": "^22.18.0",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "jiti": "^2.7.0",
+    "prettier": "^3.10.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.73.0"
+  }
+}

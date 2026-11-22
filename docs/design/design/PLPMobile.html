@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>blush &amp; bae — Listing mobile</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&amp;family=Pinyon+Script&amp;family=Caveat:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#4A2E24}a:hover{color:#8F4F55}</style>
+</helmet>
+<div style="width: 390px; min-height: 2400px; background: #FFF6F4; position: relative; overflow: hidden">
+<header style="position: sticky; top: 0; z-index: 30; height: 58px; background: rgba(255,246,244,.95); border-bottom: 1px solid #F0CFCB; display: grid; grid-template-columns: 92px 1fr 92px; align-items: center; padding: 0 6px">
+<div style="display: flex"><a class="ico" href="HomeMobile.html" aria-label="Back">←</a><button class="ico" aria-label="Search">⌕</button></div>
+<img src="assets/wordmark.png" alt="blush &amp; bae" style="height: 24px; justify-self: center">
+<div style="display: flex; justify-content: flex-end"><button class="ico" aria-label="Wishlist">♡</button><a class="ico" href="CheckoutMobile.html" aria-label="Bag"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg><span class="count {{bumpClass}}">{{bag}}</span></a></div>
+</header>
+<section class="hearts-bg" style="background-color: #FFE9E8; padding: 18px 20px 20px">
+<div style="font-size: 12px; color: #7A4B37">jewellery / earrings</div>
+<h1 style="margin: 6px 0 0; font-weight: 300; font-size: 40px; letter-spacing: .05em; color: #9C684E; line-height: 1">earrings <span style="font-size: 14px; color: #7A4B37">{{matching}} pieces</span></h1>
+</section>
+<div style="display: flex; gap: 8px; padding: 14px 20px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid #F0CFCB">
+<sc-for list="{{quick}}" as="q" hint-placeholder-count="7"><button class="chip {{q.cls}}" onClick="{{q.pick}}" style="height: 36px; padding: 0 14px; font-size: 13px; flex-shrink: 0">{{q.label}}</button></sc-for>
+</div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 26px 12px; padding: 18px 20px 120px">
+<sc-for list="{{items}}" as="p" hint-placeholder-count="8">
+<sc-if value="{{p.isTip}}" hint-placeholder-val="{{ false }}"><div style="grid-column: span 2; background: #B67477; color: #FFF6F4; border-radius: 22px; padding: 20px; display: flex; gap: 14px; align-items: center"><div style="flex: 1"><div style="font-size: 11px; letter-spacing: .2em; color: #FFE1DF">styling tip</div><div style="font-size: 22px; font-weight: 300; letter-spacing: .04em; margin-top: 4px">stack a huggie, stud &amp; <span class="script" style="font-size: 30px; color: #FFE1DF">a cuff</span></div></div><a class="btn btn-light btn-sm" href="#" style="padding: 0 16px">shop</a></div></sc-if>
+<sc-if value="{{p.isProduct}}" hint-placeholder-val="{{ true }}">
+<article class="card rise" style="animation-delay: {{p.delay}}"><a class="media" href="PDPMobile.html" style="display: block"><div class="ph {{p.ph}}"></div><sc-if value="{{p.hasBadge}}" hint-placeholder-val="{{ true }}"><span class="badge tag" style="top: 8px; left: 8px; font-size: 10px">{{p.badge}}</span></sc-if><sc-if value="{{p.low}}" hint-placeholder-val="{{ false }}"><span class="low" style="bottom: 8px; left: 8px; font-size: 10px">only {{p.stock}} left</span></sc-if></a>
+<button class="wish" onClick="{{p.toggleLike}}" aria-label="Save {{p.name}}" style="width: 34px; height: 34px; top: 8px; right: 8px"><span class="{{p.heartClass}}" style="display: flex; position: relative"><svg width="17" height="17" viewBox="0 0 24 24" fill="{{p.heartFill}}" stroke="{{p.heartStroke}}" stroke-width="1.6" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"></path></svg><sc-if value="{{p.liked}}" hint-placeholder-val="{{ false }}"><i class="petal" style="--dx: -14px; --dy: -12px"></i><i class="petal" style="--dx: 14px; --dy: -12px"></i><i class="petal" style="--dx: 0px; --dy: 16px"></i></sc-if></span></button>
+<button onClick="{{p.add}}" aria-label="Add {{p.name}}" style="position: absolute; right: 8px; top: 166px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: #4A2E24; color: #FFF6F4; font-size: 20px; z-index: 3">+</button>
+<div class="info" style="padding-top: 10px"><div class="rating" style="font-size: 11px">★ {{p.rating}} ({{p.reviews}})</div><div class="name" style="font-size: 13px">{{p.name}}</div><div><span class="price" style="font-size: 14px">{{p.priceText}}</span> <sc-if value="{{p.onSale}}" hint-placeholder-val="{{ true }}"><span class="mrp" style="font-size: 12px">{{p.mrpText}}</span> <span class="off" style="font-size: 12px">{{p.off}}</span></sc-if></div></div></article>
+</sc-if>
+</sc-for>
+</div>
+
+<div style="position: sticky; bottom: 18px; z-index: 35; display: flex; justify-content: center">
+<div style="display: flex; background: #4A2E24; border-radius: 999px; box-shadow: 0 16px 34px -14px rgba(74,46,36,.7); overflow: hidden">
+<button onClick="{{openFilter}}" style="height: 50px; padding: 0 24px; border: 0; background: none; color: #FFF6F4; font-size: 14px; letter-spacing: .06em; display: flex; align-items: center; gap: 8px">⚲ filter <sc-if value="{{hasActive}}" hint-placeholder-val="{{ true }}"><span style="background: #D9667A; border-radius: 999px; padding: 1px 7px; font-size: 11px">{{activeCount}}</span></sc-if></button>
+<span style="width: 1px; background: rgba(255,246,244,.25); margin: 12px 0"></span>
+<button onClick="{{openSort}}" style="height: 50px; padding: 0 24px; border: 0; background: none; color: #FFF6F4; font-size: 14px; letter-spacing: .06em">⇅ {{sortLabel}}</button>
+</div>
+</div>
+
+<sc-if value="{{sheet}}" hint-placeholder-val="{{ false }}">
+<div class="scrim" onClick="{{close}}" style="position: absolute; inset: 0; background: rgba(74,46,36,.4); z-index: 50"></div>
+<div class="sheet" role="dialog" aria-label="{{sheetTitle}}" style="position: sticky; bottom: 0; z-index: 51; background: #FFF6F4; border-radius: 26px 26px 0 0; padding: 10px 20px 22px; box-shadow: 0 -20px 40px -20px rgba(74,46,36,.5)">
+<div style="width: 40px; height: 4px; border-radius: 4px; background: #F0CFCB; margin: 0 auto 12px"></div>
+<div style="display: flex; justify-content: space-between; align-items: center"><b style="font-weight: 500; font-size: 18px; letter-spacing: .04em">{{sheetTitle}}</b><button class="ico" onClick="{{close}}" aria-label="Close">✕</button></div>
+<sc-if value="{{isFilter}}" hint-placeholder-val="{{ true }}">
+<div style="font-weight: 500; margin: 12px 0 10px; font-size: 14px">price</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap"><sc-for list="{{bands}}" as="b" hint-placeholder-count="3"><button class="chip {{b.cls}}" onClick="{{b.pick}}" style="height: 36px; font-size: 13px">{{b.label}}</button></sc-for></div>
+<div style="font-weight: 500; margin: 18px 0 10px; font-size: 14px">tone</div>
+<div style="display: flex; gap: 14px"><sc-for list="{{tones}}" as="t" hint-placeholder-count="5"><button onClick="{{t.pick}}" style="border: 0; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: #7A4B37"><span style="width: 38px; height: 38px; border-radius: 50%; background: {{t.hex}}; box-shadow: {{t.ring}}"></span>{{t.label}}</button></sc-for></div>
+<div style="font-weight: 500; margin: 18px 0 10px; font-size: 14px">style</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap"><sc-for list="{{styles}}" as="s" hint-placeholder-count="6"><button class="chip {{s.cls}}" onClick="{{s.pick}}" style="height: 36px; font-size: 13px">{{s.label}}</button></sc-for></div>
+<div style="display: flex; gap: 10px; margin-top: 22px"><button class="btn btn-line" onClick="{{clearAll}}" style="flex: 1; padding: 0">clear</button><button class="btn btn-dark" onClick="{{close}}" style="flex: 2; padding: 0">show {{matching}} pieces</button></div>
+</sc-if>
+<sc-if value="{{isSort}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; margin-top: 8px"><sc-for list="{{sorts}}" as="s" hint-placeholder-count="5"><button onClick="{{s.pick}}" style="display: flex; justify-content: space-between; padding: 15px 4px; border: 0; border-bottom: 1px solid #F0CFCB; background: none; font-size: 15px; color: #4A2E24">{{s.label}}<span style="color: #8F4F55">{{s.mark}}</span></button></sc-for></div>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":2400}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { quick: 'all', band: 999, tones: {}, styles: {}, sort: 'rec', sheet: null, liked: {}, bag: 2, bump: 0 }; }
+  inr(n) { return '₹' + n.toLocaleString('en-IN'); }
+  data() { const ph = ['', 't2', 't3', 't4']; return [
+    ['Pearl Drop Huggie Hoops', 649, 899, 'new', 'huggies', 'gold', '4.9', 312, 3], ['Gold Twist Chunky Hoops', 499, 499, 'bestseller', 'hoops', 'gold', '4.8', 687, 25],
+    ['Tiny Heart Studs, Set of 6', 349, 449, '', 'studs', 'gold', '4.7', 402, 18], ['Bow Pearl Drop Earrings', 599, 599, 'coquette', 'drops', 'pearl', '4.9', 221, 4],
+    ['Kundan Mini Jhumkis', 799, 999, 'desi glam', 'jhumkis', 'gold', '4.8', 154, 9], ['Crystal Ear Cuff', 399, 399, '', 'cuffs', 'silver', '4.6', 133, 31],
+    ['Shell Drop Earrings', 699, 899, 'new', 'drops', 'pearl', '4.8', 76, 12], ['Pastel Heart Huggies', 449, 449, 'new', 'huggies', 'pink', '4.9', 64, 15],
+    ['Rose Gold Teardrop Studs', 299, 399, '', 'studs', 'rose gold', '4.6', 88, 20], ['Oxidised Chandbalis', 899, 1199, '', 'jhumkis', 'silver', '4.8', 143, 7]
+  ].map((r, i) => ({ id: 'm' + i, name: r[0], price: r[1], mrp: r[2], badge: r[3], style: r[4], tone: r[5], rating: r[6], reviews: r[7], stock: r[8], ph: ph[i % 4], idx: i })); }
+  renderVals() {
+    const S = this.state; const toneOn = Object.keys(S.tones).filter(k => S.tones[k]); const styleOn = Object.keys(S.styles).filter(k => S.styles[k]);
+    const sorts = { rec: ['recommended', (a, b) => a.idx - b.idx], low: ['price: low to high', (a, b) => a.price - b.price], high: ['price: high to low', (a, b) => b.price - a.price], new: ['newest', (a, b) => b.idx - a.idx] };
+    const list = this.data().filter(p => p.price <= S.band).filter(p => !toneOn.length || toneOn.includes(p.tone)).filter(p => !styleOn.length || styleOn.includes(p.style)).filter(p => S.quick === 'all' || p.style === S.quick).sort(sorts[S.sort][1]);
+    const items = list.map((p, i) => { const liked = !!S.liked[p.id]; return Object.assign({}, p, { isProduct: true, isTip: false, delay: (i % 6) * .05 + 's', priceText: this.inr(p.price), mrpText: this.inr(p.mrp), onSale: p.mrp > p.price, off: Math.round((1 - p.price / p.mrp) * 100) + '%', hasBadge: !!p.badge, low: p.stock <= 4, liked: liked, heartFill: liked ? '#D9667A' : 'none', heartStroke: liked ? '#D9667A' : '#4A2E24', heartClass: liked ? 'pop' : '', toggleLike: () => { const l = Object.assign({}, S.liked); l[p.id] = !l[p.id]; this.setState({ liked: l }); }, add: () => this.setState({ bag: S.bag + 1, bump: S.bump + 1 }) }); });
+    if (items.length > 4) items.splice(4, 0, { isProduct: false, isTip: true });
+    const activeCount = toneOn.length + styleOn.length + (S.band < 999 ? 1 : 0);
+    return {
+      matching: list.length, items: items, bag: S.bag, bumpClass: S.bump % 2 ? 'bump' : '',
+      quick: ['all', 'huggies', 'hoops', 'studs', 'jhumkis', 'drops', 'cuffs'].map(q => ({ label: q, cls: S.quick === q ? 'on' : '', pick: () => this.setState({ quick: q }) })),
+      openFilter: () => this.setState({ sheet: 'filter' }), openSort: () => this.setState({ sheet: 'sort' }), close: () => this.setState({ sheet: null }),
+      sheet: !!S.sheet, isFilter: S.sheet === 'filter', isSort: S.sheet === 'sort', sheetTitle: S.sheet === 'sort' ? 'sort by' : 'filters',
+      hasActive: activeCount > 0, activeCount: activeCount, sortLabel: S.sort === 'rec' ? 'sort' : sorts[S.sort][0],
+      bands: [299, 499, 999].map(b => ({ label: 'under ₹' + b, cls: S.band === b ? 'on' : '', pick: () => this.setState({ band: b }) })),
+      tones: [['gold', '#C9A96E'], ['silver', '#D9D4CC'], ['rose gold', '#E0B8A8'], ['pearl', '#FBF4EA'], ['pink', '#F2A7B5']].map(([t, h]) => ({ label: t, hex: h, ring: S.tones[t] ? '0 0 0 2px #FFF6F4, 0 0 0 4px #4A2E24' : 'inset 0 0 0 1px rgba(74,46,36,.2)', pick: () => { const x = Object.assign({}, S.tones); x[t] = !x[t]; this.setState({ tones: x }); } })),
+      styles: ['huggies', 'hoops', 'studs', 'drops', 'jhumkis', 'cuffs'].map(s => ({ label: s, cls: S.styles[s] ? 'on' : '', pick: () => { const x = Object.assign({}, S.styles); x[s] = !x[s]; this.setState({ styles: x }); } })),
+      clearAll: () => this.setState({ tones: {}, styles: {}, band: 999 }),
+      sorts: Object.keys(sorts).map(k => ({ label: sorts[k][0], mark: S.sort === k ? '✓' : '', pick: () => this.setState({ sort: k, sheet: null }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

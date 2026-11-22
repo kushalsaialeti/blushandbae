@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>blush &amp; bae — Checkout mobile</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&amp;family=Pinyon+Script&amp;family=Caveat:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#4A2E24}a:hover{color:#8F4F55}</style>
+</helmet>
+<div style="width: 390px; min-height: 1900px; background: #FFF6F4; position: relative; overflow: hidden">
+<sc-if value="{{notPlaced}}" hint-placeholder-val="{{ true }}">
+<header style="height: 58px; border-bottom: 1px solid #F0CFCB; display: flex; align-items: center; justify-content: space-between; padding: 0 8px"><a class="ico" href="HomeMobile.html" aria-label="Back">←</a><img src="assets/wordmark.png" alt="blush &amp; bae" style="height: 22px"><span style="width: 44px"></span></header>
+<button onClick="{{toggleSummary}}" style="width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border: 0; background: #FFE9E8; font-size: 14px; color: #4A2E24">{{summaryLabel}} <b class="price" style="font-size: 16px">{{total}}</b></button>
+<sc-if value="{{summaryOpen}}" hint-placeholder-val="{{ false }}"><div class="rise" style="padding: 8px 20px 16px; background: #FFE9E8; display: flex; flex-direction: column; gap: 10px"><sc-for list="{{items}}" as="it" hint-placeholder-count="3"><div style="display: flex; gap: 10px; align-items: center; font-size: 13px"><span class="ph {{it.ph}}" style="width: 44px; height: 54px; border-radius: 22px 22px 6px 6px; display: block"></span><span style="flex: 1">{{it.n}}</span><b class="price">{{it.p}}</b></div></sc-for></div></sc-if>
+
+<div style="padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<h1 style="margin: 0; font-weight: 300; font-size: 32px; letter-spacing: .05em; color: #9C684E">almost <span class="script" style="font-size: 44px">yours</span></h1>
+<div style="border: 1px solid #F0CFCB; border-radius: 18px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center"><div style="font-size: 14px"><b style="font-weight: 500">contact</b><br><span style="color: #7A4B37">+91 98765 43210 · <span style="color: #5E7D64">verified</span></span></div><a href="#" style="font-size: 13px; text-decoration: underline">edit</a></div>
+<div style="border: 1px solid #F0CFCB; border-radius: 18px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center"><div style="font-size: 14px"><b style="font-weight: 500">deliver to</b><br><span style="color: #7A4B37">Riya · Jubilee Hills, Hyderabad 500033<br>arrives by mon, 24 nov</span></div><a href="#" style="font-size: 13px; text-decoration: underline">edit</a></div>
+<div style="font-weight: 500; font-size: 16px; margin-top: 4px">pay with</div>
+<sc-for list="{{methods}}" as="m" hint-placeholder-count="4">
+<button onClick="{{m.pick}}" style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1.5px solid {{m.border}}; border-radius: 18px; background: {{m.bg}}; text-align: left; color: #4A2E24; transition: all .2s">
+<span style="width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #4A2E24; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><span style="width: 10px; height: 10px; border-radius: 50%; background: {{m.dot}}"></span></span>
+<span style="flex: 1"><span style="display: block; font-size: 15px; font-weight: 500">{{m.t}}</span><span style="font-size: 12px; color: #7A4B37">{{m.s}}</span></span><span class="badge" style="background: {{m.tagBg}}; color: {{m.tagFg}}">{{m.tag}}</span></button>
+</sc-for>
+<sc-if value="{{isUpi}}" hint-placeholder-val="{{ true }}"><div class="rise" style="display: flex; gap: 8px; flex-wrap: wrap"><span class="chip on" style="height: 34px; font-size: 13px">GPay</span><span class="chip" style="height: 34px; font-size: 13px">PhonePe</span><span class="chip" style="height: 34px; font-size: 13px">Paytm</span><span class="chip" style="height: 34px; font-size: 13px">other UPI</span></div></sc-if>
+<sc-if value="{{isCod}}" hint-placeholder-val="{{ false }}"><div class="rise" style="padding: 12px 14px; background: #FFE9E8; border-radius: 14px; font-size: 13px; line-height: 1.55; color: #7A4B37">We'll WhatsApp you to confirm. Tap “confirm” and we start packing. Switch to UPI to save ₹89.</div></sc-if>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; padding-top: 10px; border-top: 1px solid #F0CFCB">
+<div style="display: flex; justify-content: space-between"><span>subtotal + gift wrap</span><span>₹1,846</span></div>
+<div style="display: flex; justify-content: space-between"><span>shipping</span><span style="color: #5E7D64">free</span></div>
+<div style="display: flex; justify-content: space-between; color: {{adjColor}}"><span>{{adjLabel}}</span><span>{{adjValue}}</span></div>
+</div>
+</div>
+<div style="position: sticky; bottom: 0; background: rgba(255,246,244,.97); border-top: 1px solid #F0CFCB; padding: 12px 16px 18px">
+<button class="btn btn-dark" onClick="{{place}}" style="width: 100%; height: 54px">{{cta}}</button>
+<div style="text-align: center; font-size: 11px; color: #7A4B37; margin-top: 6px">{{ctaNote}}</div>
+</div>
+</sc-if>
+
+<sc-if value="{{placed}}" hint-placeholder-val="{{ false }}">
+<div style="background: #EFE6DD; min-height: 1900px">
+<div style="height: 64px; background: #4A2E24; color: #FFF6F4; display: flex; align-items: center; gap: 10px; padding: 0 14px"><button class="ico" onClick="{{reset}}" aria-label="Back" style="color: #FFF6F4">←</button><img src="assets/monogram.png" alt="" style="width: 36px; height: 36px; object-fit: contain; background: #FFE9E8; border-radius: 50%; padding: 4px"><div style="font-size: 15px">blush &amp; bae ✓<div style="font-size: 11px; color: #FAD9D6">business account · typically replies in minutes</div></div></div>
+<div style="padding: 16px 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="align-self: center; background: rgba(255,255,255,.7); border-radius: 8px; padding: 4px 10px; font-size: 11px; color: #555">today</div>
+<div class="flyin" style="max-width: 300px; background: #fff; border-radius: 4px 16px 16px 16px; padding: 10px 12px; font-size: 13px; line-height: 1.55; color: #222; animation-delay: .2s">
+<div style="height: 120px; border-radius: 10px; margin-bottom: 8px; overflow: hidden; position: relative" class="hearts-bg"><div style="position: absolute; inset: 0; background: #FFE9E8; opacity: .6"></div><img src="assets/wordmark.png" alt="" style="position: absolute; left: 50%; top: 50%; width: 200px; margin: -17px 0 0 -100px"></div>
+{{wa1}}<div style="text-align: right; font-size: 10px; color: #999; margin-top: 4px">7:52 pm</div></div>
+<div class="flyin" style="max-width: 300px; background: #fff; border-radius: 16px; padding: 10px 12px; font-size: 13px; line-height: 1.55; color: #222; animation-delay: .5s">{{wa2}}<div style="text-align: right; font-size: 10px; color: #999; margin-top: 4px">7:52 pm</div></div>
+<div class="flyin" style="max-width: 300px; display: flex; flex-direction: column; gap: 4px; animation-delay: .7s"><button onClick="{{confirm}}" style="background: #fff; border: 0; border-radius: 12px; padding: 11px; font-size: 14px; color: #1f8f6a">{{btn1}}</button><span style="background: #fff; border-radius: 12px; padding: 11px; font-size: 14px; color: #1f8f6a; text-align: center">{{btn2}}</span></div>
+<sc-if value="{{confirmed}}" hint-placeholder-val="{{ false }}">
+<div class="flyin" style="align-self: flex-end; max-width: 260px; background: #D9FDD3; border-radius: 16px 4px 16px 16px; padding: 10px 12px; font-size: 13px; color: #222">{{btn1}}<div style="text-align: right; font-size: 10px; color: #999">7:53 pm ✓✓</div></div>
+<div class="flyin" style="max-width: 300px; background: #fff; border-radius: 4px 16px 16px 16px; padding: 10px 12px; font-size: 13px; line-height: 1.55; color: #222; animation-delay: .4s">Yay, confirmed ♡ We're packing order #BB-24117 now. Tracking link coming soon!<div style="text-align: right; font-size: 10px; color: #999; margin-top: 4px">7:53 pm</div></div>
+</sc-if>
+</div>
+<div style="margin: 12px; padding: 14px 16px; background: #FFF6F4; border-radius: 16px; font-size: 12px; color: #7A4B37; line-height: 1.55">Behind the scenes: the admin's WhatsApp receives the itemised order at the same moment. {{adminNote}}</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { method: 'upi', placed: false, confirmed: false, summary: false }; }
+  renderVals() {
+    const S = this.state; const cod = S.method === 'cod';
+    const total = cod ? '₹1,885' : '₹1,796';
+    const methods = [['upi', 'UPI', 'GPay, PhonePe, Paytm · fastest', 'save ₹50', '#E5EFE6', '#3F5E45'], ['card', 'card', 'Visa, Mastercard, RuPay', 'save ₹50', '#E5EFE6', '#3F5E45'], ['wallet', 'wallets & netbanking', 'all major banks', '', 'transparent', '#4A2E24'], ['cod', 'cash on delivery', '₹39 fee · confirm on WhatsApp', '+₹39', '#FFE9E8', '#8F4F55']];
+    return {
+      notPlaced: !S.placed, placed: S.placed, total: total,
+      summaryOpen: S.summary, toggleSummary: () => this.setState({ summary: !S.summary }), summaryLabel: S.summary ? 'hide order summary ⌃' : 'show order summary (3) ⌄',
+      items: [{ n: 'Name Tumbler · “ananya”', p: '₹799', ph: '' }, { n: 'Bunny Plush Bag Charm', p: '₹349', ph: 't2' }, { n: 'Pearl Huggie Hoops', p: '₹649', ph: 't3' }],
+      methods: methods.map(m => { const on = S.method === m[0]; return { t: m[1], s: m[2], tag: m[3], tagBg: m[4], tagFg: m[5], border: on ? '#4A2E24' : '#F0CFCB', bg: on ? '#FFF6F4' : 'transparent', dot: on ? '#4A2E24' : 'transparent', pick: () => this.setState({ method: m[0] }) }; }),
+      isUpi: S.method === 'upi', isCod: cod,
+      adjLabel: cod ? 'COD handling fee' : 'prepaid saving', adjValue: cod ? '+₹39' : '−₹50', adjColor: cod ? '#8F4F55' : '#5E7D64',
+      cta: cod ? 'place COD order · ' + total : 'pay ' + total + (S.method === 'upi' ? ' with UPI' : ''), ctaNote: cod ? 'you’ll confirm on WhatsApp before we pack' : 'instant confirmation · ships in 24–48 hrs',
+      place: () => this.setState({ placed: true, confirmed: false }), reset: () => this.setState({ placed: false }),
+      wa1: cod ? 'Hi Riya ♡ thanks for order #BB-24117! Name Tumbler (ananya), Bunny Charm, Pearl Huggies. Total ₹1,885, cash on delivery. Please confirm so we can pack it.' : 'Hi Riya ♡ payment of ₹1,796 received for order #BB-24117. Name Tumbler (ananya), Bunny Charm, Pearl Huggies.',
+      wa2: cod ? 'Tip: pay online now and save ₹89 on this order.' : 'Your personalised tumbler ships in 48 hrs. We’ll send tracking here.',
+      btn1: cod ? 'confirm order ✓' : 'track my order', btn2: cod ? 'pay online & save ₹89' : 'chat with us',
+      confirm: () => this.setState({ confirmed: true }), confirmed: S.confirmed && cod,
+      adminNote: cod ? 'If Riya doesn’t confirm within 2 hours, it moves to the admin call queue.' : 'Prepaid, so no call is needed.'
+    };
+  }
+}
+</script>
+</body>
+</html>

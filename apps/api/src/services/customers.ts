@@ -1,0 +1,43 @@
+import { NEW_CUSTOMER, type CodCustomerProfile } from '@bb/shared';
+import { and, eq, or, type SQL } from 'drizzle-orm';
+import type { Db } from '../db/client';
+import { orders, users } from '../db/schema';
+
+/**
+ * COD history for the rules in section 11.2: admin block, any RTO, any delivered order.
+ * Matched by account and by phone, so a guest with a past RTO is caught too.
+ */
+export async function getCodProfile(
+  db: Db,
+  who: { userId?: string | null; phone?: string | null },
+): Promise<CodCustomerProfile> {
+  if (!who.userId && !who.phone) return NEW_CUSTOMER;
+
+  let codBlocked = false;
+  if (who.userId) {
+    const [u] = await db
+      .select({ codBlocked: users.codBlocked })
+      .from(users)
+      .where(eq(users.id, who.userId))
+      .limit(1);
+    codBlocked = u?.codBlocked ?? false;
+  }
+
+  const matchers: SQL[] = [];
+  if (who.userId) matchers.push(eq(orders.userId, who.userId));
+  if (who.phone) matchers.push(eq(orders.phone, who.phone));
+  const owner = matchers.length === 1 ? matchers[0] : or(...matchers);
+
+  const [rto] = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(and(owner, eq(orders.status, 'rto')))
+    .limit(1);
+  const [delivered] = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(and(owner, eq(orders.status, 'delivered')))
+    .limit(1);
+
+  return { codBlocked, hasRtoHistory: Boolean(rto), hasDeliveredOrder: Boolean(delivered) };
+}

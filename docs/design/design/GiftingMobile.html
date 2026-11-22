@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>blush &amp; bae — Gift builder mobile</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&amp;family=Pinyon+Script&amp;family=Caveat:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#4A2E24}a:hover{color:#8F4F55}</style>
+</helmet>
+<div style="width: 390px; min-height: 1500px; background: #FFF6F4; position: relative; overflow: hidden">
+<header style="height: 58px; border-bottom: 1px solid #F0CFCB; display: flex; align-items: center; justify-content: space-between; padding: 0 8px">
+<a class="ico" href="HomeMobile.html" aria-label="Back">←</a><div style="font-size: 16px; letter-spacing: .06em">build a gift box</div><span style="width: 44px; font-size: 12px; color: #7A4B37">2 / 4</span>
+</header>
+<div style="display: flex; gap: 6px; padding: 12px 20px 0"><sc-for list="{{bars}}" as="b" hint-placeholder-count="4"><span style="flex: 1; height: 3px; border-radius: 3px; background: {{b}}"></span></sc-for></div>
+
+<section class="hearts-bg" style="position: sticky; top: 0; z-index: 20; background-color: #FFE9E8; margin-top: 12px; padding: 18px 20px 16px; border-radius: 0 0 28px 28px; box-shadow: 0 18px 30px -24px rgba(143,79,85,.6)">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><div style="font-size: 16px; letter-spacing: .04em">your classic box</div><div style="font-size: 12px; color: #7A4B37">{{count}} / 6 filled</div></div>
+<div style="position: relative; margin-top: 12px; background: #FFF6F4; border: 1px solid #F0CFCB; border-radius: 16px; padding: 10px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{slots}}" as="s" hint-placeholder-count="6"><div style="position: relative; aspect-ratio: 1; border-radius: 9px; border: 1.5px dashed {{s.dash}}"><sc-if value="{{s.filled}}" hint-placeholder-val="{{ false }}"><span class="ph {{s.ph}} flyin" style="position: absolute; inset: -1.5px; border-radius: 9px; display: block"></span></sc-if></div></sc-for>
+<sc-if value="{{complete}}" hint-placeholder-val="{{ false }}"><span class="pop" style="position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px; border-radius: 50%; background: #C08868; color: #FFF6F4; display: flex; align-items: center; justify-content: center; font-size: 18px">♡</span></sc-if>
+</div>
+<div style="margin-top: 10px; height: 6px; background: #FFF6F4; border-radius: 999px; overflow: hidden"><div class="bar" style="height: 100%; width: {{pct}}; background: linear-gradient(90deg, #C08868, #8F4F55)"></div></div>
+<div style="font-size: 12px; color: #7A4B37; margin-top: 6px">{{nudge}}</div>
+</section>
+
+<div style="padding: 18px 20px 0"><h1 class="h2m" style="margin: 0">fill it with her <span class="script" style="font-size: 40px">favourites</span></h1></div>
+<div style="display: flex; gap: 8px; padding: 12px 20px; overflow-x: auto; scrollbar-width: none"><sc-for list="{{cats}}" as="c" hint-placeholder-count="6"><button class="chip {{c.cls}}" onClick="{{c.pick}}" style="height: 34px; font-size: 13px; flex-shrink: 0">{{c.l}}</button></sc-for></div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 4px 20px 120px">
+<sc-for list="{{items}}" as="it" hint-placeholder-count="8">
+<button onClick="{{it.toggle}}" aria-pressed="{{it.in}}" style="position: relative; text-align: left; padding: 8px 8px 12px; border: 1.5px solid {{it.border}}; border-radius: 18px; background: #FFF6F4; color: #4A2E24; opacity: {{it.op}}; transition: all .25s">
+<span class="ph {{it.ph}}" style="display: block; aspect-ratio: 1; border-radius: 60px 60px 8px 8px"></span>
+<span style="position: absolute; top: 14px; right: 14px; width: 30px; height: 30px; border-radius: 50%; background: {{it.btnBg}}; color: {{it.btnFg}}; display: flex; align-items: center; justify-content: center">{{it.mark}}</span>
+<span style="display: block; font-size: 13px; margin-top: 8px">{{it.name}}</span><span class="price" style="font-size: 13px">{{it.price}}</span></button>
+</sc-for>
+</div>
+
+<div style="position: sticky; bottom: 0; z-index: 30; background: rgba(255,246,244,.97); border-top: 1px solid #F0CFCB; padding: 12px 16px 16px; display: flex; align-items: center; gap: 12px">
+<div style="flex: 1"><div style="font-size: 12px; color: #7A4B37">box total{{saveNote}}</div><div class="price pop" style="font-size: 20px">{{total}}</div></div>
+<a class="btn btn-dark" href="CheckoutMobile.html" style="padding: 0 26px">next: wrap &amp; note</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1500}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { picked: ['g1', 'g4', 'g7'], cat: 'all' }; }
+  inr(n) { return '₹' + n.toLocaleString('en-IN'); }
+  renderVals() {
+    const S = this.state; const cap = 6;
+    const cat = [['g1', 'Pearl Huggies', 649, 'jewellery', ''], ['g2', 'Initial Necklace', 599, 'jewellery', 't3'], ['g3', 'Bunny Bag Charm', 349, 'charms', 't2'], ['g4', 'Name Tumbler', 799, 'tumblers', 't4'], ['g5', 'Satin Bow Clips', 399, 'hair', ''], ['g6', 'Mini Perfume', 449, 'self-care', 't3'], ['g7', 'KitKat Bouquet', 299, 'treats', 't2'], ['g8', 'Teddy, 20 cm', 399, 'treats', 't4']].map(r => ({ id: r[0], name: r[1], price: r[2], cat: r[3], ph: r[4] }));
+    const by = {}; cat.forEach(c => { by[c.id] = c; });
+    const picked = S.picked.slice(0, cap); const count = picked.length;
+    const items = picked.reduce((s, id) => s + by[id].price, 0); const save = Math.round(items * (count >= 6 ? .12 : count >= 4 ? .08 : 0));
+    return {
+      bars: ['#4A2E24', '#4A2E24', '#F0CFCB', '#F0CFCB'],
+      slots: Array.from({ length: cap }, (_, i) => ({ filled: !!picked[i], ph: picked[i] ? by[picked[i]].ph : '', dash: picked[i] ? 'transparent' : '#F0CFCB' })),
+      count: count, complete: count >= cap, pct: Math.round(count / cap * 100) + '%',
+      nudge: count >= cap ? 'box complete ♡ ribbon tied' : count < 4 ? 'add ' + (4 - count) + ' more to save 8%' : 'add ' + (6 - count) + ' more to save 12%',
+      cats: ['all', 'jewellery', 'tumblers', 'charms', 'hair', 'self-care', 'treats'].map(c => ({ l: c, cls: S.cat === c ? 'on' : '', pick: () => this.setState({ cat: c }) })),
+      items: cat.filter(c => S.cat === 'all' || c.cat === S.cat).map(c => { const inn = picked.includes(c.id); const full = count >= cap && !inn; return { name: c.name, ph: c.ph, price: this.inr(c.price), in: inn, op: full ? .45 : 1, border: inn ? '#4A2E24' : '#F0CFCB', btnBg: inn ? '#4A2E24' : '#FFF6F4', btnFg: inn ? '#FFF6F4' : '#4A2E24', mark: inn ? '✓' : '+', toggle: () => { if (full) return; this.setState({ picked: inn ? S.picked.filter(x => x !== c.id) : S.picked.concat([c.id]) }); } }; }),
+      total: this.inr(199 + items - save), saveNote: save ? ' · saving ' + this.inr(save) : ''
+    };
+  }
+}
+</script>
+</body>
+</html>

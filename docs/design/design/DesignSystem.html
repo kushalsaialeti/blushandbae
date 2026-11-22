@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>blush &amp; bae — Design system</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&amp;family=Pinyon+Script&amp;family=Caveat:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#4A2E24}a:hover{color:#8F4F55}</style>
+</helmet>
+<div style="width: 1440px; height: 2500px; box-sizing: border-box; padding: 72px 80px; background: #FFF6F4; display: flex; flex-direction: column; gap: 64px; overflow: hidden">
+
+<div style="display: grid; grid-template-columns: 1fr 380px; gap: 48px; align-items: center">
+<div>
+<div class="eyebrow">design system · v2 · built from your logo files</div>
+<img src="assets/wordmark.png" alt="blush &amp; bae wordmark" style="width: 620px; display: block; margin-top: 22px">
+<img src="assets/tagline.png" alt="everything she loves, all in one place" style="width: 560px; display: block; margin-top: 18px">
+<p style="max-width: 640px; font-size: 17px; line-height: 1.65; color: #7A4B37; margin: 28px 0 0">Lowercase, widely spaced geometric letters with heart counters; a rose-gold script ampersand; blush pink paper; hand-drawn hearts; and the arched niches from the store. Soft and sweet, never loud.</p>
+</div>
+<div style="display: flex; gap: 24px; align-items: flex-end">
+<div style="width: 190px; height: 230px; border-radius: 999px 999px 16px 16px; background: #FFE9E8; display: flex; align-items: center; justify-content: center"><img src="assets/monogram.png" alt="bb monogram" style="height: 150px"></div>
+<div style="width: 160px; height: 300px; border-radius: 14px; background: #B67477; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 22px"><img src="assets/wordmark-ivory.png" alt="wordmark in ivory" style="width: 130px"><div style="color: #FFE9E8; font-size: 10px; letter-spacing: .14em; margin-top: 6px">everything she loves</div></div>
+</div>
+</div>
+
+<div>
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="h2" style="margin: 0">colour</h2><span style="font-size: 13px; color: #7A4B37">sampled from the logo, banner and tags · contrast on paper #FFF6F4</span></div>
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; margin-top: 22px">
+<sc-for list="{{palette}}" as="c" hint-placeholder-count="12">
+<div style="border: 1px solid #F0CFCB; border-radius: 16px; overflow: hidden; background: #FFF6F4"><div style="height: 96px; background: {{c.hex}}"></div><div style="padding: 12px 14px"><div style="font-size: 15px; font-weight: 500">{{c.name}}</div><div style="font-size: 12px; color: #7A4B37; margin-top: 2px">{{c.hex}} · {{c.use}}</div></div></div>
+</sc-for>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 56px">
+<div>
+<h2 class="h2" style="margin: 0">type</h2>
+<div style="margin-top: 20px; border-top: 1px solid #F0CFCB">
+<div style="display: grid; grid-template-columns: 190px 1fr; gap: 20px; align-items: center; padding: 16px 0; border-bottom: 1px solid #F0CFCB"><div style="font-size: 12px; color: #8F4F55">display · Jost 300<br>92 / 0.98 · +5% · lowercase</div><div style="font-size: 72px; font-weight: 300; letter-spacing: .05em; color: #9C684E; line-height: 1">everything</div></div>
+<div style="display: grid; grid-template-columns: 190px 1fr; gap: 20px; align-items: center; padding: 16px 0; border-bottom: 1px solid #F0CFCB"><div style="font-size: 12px; color: #8F4F55">accent · Pinyon Script<br>one word per headline, rose gold</div><div class="script" style="font-size: 80px; line-height: 1">she loves</div></div>
+<div style="display: grid; grid-template-columns: 190px 1fr; gap: 20px; align-items: center; padding: 16px 0; border-bottom: 1px solid #F0CFCB"><div style="font-size: 12px; color: #8F4F55">section · Jost 300 · 48</div><div class="h2" style="margin: 0">pick your era</div></div>
+<div style="display: grid; grid-template-columns: 190px 1fr; gap: 20px; align-items: center; padding: 16px 0; border-bottom: 1px solid #F0CFCB"><div style="font-size: 12px; color: #8F4F55">eyebrow · Jost 500 · 12 · +24%</div><div class="eyebrow">just landed · friday drop</div></div>
+<div style="display: grid; grid-template-columns: 190px 1fr; gap: 20px; align-items: center; padding: 16px 0; border-bottom: 1px solid #F0CFCB"><div style="font-size: 12px; color: #8F4F55">body · Jost 400 · 15–18 / 1.6</div><div style="font-size: 17px; line-height: 1.6">Jewellery, handbags, watches, tumblers and cute gifts, packed by hand.</div></div>
+<div style="display: grid; grid-template-columns: 190px 1fr; gap: 20px; align-items: center; padding: 16px 0; border-bottom: 1px solid #F0CFCB"><div style="font-size: 12px; color: #8F4F55">price · Jost 600 · tabular</div><div><span class="price" style="font-size: 20px">₹649</span> <span class="mrp">₹899</span> <span class="off">28% off</span></div></div>
+<div style="display: grid; grid-template-columns: 190px 1fr; gap: 20px; align-items: center; padding: 16px 0"><div style="font-size: 12px; color: #8F4F55">note · Caveat · gift notes only</div><div class="hand" style="font-size: 32px; color: #7A4B37">happy 21st, bestie ♡</div></div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 22px">
+<h2 class="h2" style="margin: 0">components</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 12px"><span class="btn btn-dark">shop new in</span><span class="btn btn-line">build a gift box</span><span class="btn btn-rose">buy now with UPI</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><span class="chip on">all</span><span class="chip">hoops</span><span class="chip">under ₹499</span><span class="badge" style="border: 1px solid #F0CFCB">new</span><span class="badge" style="border: 1px solid #F0CFCB">customise</span></div>
+<div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px">
+<div class="card"><div class="media"><div class="ph"></div><span class="badge tag">new</span><span class="wish" style="display: flex"><svg width="20" height="20" viewBox="0 0 24 24" fill="#D9667A" stroke="#D9667A" stroke-width="1.6" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"></path></svg></span></div><div class="info"><div class="name">Pearl Drop Huggies</div><div><span class="price">₹649</span> <span class="mrp">₹899</span></div></div></div>
+<div class="niche"><div class="arch"><div class="ph t2"></div></div><div class="label">tumblers</div><div class="sub">36 pieces</div></div>
+<div class="niche"><div class="arch"><div class="ph t3"></div></div><div class="label">hampers</div><div class="sub">24 pieces</div></div>
+</div>
+<div class="orn" style="font-size: 14px">♡ ornament divider, from the tagline ♡</div>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+<div style="background: #FFE9E8; border-radius: 20px; padding: 28px"><div style="font-size: 20px; font-weight: 400; letter-spacing: .04em">shape</div><p style="font-size: 14px; line-height: 1.6; color: #7A4B37">Pill buttons and chips. Product images get an arched top (18 px), category and campaign tiles use full store arches. Cards 16–24 px. No sharp corners except dividers.</p></div>
+<div class="hearts-bg" style="background-color: #FFE9E8; border-radius: 20px; padding: 28px"><div style="font-size: 20px; font-weight: 400; letter-spacing: .04em">pattern</div><p style="font-size: 14px; line-height: 1.6; color: #7A4B37">Hand-drawn hearts from your banners, at low contrast, only on blush bands: hero, gifting, newsletter. Never behind product photos or text blocks.</p></div>
+<div style="background: #FFE9E8; border-radius: 20px; padding: 28px"><div style="font-size: 20px; font-weight: 400; letter-spacing: .04em">motion</div><p style="font-size: 14px; line-height: 1.6; color: #7A4B37">ease-out (.22,1,.36,1) for entrances · spring overshoot for hearts and gift items · 120 / 200 / 320 / 560 / 900 ms · transform and opacity only · reduced-motion turns everything into short fades.</p></div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { palette: [
+      { name: 'paper', hex: '#FFF6F4', use: 'page background' }, { name: 'blush', hex: '#FFE9E8', use: 'brand bands (logo bg)' },
+      { name: 'petal', hex: '#FAD9D6', use: 'chips, image sets' }, { name: 'line', hex: '#F0CFCB', use: 'borders, dividers' },
+      { name: 'doodle', hex: '#F0C0BA', use: 'heart pattern' }, { name: 'heart', hex: '#D9667A', use: 'wishlist only' },
+      { name: 'rose gold', hex: '#C08868', use: 'ampersand, script, ornaments' }, { name: 'deep rose', hex: '#B67477', use: 'tags, footer, bands · large text' },
+      { name: 'rose', hex: '#8F4F55', use: 'links, sale · 5.8:1' }, { name: 'cocoa', hex: '#9C684E', use: 'wordmark, headlines ≥24px · 4.4:1' },
+      { name: 'cocoa 700', hex: '#7A4B37', use: 'secondary text · 6.8:1' }, { name: 'ink', hex: '#4A2E24', use: 'body, buttons · 11.6:1' }
+    ] };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+import { createApp } from './app';
+import { createDatabase } from './db/client';
+import { loadEnvOrExit } from './lib/load-env';
+import { createLogger } from './lib/logger';
+
+async function main(): Promise<void> {
+  const env = loadEnvOrExit();
+  const logger = createLogger(env);
+  const database = createDatabase(env.DATABASE_URL);
+
+  // The embedded dev database migrates itself on start. A managed Postgres is migrated as a
+  // deploy step (`pnpm db:migrate`), never implicitly.
+  if (database.kind === 'pglite') await database.migrate();
+
+  const app = createApp({ env, logger, db: database.db });
+  const server = app.listen(env.PORT, () => {
+    logger.info(
+      { port: env.PORT, env: env.NODE_ENV, db: database.kind, payments: env.PAYMENT_PROVIDER },
+      'api listening',
+    );
+  });
+
+  const shutdown = (signal: string): void => {
+    logger.info({ signal }, 'shutting down');
+    server.close(() => {
+      void database.close().finally(() => process.exit(0));
+    });
+    setTimeout(() => process.exit(1), 10_000).unref();
+  };
+  process.on('SIGTERM', () => {
+    shutdown('SIGTERM');
+  });
+  process.on('SIGINT', () => {
+    shutdown('SIGINT');
+  });
+}
+
+main().catch((err: unknown) => {
+  console.error('api failed to start:', err);
+  process.exit(1);
+});

@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>blush &amp; bae — Checkout desktop</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&amp;family=Pinyon+Script&amp;family=Caveat:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#4A2E24}a:hover{color:#8F4F55}</style>
+</helmet>
+<div style="min-width: 1100px; background: #FFF6F4; min-height: 1700px">
+<header style="border-bottom: 1px solid #F0CFCB; background: #FFF6F4"><div style="max-width: 1240px; margin: 0 auto; height: 76px; padding: 0 48px; display: flex; align-items: center; justify-content: space-between">
+<a href="Home.html" style="font-size: 14px; color: #7A4B37">← continue shopping</a>
+<img src="assets/wordmark.png" alt="blush &amp; bae" style="height: 36px">
+<span style="font-size: 13px; color: #7A4B37">secure checkout</span>
+</div></header>
+
+<sc-if value="{{notPlaced}}" hint-placeholder-val="{{ true }}">
+<div style="max-width: 1240px; margin: 0 auto; padding: 36px 48px 60px; display: grid; grid-template-columns: 1fr 420px; gap: 48px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 18px">
+<h1 style="margin: 0; font-weight: 300; font-size: 44px; letter-spacing: .05em; color: #9C684E">almost <span class="script" style="font-size: 58px">yours</span></h1>
+
+<sc-if value="{{concierge}}" hint-placeholder-val="{{ false }}"><div class="rise" style="padding: 16px 18px; background: #4A2E24; color: #FFF6F4; border-radius: 18px; font-size: 14px; line-height: 1.55">✨ <b style="font-weight: 500">concierge mode is on.</b> Place your order and we'll hold your pieces for 30 minutes. Our team will WhatsApp you a payment link and call to confirm within minutes (10 am to 10 pm).</div></sc-if>
+
+<section style="border: 1px solid #F0CFCB; border-radius: 22px; padding: 22px 24px">
+<div style="display: flex; justify-content: space-between; align-items: center"><b style="font-weight: 500; font-size: 17px">1 · contact</b><span style="font-size: 13px; color: #5E7D64">✓ verified by OTP</span></div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px">
+<label style="font-size: 13px; color: #7A4B37">WhatsApp number<input value="+91 98765 43210" style="display: block; width: 100%; margin-top: 6px; height: 48px; padding: 0 18px; border: 1px solid #F0CFCB; border-radius: 999px; background: #FFF6F4; font-size: 15px; color: #4A2E24"></label>
+<label style="font-size: 13px; color: #7A4B37">email (optional, for invoice)<input placeholder="you@example.com" style="display: block; width: 100%; margin-top: 6px; height: 48px; padding: 0 18px; border: 1px solid #F0CFCB; border-radius: 999px; background: #FFF6F4; font-size: 15px; color: #4A2E24"></label>
+</div>
+</section>
+
+<section style="border: 1px solid #F0CFCB; border-radius: 22px; padding: 22px 24px">
+<b style="font-weight: 500; font-size: 17px">2 · delivery address</b>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px">
+<label style="font-size: 13px; color: #7A4B37">full name<input value="Riya Sharma" style="display: block; width: 100%; margin-top: 6px; height: 48px; padding: 0 18px; border: 1px solid #F0CFCB; border-radius: 999px; background: #FFF6F4; font-size: 15px; color: #4A2E24"></label>
+<label style="font-size: 13px; color: #7A4B37">pincode<input value="{{pin}}" onInput="{{setPin}}" inputmode="numeric" maxlength="6" style="display: block; width: 100%; margin-top: 6px; height: 48px; padding: 0 18px; border: 1px solid #F0CFCB; border-radius: 999px; background: #FFF6F4; font-size: 15px; color: #4A2E24"></label>
+<label style="grid-column: span 2; font-size: 13px; color: #7A4B37">house, street, area<input value="Flat 4B, Rose Residency, Jubilee Hills" style="display: block; width: 100%; margin-top: 6px; height: 48px; padding: 0 18px; border: 1px solid #F0CFCB; border-radius: 999px; background: #FFF6F4; font-size: 15px; color: #4A2E24"></label>
+<div style="grid-column: span 2; display: flex; gap: 10px; font-size: 14px; color: #7A4B37">{{cityLine}}</div>
+</div>
+</section>
+
+<section style="border: 1px solid #F0CFCB; border-radius: 22px; padding: 22px 24px">
+<b style="font-weight: 500; font-size: 17px">3 · payment</b>
+<div style="display: flex; flex-direction: column; gap: 10px; margin-top: 14px">
+<sc-for list="{{methods}}" as="m" hint-placeholder-count="4">
+<div style="border: 1.5px solid {{m.border}}; border-radius: 18px; background: {{m.bg}}; opacity: {{m.op}}; transition: all .2s">
+<button onClick="{{m.pick}}" disabled="{{m.disabled}}" style="width: 100%; display: flex; align-items: center; gap: 14px; padding: 16px 18px; border: 0; background: none; text-align: left; color: #4A2E24; cursor: pointer">
+<span style="width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #4A2E24; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><span style="width: 10px; height: 10px; border-radius: 50%; background: {{m.dot}}"></span></span>
+<span style="flex: 1"><span style="display: block; font-size: 16px; font-weight: 500">{{m.title}}</span><span style="font-size: 13px; color: #7A4B37">{{m.sub}}</span></span>
+<sc-if value="{{m.hasTag}}" hint-placeholder-val="{{ false }}"><span class="badge" style="background: {{m.tagBg}}; color: {{m.tagFg}}">{{m.tag}}</span></sc-if>
+</button>
+<sc-if value="{{m.showUpi}}" hint-placeholder-val="{{ false }}">
+<div class="rise" style="padding: 0 18px 18px 52px; display: flex; gap: 10px; flex-wrap: wrap"><span class="chip on">GPay</span><span class="chip">PhonePe</span><span class="chip">Paytm</span><span class="chip">any UPI app</span><span class="chip">scan QR</span></div>
+</sc-if>
+<sc-if value="{{m.showCod}}" hint-placeholder-val="{{ false }}">
+<div class="rise" style="padding: 0 18px 18px 52px; font-size: 13px; line-height: 1.55; color: #7A4B37">We'll send a WhatsApp message to confirm your COD order. Tap “confirm” there and we pack it right away. Prefer to save ₹89? Switch to UPI.</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</section>
+</div>
+
+<!-- summary -->
+<aside style="position: sticky; top: 24px; background: #FFE9E8; border-radius: 28px; padding: 26px; display: flex; flex-direction: column; gap: 16px">
+<div style="font-size: 20px; letter-spacing: .04em">order summary</div>
+<sc-for list="{{items}}" as="it" hint-placeholder-count="3"><div style="display: flex; gap: 12px; align-items: center"><span class="ph {{it.ph}}" style="width: 58px; height: 70px; border-radius: 29px 29px 6px 6px; display: block; flex-shrink: 0"></span><div style="flex: 1; font-size: 14px">{{it.name}}<div style="font-size: 12px; color: #7A4B37">{{it.meta}}</div></div><span class="price" style="font-size: 14px">{{it.price}}</span></div></sc-for>
+<div style="display: flex; gap: 8px"><input value="{{code}}" onInput="{{setCode}}" placeholder="coupon code" aria-label="Coupon code" style="flex: 1; height: 44px; padding: 0 16px; border: 1px solid #F0CFCB; border-radius: 999px; background: #FFF6F4; font-size: 14px; color: #4A2E24; text-transform: uppercase"><button class="btn btn-line btn-sm" onClick="{{apply}}">apply</button></div>
+<sc-if value="{{codeOk}}" hint-placeholder-val="{{ false }}"><div class="rise" style="font-size: 13px; color: #5E7D64">✓ HELLOBAE applied, ₹100 off your first order</div></sc-if>
+<div style="display: flex; flex-direction: column; gap: 7px; font-size: 14px; padding-top: 12px; border-top: 1px solid #F0CFCB">
+<div style="display: flex; justify-content: space-between"><span>subtotal</span><span>{{subtotal}}</span></div>
+<div style="display: flex; justify-content: space-between"><span>gift wrap &amp; note</span><span>₹49</span></div>
+<div style="display: flex; justify-content: space-between"><span>shipping</span><span style="color: #5E7D64">free</span></div>
+<sc-if value="{{codeOk}}" hint-placeholder-val="{{ false }}"><div style="display: flex; justify-content: space-between; color: #5E7D64"><span>HELLOBAE</span><span>−₹100</span></div></sc-if>
+<sc-if value="{{isPrepaid}}" hint-placeholder-val="{{ true }}"><div style="display: flex; justify-content: space-between; color: #5E7D64"><span>prepaid saving</span><span>−₹50</span></div></sc-if>
+<sc-if value="{{isCod}}" hint-placeholder-val="{{ false }}"><div style="display: flex; justify-content: space-between; color: #8F4F55"><span>COD handling fee</span><span>+₹39</span></div></sc-if>
+<div style="display: flex; justify-content: space-between; font-size: 20px; padding-top: 10px; border-top: 1px solid #F0CFCB"><b style="font-weight: 500">total</b><b key="{{total}}" class="price pop">{{total}}</b></div>
+</div>
+<button class="btn btn-dark" onClick="{{place}}" style="width: 100%; height: 56px">{{cta}}</button>
+<div style="font-size: 12px; color: #7A4B37; text-align: center">{{ctaNote}}</div>
+</aside>
+</div>
+
+<!-- admin demo panel -->
+<div style="max-width: 1240px; margin: 0 auto; padding: 0 48px 60px">
+<div style="border: 1.5px dashed #B67477; border-radius: 22px; padding: 20px 24px; display: grid; grid-template-columns: 220px repeat(3, minmax(0, 1fr)); gap: 20px; align-items: center">
+<div><div style="font-size: 12px; letter-spacing: .2em; color: #8F4F55">admin settings · demo</div><div style="font-size: 13px; color: #7A4B37; margin-top: 4px">Not shown to shoppers. Try them to see checkout change.</div></div>
+<label style="display: flex; gap: 10px; align-items: center; font-size: 14px"><input type="checkbox" checked="{{codOn}}" onChange="{{toggleCod}}" style="width: 18px; height: 18px; accent-color: #4A2E24">cash on delivery enabled</label>
+<label style="display: flex; gap: 10px; align-items: center; font-size: 14px">COD limit <button class="chip {{lim1}}" onClick="{{setLim1}}" style="height: 32px">₹1,500</button><button class="chip {{lim2}}" onClick="{{setLim2}}" style="height: 32px">₹3,000</button></label>
+<label style="display: flex; gap: 10px; align-items: center; font-size: 14px"><input type="checkbox" checked="{{concierge}}" onChange="{{toggleConcierge}}" style="width: 18px; height: 18px; accent-color: #4A2E24">concierge mode (call to confirm)</label>
+</div>
+</div>
+</sc-if>
+
+<!-- SUCCESS -->
+<sc-if value="{{placed}}" hint-placeholder-val="{{ false }}">
+<div class="hearts-bg" style="background-color: #FFE9E8; min-height: 1600px">
+<div style="max-width: 1100px; margin: 0 auto; padding: 64px 48px; display: grid; grid-template-columns: 1fr 380px; gap: 56px; align-items: start">
+<div class="rise">
+<div style="width: 76px; height: 76px; border-radius: 50%; background: #4A2E24; color: #FFF6F4; display: flex; align-items: center; justify-content: center; font-size: 34px" class="pop">♡</div>
+<h1 style="margin: 22px 0 0; font-weight: 300; font-size: 54px; letter-spacing: .05em; color: #9C684E; line-height: 1.05">{{successTitle}} <span class="script" style="font-size: 68px">riya</span></h1>
+<p style="font-size: 17px; color: #7A4B37; line-height: 1.6; max-width: 520px">{{successBody}}</p>
+<div style="margin-top: 22px; padding: 20px 22px; background: #FFF6F4; border-radius: 20px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; font-size: 14px"><span style="color: #7A4B37">order</span><b style="font-weight: 600">#BB-24117</b></div>
+<sc-for list="{{timeline}}" as="t" hint-placeholder-count="4"><div style="display: flex; gap: 12px; align-items: center; font-size: 14px"><span style="width: 22px; height: 22px; border-radius: 50%; background: {{t.bg}}; color: #FFF6F4; display: flex; align-items: center; justify-content: center; font-size: 11px">{{t.mark}}</span><span style="color: {{t.fg}}">{{t.label}}</span></div></sc-for>
+</div>
+<div style="display: flex; gap: 12px; margin-top: 24px"><a class="btn btn-dark" href="#">track order</a><button class="btn btn-line" onClick="{{reset}}">back to checkout demo</button></div>
+</div>
+<div class="rise d2">
+<div style="font-size: 12px; letter-spacing: .2em; color: #8F4F55; margin-bottom: 10px">what she gets on WhatsApp</div>
+<div style="background: #EFE6DD; border-radius: 26px; padding: 18px; box-shadow: 0 30px 60px -30px rgba(74,46,36,.5)">
+<div style="display: flex; gap: 10px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid rgba(74,46,36,.1)"><img src="assets/monogram.png" alt="" style="width: 34px; height: 34px; object-fit: contain; background: #FFE9E8; border-radius: 50%; padding: 4px"><div style="font-size: 14px; font-weight: 500">blush &amp; bae ✓<div style="font-size: 11px; color: #7A4B37; font-weight: 400">business account</div></div></div>
+<div class="flyin" style="margin-top: 14px; background: #fff; border-radius: 4px 16px 16px 16px; padding: 12px 14px; font-size: 13px; line-height: 1.55; color: #2b2b2b; animation-delay: .3s">{{waText}}</div>
+<sc-if value="{{waButtons}}" hint-placeholder-val="{{ true }}"><div class="flyin" style="display: flex; flex-direction: column; gap: 6px; margin-top: 6px; animation-delay: .5s"><span style="background: #fff; border-radius: 12px; padding: 10px; text-align: center; font-size: 13px; color: #1f8f6a">{{waBtn1}}</span><span style="background: #fff; border-radius: 12px; padding: 10px; text-align: center; font-size: 13px; color: #1f8f6a">{{waBtn2}}</span></div></sc-if>
+</div>
+<div style="font-size: 12px; color: #7A4B37; margin-top: 12px; line-height: 1.5">The admin's WhatsApp gets the full itemised order at the same moment. {{adminNote}}</div>
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1700}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { method: 'upi', pin: '500033', code: '', codeOk: false, codOn: true, limit: 3000, concierge: false, placed: false }; }
+  inr(n) { return '₹' + n.toLocaleString('en-IN'); }
+  renderVals() {
+    const S = this.state;
+    const items = [['Personalised Name Tumbler', 'blush pink · “ananya” script', 799, ''], ['Bunny Plush Bag Charm', 'cream', 349, 't2'], ['Pearl Drop Huggie Hoops', 'gold · mini', 649, 't3']];
+    const sub = items.reduce((s, i) => s + i[2], 0);
+    const prepaid = S.method !== 'cod';
+    const total = sub + 49 - (S.codeOk ? 100 : 0) + (prepaid ? -50 : 39);
+    const pinOk = S.pin.length === 6;
+    const codEligible = S.codOn && pinOk && !S.pin.startsWith('79') && (sub + 49) <= S.limit;
+    const codWhy = !S.codOn ? 'not available right now' : !pinOk ? 'enter your pincode' : S.pin.startsWith('79') ? 'not available for this pincode' : (sub + 49) > S.limit ? 'available on orders up to ' + this.inr(S.limit) : '₹39 fee · confirm on WhatsApp';
+    const methods = [
+      { k: 'upi', title: 'UPI', sub: 'GPay, PhonePe, Paytm or any UPI app · fastest', tag: 'save ₹50', tagBg: '#E5EFE6', tagFg: '#3F5E45' },
+      { k: 'card', title: 'credit / debit card', sub: 'Visa, Mastercard, RuPay · secured by Razorpay', tag: 'save ₹50', tagBg: '#E5EFE6', tagFg: '#3F5E45' },
+      { k: 'wallet', title: 'wallets & netbanking', sub: 'all major banks and wallets', tag: '', tagBg: '', tagFg: '' },
+      { k: 'cod', title: 'cash on delivery', sub: codWhy, tag: codEligible ? '+₹39' : 'unavailable', tagBg: '#FFF6F4', tagFg: '#8F4F55', disabled: !codEligible }
+    ];
+    const method = (S.method === 'cod' && !codEligible) ? 'upi' : S.method;
+    const isCod = method === 'cod';
+    const successTitle = S.concierge ? 'we’ve got it,' : isCod ? 'almost done,' : 'order placed,';
+    const successBody = S.concierge ? 'Your pieces are on hold for 30 minutes. We’ve sent a payment link on WhatsApp and our team will call you shortly to confirm.' : isCod ? 'Tap “confirm order” in the WhatsApp message we just sent. As soon as you do, we start packing.' : 'Payment received. We’re packing your order with love and will WhatsApp you the tracking link.';
+    const tl = S.concierge ? [['✓', 'order received', 1], ['…', 'team call + payment link', 2], ['', 'packed', 0], ['', 'shipped', 0]] : isCod ? [['✓', 'order received', 1], ['…', 'waiting for your WhatsApp confirmation', 2], ['', 'packed', 0], ['', 'shipped', 0]] : [['✓', 'payment received', 1], ['✓', 'order confirmed', 1], ['…', 'packing, ships in 24–48 hrs', 2], ['', 'shipped', 0]];
+    const waText = S.concierge ? 'Hi Riya ♡ we’ve received order #BB-24117 (3 items, ' + this.inr(total) + '). Your pieces are on hold for 30 min. Pay securely here: rzp.io/bb24117. Our team will call you in a few minutes to confirm.' : isCod ? 'Hi Riya ♡ thanks for order #BB-24117: Name Tumbler, Bunny Charm, Pearl Huggies. Total ' + this.inr(total) + ' cash on delivery. Please confirm so we can pack it.' : 'Hi Riya ♡ payment of ' + this.inr(total) + ' received for order #BB-24117. We’ll WhatsApp your tracking link once it ships. Thank you for shopping with blush & bae!';
+    return {
+      notPlaced: !S.placed, placed: S.placed,
+      pin: S.pin, setPin: e => this.setState({ pin: e.target.value.replace(/\D/g, '').slice(0, 6) }),
+      cityLine: pinOk ? (S.pin.startsWith('500') ? '✓ Hyderabad, Telangana · delivery by Mon, 24 Nov' : S.pin.startsWith('79') ? '✓ North-east · delivery in 6–8 days' : '✓ delivery in 3–5 days') : 'enter 6-digit pincode',
+      methods: methods.map(m => { const on = method === m.k; return Object.assign({}, m, { on: on, border: on ? '#4A2E24' : '#F0CFCB', bg: on ? '#FFF6F4' : 'transparent', dot: on ? '#4A2E24' : 'transparent', op: m.disabled ? .5 : 1, disabled: !!m.disabled, hasTag: !!m.tag, showUpi: on && m.k === 'upi', showCod: on && m.k === 'cod', pick: () => this.setState({ method: m.k }) }); }),
+      items: items.map(i => ({ name: i[0], meta: i[1], price: this.inr(i[2]), ph: i[3] })),
+      code: S.code, setCode: e => this.setState({ code: e.target.value }), apply: () => this.setState({ codeOk: S.code.trim().toUpperCase() === 'HELLOBAE' }), codeOk: S.codeOk,
+      subtotal: this.inr(sub), total: this.inr(total), isPrepaid: !isCod, isCod: isCod,
+      cta: S.concierge ? 'place order · we’ll call you' : isCod ? 'place COD order · ' + this.inr(total) : 'pay ' + this.inr(total) + ' with ' + (method === 'upi' ? 'UPI' : method === 'card' ? 'card' : 'netbanking'),
+      ctaNote: S.concierge ? 'no payment now · pieces held for 30 minutes' : isCod ? 'you’ll confirm on WhatsApp before we pack' : 'instant confirmation · ships in 24–48 hrs',
+      place: () => this.setState({ placed: true }), reset: () => this.setState({ placed: false }),
+      codOn: S.codOn, toggleCod: () => this.setState({ codOn: !S.codOn }), lim1: S.limit === 1500 ? 'on' : '', lim2: S.limit === 3000 ? 'on' : '',
+      setLim1: () => this.setState({ limit: 1500 }), setLim2: () => this.setState({ limit: 3000 }),
+      concierge: S.concierge, toggleConcierge: () => this.setState({ concierge: !S.concierge }),
+      successTitle: successTitle, successBody: successBody,
+      timeline: tl.map(t => ({ mark: t[0], label: t[1], bg: t[2] === 1 ? '#5E7D64' : t[2] === 2 ? '#C08868' : '#F0CFCB', fg: t[2] ? '#4A2E24' : '#7A4B37' })),
+      waText: waText, waButtons: !(!S.concierge && !isCod) || true,
+      waBtn1: S.concierge ? 'pay now' : isCod ? 'confirm order ✓' : 'track my order', waBtn2: S.concierge ? 'call me later' : isCod ? 'pay online & save ₹89' : 'chat with us',
+      adminNote: S.concierge ? 'It also lands in the admin call queue.' : isCod ? 'If she doesn’t confirm within 2 hours, it moves to the admin call queue.' : 'No call needed.'
+    };
+  }
+}
+</script>
+</body>
+</html>

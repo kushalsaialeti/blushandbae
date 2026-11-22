@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>blush &amp; bae — Product mobile</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&amp;family=Pinyon+Script&amp;family=Caveat:wght@500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#4A2E24}a:hover{color:#8F4F55}</style>
+</helmet>
+<div style="width: 390px; min-height: 3000px; background: #FFF6F4; position: relative; overflow: hidden">
+<header style="position: sticky; top: 0; z-index: 30; height: 58px; background: rgba(255,246,244,.95); border-bottom: 1px solid #F0CFCB; display: grid; grid-template-columns: 92px 1fr 92px; align-items: center; padding: 0 6px">
+<div style="display: flex"><a class="ico" href="PLPMobile.html" aria-label="Back">←</a></div>
+<img src="assets/wordmark.png" alt="blush &amp; bae" style="height: 24px; justify-self: center">
+<div style="display: flex; justify-content: flex-end"><button class="ico" aria-label="Share">↗</button><a class="ico" href="CheckoutMobile.html" aria-label="Bag"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg><span class="count {{bumpClass}}">{{bag}}</span></a></div>
+</header>
+
+<div style="position: relative; height: 460px; background: {{bgTone}}; transition: background .4s; overflow: hidden" onClick="{{nextImg}}">
+<div style="position: absolute; left: 50%; bottom: 40px; width: 130px; height: 300px; margin-left: -65px; border-radius: 20px 20px 30px 30px; background: {{cupTone}}; box-shadow: inset -14px 0 24px -8px rgba(74,46,36,.18), 0 26px 40px -24px rgba(74,46,36,.5); transition: background .4s"></div>
+<div style="position: absolute; left: 50%; bottom: 336px; width: 116px; height: 28px; margin-left: -58px; border-radius: 10px 10px 4px 4px; background: #F7EFEA"></div>
+<div class="rise" style="position: absolute; left: 50%; width: 120px; margin-left: -60px; top: 230px; text-align: center; font-family: {{nameFont}}; font-size: {{nameSize}}; color: #8F4F55; line-height: 1">{{previewName}}</div>
+<span class="badge" style="position: absolute; top: 16px; left: 16px">customise ✨</span>
+<button onClick="{{toggleLike}}" aria-label="Save" class="wish" style="top: 14px; right: 14px; width: 44px; height: 44px"><span class="{{heartClass}}" style="display: flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="{{heartFill}}" stroke="{{heartStroke}}" stroke-width="1.6" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"></path></svg></span></button>
+<div style="position: absolute; bottom: 14px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px"><sc-for list="{{dots}}" as="d" hint-placeholder-count="5"><span style="width: {{d.w}}; height: 4px; border-radius: 4px; background: {{d.bg}}; transition: all .3s"></span></sc-for></div>
+</div>
+
+<div style="padding: 20px; display: flex; flex-direction: column; gap: 18px">
+<div>
+<div class="eyebrow" style="font-size: 11px">tumblers · customisation</div>
+<h1 style="margin: 6px 0 0; font-weight: 300; font-size: 28px; letter-spacing: .04em; line-height: 1.12; color: #9C684E">personalised name tumbler, <span class="script" style="font-size: 36px">600 ml</span></h1>
+<div style="font-size: 13px; margin-top: 8px">★★★★★ <b style="font-weight: 600">4.9</b> <span style="color: #7A4B37; text-decoration: underline">433 reviews</span></div>
+<div style="display: flex; gap: 10px; align-items: baseline; margin-top: 10px"><span class="price" style="font-size: 26px">₹799</span><span class="mrp" style="font-size: 15px">₹999</span><span class="off">20% off</span></div>
+<div style="font-size: 12px; color: #7A4B37">inclusive of taxes · UPI saves ₹50 more</div>
+</div>
+<div><div style="font-size: 14px"><span style="color: #7A4B37">colour:</span> {{colourName}}</div><div style="display: flex; gap: 14px; margin-top: 10px"><sc-for list="{{colours}}" as="c" hint-placeholder-count="4"><button onClick="{{c.pick}}" aria-label="{{c.name}}" style="width: 44px; height: 44px; border-radius: 50%; border: 0; background: {{c.hex}}; box-shadow: {{c.ring}}"></button></sc-for></div></div>
+<div style="padding: 16px; border: 1px solid #C08868; border-radius: 18px">
+<div style="display: flex; justify-content: space-between"><label for="mn" style="font-weight: 500; font-size: 15px">add her name ✨</label><span style="font-size: 12px; color: #7A4B37">{{nameLen}}/12</span></div>
+<input id="mn" value="{{name}}" onInput="{{setName}}" maxlength="12" style="width: 100%; margin-top: 10px; height: 48px; padding: 0 18px; border: 1px solid #F0CFCB; border-radius: 999px; background: #FFF6F4; font-size: 16px; color: #4A2E24">
+<div style="display: flex; gap: 8px; margin-top: 10px"><sc-for list="{{fonts}}" as="f" hint-placeholder-count="3"><button class="chip {{f.cls}}" onClick="{{f.pick}}" style="flex: 1; justify-content: center; font-family: {{f.family}}; font-size: {{f.size}}">{{f.label}}</button></sc-for></div>
+</div>
+<div style="font-size: 13px; display: flex; gap: 8px; align-items: center"><span style="width: 8px; height: 8px; border-radius: 50%; background: #D9667A"></span>only 5 left · ships in 48 hrs</div>
+<label style="display: flex; gap: 12px; align-items: center; padding: 14px; border: 1px dashed #C08868; border-radius: 16px; font-size: 14px"><input type="checkbox" checked="{{gift}}" onChange="{{toggleGift}}" style="width: 18px; height: 18px; accent-color: #4A2E24"><span><b style="font-weight: 500">make it a gift · ₹49</b><br><span style="color: #7A4B37; font-size: 13px">box, ribbon, handwritten note</span></span></label>
+<div style="padding: 16px; background: #FFE9E8; border-radius: 18px">
+<div style="font-weight: 500; font-size: 15px">check delivery</div>
+<div style="display: flex; gap: 8px; margin-top: 10px"><input value="{{pin}}" onInput="{{setPin}}" inputmode="numeric" aria-label="Pincode" style="flex: 1; height: 44px; padding: 0 16px; border: 1px solid #F0CFCB; border-radius: 999px; background: #FFF6F4; font-size: 15px; color: #4A2E24"><button class="btn btn-dark btn-sm" onClick="{{check}}">check</button></div>
+<sc-if value="{{checked}}" hint-placeholder-val="{{ true }}"><div class="rise" style="font-size: 13px; margin-top: 10px; line-height: 1.8">by <b style="font-weight: 600">mon, 24 nov</b> to {{pin}}<br><span style="color: #5E7D64">✓ COD available (₹39 fee)</span></div></sc-if>
+</div>
+<div style="border-top: 1px solid #F0CFCB"><sc-for list="{{acc}}" as="a" hint-placeholder-count="3"><div style="border-bottom: 1px solid #F0CFCB"><button onClick="{{a.toggle}}" style="width: 100%; display: flex; justify-content: space-between; padding: 16px 0; border: 0; background: none; font-size: 15px; color: #4A2E24">{{a.t}}<span>{{a.sign}}</span></button><sc-if value="{{a.open}}" hint-placeholder-val="{{ false }}"><p class="rise" style="margin: 0 0 16px; font-size: 14px; line-height: 1.6; color: #7A4B37">{{a.b}}</p></sc-if></div></sc-for></div>
+<div>
+<h2 class="h2m">what <span class="script" style="font-size: 40px">she</span> said</h2>
+<div style="display: flex; gap: 14px; align-items: center; margin-top: 12px"><span style="font-size: 44px; font-weight: 300; color: #9C684E">4.9</span><span style="font-size: 13px; color: #7A4B37">★★★★★<br>433 reviews · 98% recommend</span></div>
+<div style="display: flex; gap: 8px; margin-top: 12px; overflow-x: auto"><span class="ph" style="width: 74px; height: 74px; border-radius: 37px 37px 8px 8px; flex-shrink: 0; display: block"></span><span class="ph t3" style="width: 74px; height: 74px; border-radius: 8px; flex-shrink: 0; display: block"></span><span class="ph t2" style="width: 74px; height: 74px; border-radius: 8px; flex-shrink: 0; display: block"></span><span style="width: 74px; height: 74px; border-radius: 8px; flex-shrink: 0; background: #4A2E24; color: #FFF6F4; display: flex; align-items: center; justify-content: center; font-size: 13px">+58</span></div>
+<div style="padding: 16px 0; border-bottom: 1px solid #F0CFCB"><div style="font-size: 12px">★★★★★ <span style="color: #7A4B37">· Meher K. · verified</span></div><div style="font-weight: 500; margin-top: 6px">she literally screamed</div><p style="margin: 4px 0 0; font-size: 14px; color: #7A4B37; line-height: 1.55">The print is so neat and the blush colour is exactly like the photos.</p></div>
+<a href="#" style="display: block; text-align: center; padding: 14px; font-size: 14px; text-decoration: underline">read all 433 reviews</a>
+</div>
+<div>
+<h2 class="h2m">complete <span class="script" style="font-size: 40px">the set</span></h2>
+<div style="display: flex; gap: 12px; margin-top: 14px; overflow-x: auto; scrollbar-width: none"><sc-for list="{{set}}" as="p" hint-placeholder-count="3"><div class="card" style="width: 140px; flex-shrink: 0"><div class="media"><div class="ph {{p.ph}}"></div></div><div class="info" style="padding-top: 8px"><div class="name" style="font-size: 13px">{{p.n}}</div><span class="price" style="font-size: 14px">{{p.p}}</span></div></div></sc-for></div>
+</div>
+</div>
+
+<div style="position: sticky; bottom: 0; z-index: 30; background: rgba(255,246,244,.97); border-top: 1px solid #F0CFCB; padding: 12px 16px 16px; display: flex; gap: 10px; align-items: center">
+<div style="display: flex; align-items: center; height: 50px; border: 1px solid #4A2E24; border-radius: 999px"><button class="ico" onClick="{{dec}}" aria-label="Decrease" style="width: 36px">−</button><span style="width: 18px; text-align: center; font-weight: 600">{{qty}}</span><button class="ico" onClick="{{inc}}" aria-label="Increase" style="width: 36px">+</button></div>
+<button class="btn btn-dark" onClick="{{addToBag}}" style="flex: 1; padding: 0; height: 50px; background: {{addBg}}; border-color: {{addBg}}">{{addLabel}}</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":3000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { img: 0, colour: 0, name: 'riya', font: 'script', qty: 1, added: false, liked: false, gift: true, pin: '500033', checked: true, open: 0, bag: 2, bump: 0 }; }
+  inr(n) { return '₹' + n.toLocaleString('en-IN'); }
+  renderVals() {
+    const S = this.state;
+    const colours = [['blush pink', '#F6C9C6', '#FFE9E8'], ['sky blue', '#BFD7EA', '#EAF2F8'], ['cream', '#F3E6D3', '#FBF4EA'], ['lilac', '#D8C7E8', '#F2ECF7']];
+    const fonts = { script: ["'Pinyon Script', cursive", 'script', '18px', 36], sans: ['Jost, sans-serif', 'clean', '14px', 22], hand: ['Caveat, cursive', 'cute', '18px', 34] };
+    const nm = S.name.trim() || 'her name'; const total = 799 * S.qty + (S.gift ? 49 : 0);
+    return {
+      bgTone: colours[S.colour][2], cupTone: colours[S.colour][1], colourName: colours[S.colour][0],
+      colours: colours.map((c, i) => ({ name: c[0], hex: c[1], ring: S.colour === i ? '0 0 0 3px #FFF6F4, 0 0 0 4.5px #4A2E24' : 'inset 0 0 0 1px rgba(74,46,36,.15)', pick: () => this.setState({ colour: i }) })),
+      dots: [0, 1, 2, 3, 4].map(i => ({ w: S.img === i ? '20px' : '6px', bg: S.img === i ? '#4A2E24' : 'rgba(74,46,36,.25)' })), nextImg: () => this.setState({ img: (S.img + 1) % 5 }),
+      name: S.name, nameLen: S.name.length, previewName: nm, nameFont: fonts[S.font][0], nameSize: (nm.length > 7 ? fonts[S.font][3] * .72 : fonts[S.font][3]) + 'px',
+      setName: e => this.setState({ name: e.target.value.slice(0, 12) }),
+      fonts: Object.keys(fonts).map(k => ({ label: fonts[k][1], family: fonts[k][0], size: fonts[k][2], cls: S.font === k ? 'on' : '', pick: () => this.setState({ font: k }) })),
+      liked: S.liked, heartFill: S.liked ? '#D9667A' : 'none', heartStroke: S.liked ? '#D9667A' : '#4A2E24', heartClass: S.liked ? 'pop' : '', toggleLike: () => this.setState({ liked: !S.liked }),
+      gift: S.gift, toggleGift: () => this.setState({ gift: !S.gift }),
+      pin: S.pin, setPin: e => this.setState({ pin: e.target.value.replace(/\D/g, '').slice(0, 6), checked: false }), check: () => this.setState({ checked: S.pin.length === 6 }), checked: S.checked,
+      acc: [['product details', 'Double-wall steel, cold 12 hrs, hot 6 hrs. Leak-proof lid with straw. Name is UV-printed.'], ['shipping, COD & returns', 'Ships in 48 hrs. COD on eligible pincodes (₹39). Replacement if damaged.'], ['ask us on WhatsApp', 'Bulk or corporate orders? We reply in minutes, 10 am–10 pm.']].map((a, i) => ({ t: a[0], b: a[1], open: S.open === i, sign: S.open === i ? '−' : '+', toggle: () => this.setState({ open: S.open === i ? -1 : i }) })),
+      set: [{ n: 'Bunny Bag Charm', p: '₹349', ph: 't2' }, { n: 'Satin Bow Clips, 3', p: '₹399', ph: 't3' }, { n: 'Initial Heart Necklace', p: '₹599', ph: '' }],
+      qty: S.qty, inc: () => this.setState({ qty: Math.min(5, S.qty + 1) }), dec: () => this.setState({ qty: Math.max(1, S.qty - 1) }),
+      addLabel: S.added ? '✓ added · view bag' : 'add to bag · ' + this.inr(total), addBg: S.added ? '#5E7D64' : '#4A2E24',
+      addToBag: () => { this.setState({ added: true, bag: S.bag + S.qty, bump: S.bump + 1 }); clearTimeout(this._t); this._t = setTimeout(() => this.setState({ added: false }), 2200); },
+      bag: S.bag, bumpClass: S.bump % 2 ? 'bump' : ''
+    };
+  }
+  componentWillUnmount() { clearTimeout(this._t); }
+}
+</script>
+</body>
+</html>
