@@ -302,6 +302,42 @@ describe('bag hydration', () => {
   });
 });
 
+describe('wishlist product cards', () => {
+  it('returns visible products in the order asked for, skipping unknown and hidden ones', async () => {
+    const { body } = await list('?limit=50');
+    const byslug = (slug: string) => body.items.find((p) => p.slug === slug)?.id ?? '';
+    const bunny = byslug('bunny-plush-bag-charm');
+    const teddy = byslug('teddy-20cm');
+    const unknown = '00000000-0000-4000-8000-000000000000';
+    const url = `/api/catalog/product-cards?ids=${teddy},${unknown},${bunny},${teddy}`;
+    const res = await get<{ products: ProductSummary[] }>(url);
+    expect(res.status).toBe(200);
+    expect(res.body.products.map((p) => p.slug)).toEqual(['teddy-20cm', 'bunny-plush-bag-charm']);
+    expect(res.headers['cache-control']).toBe('no-store');
+
+    await api.db.update(products).set({ status: 'draft' }).where(eq(products.slug, 'teddy-20cm'));
+    try {
+      const hidden = await get<{ products: ProductSummary[] }>(url);
+      expect(hidden.body.products.map((p) => p.slug)).toEqual(['bunny-plush-bag-charm']);
+    } finally {
+      await api.db
+        .update(products)
+        .set({ status: 'active' })
+        .where(eq(products.slug, 'teddy-20cm'));
+    }
+  });
+
+  it('validates the ID list', async () => {
+    expect((await get('/api/catalog/product-cards')).status).toBe(400);
+    expect((await get('/api/catalog/product-cards?ids=nope')).status).toBe(400);
+    const many = Array.from(
+      { length: 51 },
+      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+    );
+    expect((await get(`/api/catalog/product-cards?ids=${many.join(',')}`)).status).toBe(400);
+  });
+});
+
 describe('storefront additions (Phase 3)', () => {
   it('returns tag counts for the filter sidebar, ignoring the tag filter itself', async () => {
     const all = await get<ProductListResponse>('/api/catalog/products?category=jewellery');
@@ -331,6 +367,11 @@ describe('storefront additions (Phase 3)', () => {
       giftWrapFee: 49_00,
       codEnabled: true,
       codFee: 39_00,
+      codMinOrder: 299_00,
+      codMaxOrder: 3000_00,
+      codFirstOrderAllowed: true,
+      codBlockAfterRto: true,
+      codPincodesLimited: false,
       onlinePaymentsEnabled: true,
       welcomeOffer: { code: 'HELLOBAE', discount: 100_00 },
     });

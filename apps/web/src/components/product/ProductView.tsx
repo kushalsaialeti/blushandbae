@@ -24,6 +24,7 @@ import { useWishlistStore } from '@/lib/wishlist';
 import { DeliveryCheck } from './DeliveryCheck';
 import { FONT_FAMILY, Gallery } from './Gallery';
 import { WishlistButton } from './WishlistButton';
+import { isLive } from '@/lib/routes';
 
 const FONT_LABEL: Record<PersonalisationFont, string> = {
   script: 'script',
@@ -413,7 +414,8 @@ export function ProductView({ product, settings }: ProductViewProps) {
               }}
             />
           </div>
-          {!soldOut ? (
+          {/* "buy now" appears with checkout itself (Phase 4). */}
+          {!soldOut && isLive('/checkout') ? (
             <button
               type="button"
               className="btn btn-rose"
@@ -468,10 +470,15 @@ export function ProductView({ product, settings }: ProductViewProps) {
               title: 'shipping & returns',
               content: (
                 <p className="m-0">
-                  {shippingCopy.join(' ')}{' '}
-                  <Link href="/policies/returns" className="text-rose underline">
-                    read the returns policy
-                  </Link>
+                  {shippingCopy.join(' ')}
+                  {isLive('/policies/returns') ? (
+                    <>
+                      {' '}
+                      <Link href="/policies/returns" className="text-rose underline">
+                        read the returns policy
+                      </Link>
+                    </>
+                  ) : null}
                 </p>
               ),
             },

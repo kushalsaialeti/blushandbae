@@ -137,7 +137,6 @@ export function FilterPanel({ basePath, filters: f, styles, tones, keep = {} }: 
                     href={href(toggleStyle(f, s.tag))}
                     scroll={false}
                     aria-current={on ? 'true' : undefined}
-                    aria-label={`${s.tag}, ${s.count} ${s.count === 1 ? 'piece' : 'pieces'}${on ? ', selected' : ''}`}
                     className="flex min-h-9 items-center gap-2.5"
                   >
                     <span
@@ -150,7 +149,10 @@ export function FilterPanel({ basePath, filters: f, styles, tones, keep = {} }: 
                       {on ? <Check size={13} strokeWidth={2.4} className="text-paper" /> : null}
                     </span>
                     <span className="flex-1">{s.tag}</span>
-                    <span className="muted text-[12px]">{s.count}</span>
+                    <span className="muted text-[12px]">
+                      {s.count}
+                      <span className="sr-only"> {s.count === 1 ? 'piece' : 'pieces'}</span>
+                    </span>
                   </Link>
                 </li>
               );

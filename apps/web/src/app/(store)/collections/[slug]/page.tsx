@@ -70,6 +70,7 @@ export default async function CollectionPage(props: PageProps<'/collections/[slu
         scope={{ collection: c.slug }}
         breadcrumb={[{ label: 'home', href: '/' }, { label: 'collections' }, { label: c.title }]}
         title="shop the edit"
+        titleAs="h2"
       />
     </>
   );

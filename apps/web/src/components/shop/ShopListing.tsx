@@ -25,6 +25,8 @@ export interface ShopListingProps {
   scope: { category?: string; collection?: string; q?: string };
   breadcrumb: { label: string; href?: string }[];
   title: string;
+  /** h2 when the page already has its own h1 (the collection hero); one h1 per page. */
+  titleAs?: 'h1' | 'h2';
   intro?: string | undefined;
   tip?: StylingTip | null | undefined;
   /** Category whose style tags to offer (all categories when omitted). */
@@ -61,6 +63,7 @@ export async function ShopListing({
   scope,
   breadcrumb,
   title,
+  titleAs: TitleTag = 'h1',
   intro,
   tip,
   styleCategory,
@@ -107,7 +110,7 @@ export async function ShopListing({
                 ))}
               </ol>
             </nav>
-            <h1
+            <TitleTag
               id="listing-title"
               className="mt-1.5 mb-0 text-[40px] leading-none font-light tracking-[0.05em] text-cocoa lowercase lg:mt-2.5 lg:text-[64px]"
             >
@@ -115,7 +118,7 @@ export async function ShopListing({
               <span className="text-[14px] tracking-[0.04em] text-cocoa-700 lg:text-[18px]">
                 {pieces(total)}
               </span>
-            </h1>
+            </TitleTag>
             {intro ? (
               <p className="muted mt-3 mb-0 hidden max-w-[520px] text-[15px] leading-[1.6] lg:block">
                 {intro}

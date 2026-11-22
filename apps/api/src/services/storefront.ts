@@ -38,6 +38,11 @@ export async function storefrontSettings(
     giftWrapFee: s.giftWrapFee,
     codEnabled: s.codEnabled,
     codFee: s.codFee,
+    codMinOrder: s.codMinOrder,
+    codMaxOrder: s.codMaxOrder,
+    codFirstOrderAllowed: s.codFirstOrderAllowed,
+    codBlockAfterRto: s.codBlockAfterRto,
+    codPincodesLimited: s.codPincodeMode !== 'all',
     onlinePaymentsEnabled: s.onlinePaymentsEnabled,
     welcomeOffer: offer ? { code: offer.code, discount: offer.value } : null,
   };

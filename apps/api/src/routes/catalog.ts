@@ -3,14 +3,13 @@ import {
   catalogQuerySchema,
   deliveryCheckQuerySchema,
   evaluateCod,
-  idSchema,
+  idListQuerySchema,
   searchSuggestQuerySchema,
   shippingFor,
   slugSchema,
   type DeliveryCheckResponse,
 } from '@bb/shared';
 import { Router } from 'express';
-import { z } from 'zod';
 import { currentCustomer, optionalCustomer } from '../lib/auth';
 import { notFound, parse, publicCache } from '../lib/http';
 import { limiter } from '../lib/rate-limit';
@@ -18,20 +17,6 @@ import { getCodProfile } from '../services/customers';
 import { deliveryWindow } from '../services/delivery';
 import { storefrontSettings } from '../services/storefront';
 import type { RouteContext } from './context';
-
-const variantIdsQuery = z.object({
-  ids: z
-    .string()
-    .transform((s) => [
-      ...new Set(
-        s
-          .split(',')
-          .map((x) => x.trim())
-          .filter(Boolean),
-      ),
-    ])
-    .pipe(z.array(idSchema).min(1).max(50)),
-});
 
 export function catalogRouter(ctx: RouteContext): Router {
   const { catalog } = ctx;
@@ -73,13 +58,20 @@ export function catalogRouter(ctx: RouteContext): Router {
     res.json({ product });
   });
 
+  /** Product cards by ID, in the order asked for (the wishlist). Hidden products are left out. */
+  r.get('/product-cards', async (req, res) => {
+    const { ids } = parse(idListQuerySchema, req.query);
+    res.set('Cache-Control', 'no-store');
+    res.json({ products: await catalog.productsByIds(ids) });
+  });
+
   r.get('/search/suggest', publicCache(30), async (req, res) => {
     const { q } = parse(searchSuggestQuerySchema, req.query);
     res.json(await catalog.suggest(q));
   });
 
   r.get('/variants', async (req, res) => {
-    const { ids } = parse(variantIdsQuery, req.query);
+    const { ids } = parse(idListQuerySchema, req.query);
     res.set('Cache-Control', 'no-store');
     res.json({ variants: await catalog.variantsByIds(ids) });
   });

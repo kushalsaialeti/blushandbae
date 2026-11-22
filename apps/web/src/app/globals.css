@@ -138,6 +138,15 @@
     text-transform: none;
     color: var(--color-rosegold-text);
   }
+  /* Owner decision (2026-11-22): #BA8262 reaches 3:1 only on paper. On blush and petal
+     surfaces (2.3–2.8:1) script words use cocoa instead (3.4–4.0:1, AA large text).
+     `.on-tint` marks blocks whose tint comes from a placeholder layer, not a bg class. */
+  .bg-blush .script,
+  .bg-petal .script,
+  .hearts-bg .script,
+  .on-tint .script {
+    color: var(--color-cocoa);
+  }
   .hand {
     font-family: var(--font-hand);
     font-weight: 500;
@@ -1068,6 +1077,10 @@
   .flyin {
     animation: flyin 0.55s var(--ease-spring) both;
   }
+  /* Gift box ribbon drawing itself when the box is full (900 ms, section 6.2). */
+  .ribbon-draw {
+    animation: drawline 0.9s var(--ease-out) both;
+  }
   .pulse {
     animation: pulse 1.8s ease-out infinite;
   }
@@ -1105,6 +1118,10 @@
  * pulses, shimmer and flying items stop. Motion components also check useReducedMotion().
  */
 @media (prefers-reduced-motion: reduce) {
+  .ribbon-draw {
+    stroke-dasharray: none !important;
+    animation: fade 0.12s both !important;
+  }
   @keyframes rise {
     from {
       opacity: 0;

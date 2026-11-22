@@ -3,6 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Placeholder } from '@/components/brand/Placeholder';
 import { buttonClass } from '@/components/ui/Button';
+import { isLive } from '@/lib/routes';
 
 /** Deep rose band: "chocolate bouquets, teddy hampers & little surprises" with three hamper arches. */
 export function HampersBand({ hampers }: { hampers: readonly ProductSummary[] }) {
@@ -31,9 +32,11 @@ export function HampersBand({ hampers }: { hampers: readonly ProductSummary[] })
             <Link href="/shop/hampers" className={buttonClass({ variant: 'light' })}>
               shop hampers
             </Link>
-            <Link href="/gifting/build" className={buttonClass({ variant: 'outline-light' })}>
-              build your own
-            </Link>
+            {isLive('/gifting/build') ? (
+              <Link href="/gifting/build" className={buttonClass({ variant: 'outline-light' })}>
+                build your own
+              </Link>
+            ) : null}
           </div>
         </div>
         <ul className="no-scrollbar m-0 flex list-none gap-3 overflow-x-auto p-0 lg:grid lg:grid-cols-3 lg:gap-4 lg:overflow-visible">

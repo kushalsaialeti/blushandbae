@@ -160,6 +160,15 @@ export interface StorefrontSettings {
   giftWrapFee: Paise;
   codEnabled: boolean;
   codFee: Paise;
+  /** COD order-value limits (compared with the amount to collect, fee included). */
+  codMinOrder: Paise;
+  codMaxOrder: Paise;
+  /** False: a shopper with no delivered order must prepay. */
+  codFirstOrderAllowed: boolean;
+  /** True: anyone with a returned (RTO) COD order must prepay. */
+  codBlockAfterRto: boolean;
+  /** True when COD is limited to (or blocked on) some pincodes. */
+  codPincodesLimited: boolean;
   onlinePaymentsEnabled: boolean;
   /** The active first-order coupon (e.g. HELLOBAE), if there is one. */
   welcomeOffer: { code: string; discount: Paise } | null;

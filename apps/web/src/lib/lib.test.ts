@@ -2,7 +2,15 @@ import { DEFAULT_CHECKOUT_SETTINGS } from '@bb/shared';
 import { describe, expect, it } from 'vitest';
 import { announcementMessages, announcementShort } from './announcements';
 import { storeConfig, whatsappUrl } from './config';
-import { footerColumns, mainNav } from './navigation';
+import { footerColumns, mainNav, mobileMenu } from './navigation';
+import {
+  isPolicyPublished,
+  isPolicySlug,
+  POLICY_META,
+  policyFacts,
+  publishedPolicies,
+} from './policies';
+import { isLive, liveHref, liveLinks } from './routes';
 import {
   clearRecentSearches,
   parseSuggestions,
@@ -50,7 +58,7 @@ describe('store config', () => {
 });
 
 describe('navigation', () => {
-  it('matches the canvas nav and links only to sitemap routes', () => {
+  it('matches the canvas nav', () => {
     expect(mainNav.map((l) => l.label)).toEqual([
       'shop',
       'new in',
@@ -58,13 +66,120 @@ describe('navigation', () => {
       'hampers & bouquets',
       'under ₹499',
     ]);
-    const allowed = /^\/(shop|collections|gifting|track|policies|contact|about)(\/|\?|$)/;
-    for (const col of footerColumns) {
-      for (const link of col.links) expect(link.href, link.label).toMatch(allowed);
+    expect(mobileMenu.map((l) => l.label)).toContain('gifting studio');
+  });
+
+  it('links only to sitemap pages that exist', () => {
+    const allowed = /^\/(shop|collections|policies|contact|about|track|gifting)(\/|\?|$)/;
+    const links = [...mainNav, ...mobileMenu, ...footerColumns.flatMap((c) => c.links)];
+    for (const link of links) {
+      expect(link.href, link.label).toMatch(allowed);
+      expect(isLive(link.href), link.href).toBe(true);
     }
     const labels = footerColumns.flatMap((c) => c.links.map((l) => l.label));
     expect(labels).not.toContain('faq');
     expect(labels).not.toContain('blush points');
+  });
+});
+
+describe('live routes', () => {
+  it('hides pages a later phase builds, including their sub-pages and query strings', () => {
+    for (const href of ['/account', '/account/orders?page=2']) {
+      expect(isLive(href), href).toBe(false);
+    }
+    for (const href of [
+      '/',
+      '/shop?sort=newest',
+      '/wishlist',
+      '/about',
+      '/contact',
+      '/giftingx',
+      '/bag',
+      '/checkout',
+      '/track?number=BB10001',
+      '/gifting',
+      '/gifting/build?x=1',
+      '/gifting/finder',
+    ]) {
+      expect(isLive(href), href).toBe(true);
+    }
+    expect(liveHref('/account')).toBeNull();
+    expect(liveHref('/checkout')).toBe('/checkout');
+    expect(liveLinks([{ href: '/account' }, { href: '/shop' }])).toEqual([{ href: '/shop' }]);
+  });
+
+  it('shows a policy only when it has content', () => {
+    expect(isLive('/policies/shipping')).toBe(true);
+    expect(isLive('/policies/cod')).toBe(true);
+    expect(isLive('/policies/returns')).toBe(storeConfig.policies.returns !== null);
+    expect(isLive('/policies/nope')).toBe(false);
+  });
+});
+
+describe('policies', () => {
+  const settings = {
+    freeShippingThreshold: 799_00,
+    shippingFee: 79_00,
+    prepaidDiscount: 50_00,
+    giftWrapFee: 49_00,
+    codEnabled: true,
+    codFee: 39_00,
+    codMinOrder: 299_00,
+    codMaxOrder: 3000_00,
+    codFirstOrderAllowed: true,
+    codBlockAfterRto: true,
+    codPincodesLimited: false,
+    onlinePaymentsEnabled: true,
+    welcomeOffer: null,
+  };
+
+  it('publishes shipping and COD from settings, the rest only once the owner writes them', () => {
+    const none = {
+      ...storeConfig,
+      policies: { shipping: null, returns: null, cod: null, privacy: null, terms: null },
+    };
+    expect(publishedPolicies(none)).toEqual(['shipping', 'cod']);
+    const withReturns = { ...none, policies: { ...none.policies, returns: ['30 days.'] } };
+    expect(isPolicyPublished('returns', withReturns)).toBe(true);
+    expect(
+      isPolicyPublished('privacy', { ...none, policies: { ...none.policies, privacy: null } }),
+    ).toBe(false);
+    expect(isPolicySlug('shipping')).toBe(true);
+    expect(isPolicySlug('faq')).toBe(false);
+    expect(POLICY_META.cod.label).toBe('cash on delivery');
+  });
+
+  it('states the shipping rules from the settings', () => {
+    expect(policyFacts('shipping', settings)[0]).toBe(
+      'Shipping is free on orders of ₹799 or more, counted after any coupon. Below that, shipping is ₹79.',
+    );
+    expect(policyFacts('shipping', { ...settings, shippingFee: 0 })[0]).toBe(
+      'Shipping is free on every order.',
+    );
+  });
+
+  it('states every COD rule that is switched on', () => {
+    expect(policyFacts('cod', settings)).toEqual([
+      'Cash on delivery is available when the amount to collect is between ₹299 and ₹3,000.',
+      'A cash-on-delivery fee of ₹39 is added.',
+      'If a cash-on-delivery order is refused or comes back undelivered, later orders need to be paid online.',
+      'Paying online with UPI, cards or wallets saves ₹50.',
+    ]);
+    const strict = policyFacts('cod', {
+      ...settings,
+      codPincodesLimited: true,
+      codFirstOrderAllowed: false,
+      codBlockAfterRto: false,
+      prepaidDiscount: 0,
+    });
+    expect(strict.some((f) => f.includes('every pincode'))).toBe(true);
+    expect(strict.some((f) => f.includes('first order'))).toBe(true);
+    expect(strict.some((f) => f.includes('refused'))).toBe(false);
+    expect(strict.some((f) => f.includes('saves'))).toBe(false);
+    expect(policyFacts('cod', { ...settings, codEnabled: false })[0]).toBe(
+      'Cash on delivery is switched off right now. You can pay online instead.',
+    );
+    expect(policyFacts('privacy', settings)).toEqual([]);
   });
 });
 

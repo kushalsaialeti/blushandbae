@@ -6,6 +6,12 @@ import { Wordmark } from '@/components/brand/Wordmark';
 import { Drawer } from '@/components/ui/Overlay';
 import { storeConfig, whatsappUrl } from '@/lib/config';
 import { mobileMenu } from '@/lib/navigation';
+import { liveLinks } from '@/lib/routes';
+
+const extras = liveLinks([
+  { label: 'my account', href: '/account' },
+  { label: 'track order', href: '/track' },
+]);
 
 export interface MobileMenuProps {
   open: boolean;
@@ -46,14 +52,20 @@ export function MobileMenu({ open, onOpenChange }: MobileMenuProps) {
             </li>
           ))}
         </ul>
-        <div className="mt-5 flex flex-col gap-1 text-[15px]">
-          <Link href="/account" onClick={close} className="flex min-h-11 items-center">
-            my account
-          </Link>
-          <Link href="/track" onClick={close} className="flex min-h-11 items-center">
-            track order
-          </Link>
-        </div>
+        {extras.length ? (
+          <div className="mt-5 flex flex-col gap-1 text-[15px]">
+            {extras.map((l) => (
+              <Link
+                key={l.href}
+                href={l.href}
+                onClick={close}
+                className="flex min-h-11 items-center"
+              >
+                {l.label}
+              </Link>
+            ))}
+          </div>
+        ) : null}
         {wa ? (
           <a
             href={wa}

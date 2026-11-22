@@ -16,6 +16,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import { toast } from '@/components/ui/Toast';
 import { demoProducts } from './demo-data';
 import { useDemoStore } from './StyleguideChrome';
+import { liveHref } from '@/lib/routes';
 
 export function DemoProductCard({
   product,
@@ -206,7 +207,11 @@ export function OverlaysDemo() {
       <Button
         variant="dark"
         onClick={() => {
-          toast('Satin Bow Claw Clips added to bag', { label: 'view bag', href: '/bag' });
+          const bag = liveHref('/bag');
+          toast(
+            'Satin Bow Claw Clips added to bag',
+            bag ? { label: 'view bag', href: bag } : undefined,
+          );
         }}
       >
         show a toast

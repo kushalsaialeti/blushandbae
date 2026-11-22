@@ -1,7 +1,10 @@
 /**
  * Navigation from the canvas (Home.html header, mega menu, footer). Only routes in the
  * section 3 sitemap are linked; out-of-scope items on the canvas (faq, blush points) are omitted.
+ * Links to pages a later phase builds are filtered out by `liveLinks` until they exist.
  */
+import { storeConfig } from './config';
+import { liveLinks } from './routes';
 
 export interface NavLink {
   label: string;
@@ -15,13 +18,13 @@ export interface NavColumn {
   links: NavLink[];
 }
 
-export const mainNav: NavLink[] = [
+export const mainNav: NavLink[] = liveLinks([
   { label: 'shop', href: '/shop' },
   { label: 'new in', href: '/shop?sort=newest' },
   { label: 'gifting studio', href: '/gifting' },
   { label: 'hampers & bouquets', href: '/shop/hampers' },
   { label: 'under ₹499', href: '/collections/under-499', accent: true },
-];
+]);
 
 export const megaMenuColumns: NavColumn[] = [
   {
@@ -64,7 +67,7 @@ export const megaMenuColumns: NavColumn[] = [
   },
 ];
 
-export const mobileMenu: NavLink[] = [
+export const mobileMenu: NavLink[] = liveLinks([
   { label: 'new in', href: '/shop?sort=newest' },
   { label: 'jewellery', href: '/shop/jewellery' },
   { label: 'handbags', href: '/shop/handbags' },
@@ -74,9 +77,9 @@ export const mobileMenu: NavLink[] = [
   { label: 'hampers & bouquets', href: '/shop/hampers' },
   { label: 'gifting studio', href: '/gifting' },
   { label: 'under ₹499', href: '/collections/under-499' },
-];
+]);
 
-export const footerColumns: NavColumn[] = [
+const allFooterColumns: NavColumn[] = [
   {
     title: 'shop',
     links: [
@@ -112,12 +115,18 @@ export const footerColumns: NavColumn[] = [
     title: 'about',
     links: [
       { label: 'our story', href: '/about' },
-      { label: 'visit the store', href: '/contact' },
+      // Shown once the owner adds the store address (it would otherwise lead nowhere useful).
+      ...(storeConfig.store.address ? [{ label: 'visit the store', href: '/contact' }] : []),
       { label: 'privacy', href: '/policies/privacy' },
       { label: 'terms', href: '/policies/terms' },
     ],
   },
 ];
+
+export const footerColumns: NavColumn[] = allFooterColumns.map((c) => ({
+  ...c,
+  links: liveLinks(c.links),
+}));
 
 export const trendingSearches = [
   'name tumbler',

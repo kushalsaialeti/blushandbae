@@ -408,6 +408,15 @@ export function createCatalogService(db: Db) {
       };
     },
 
+    /** Visible products for the given IDs, in the order given; unknown or hidden IDs are skipped. */
+    async productsByIds(ids: readonly string[]): Promise<ProductSummary[]> {
+      if (ids.length === 0) return [];
+      const found = new Set(
+        await findIds([inArray(products.id, [...ids])], [asc(products.createdAt)], ids.length),
+      );
+      return hydrate(ids.filter((id) => found.has(id)));
+    },
+
     async variantsByIds(ids: readonly string[]): Promise<BagVariant[]> {
       if (ids.length === 0) return [];
       const rows = await db

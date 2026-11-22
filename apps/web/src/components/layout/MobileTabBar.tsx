@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { HeartIcon } from '@/components/product/WishlistButton';
 import { cn } from '@/lib/cn';
+import { liveLinks } from '@/lib/routes';
 
-const TABS = [
+const ALL_TABS = [
   { href: '/', label: 'home', icon: 'home' },
   { href: '/shop', label: 'shop', icon: 'shop' },
   { href: '/gifting', label: 'gifting', icon: 'gift' },
@@ -14,7 +15,10 @@ const TABS = [
   { href: '/account', label: 'account', icon: 'account' },
 ] as const;
 
-function TabIcon({ icon }: { icon: (typeof TABS)[number]['icon'] }) {
+/** Tabs whose page exists today (gifting and account arrive in later phases). */
+const TABS = liveLinks(ALL_TABS);
+
+function TabIcon({ icon }: { icon: (typeof ALL_TABS)[number]['icon'] }) {
   const p = { 'aria-hidden': true, size: 20, strokeWidth: 1.6 } as const;
   switch (icon) {
     case 'home':
@@ -36,7 +40,8 @@ export function MobileTabBar() {
   return (
     <nav
       aria-label="Quick links"
-      className="fixed inset-x-0 bottom-0 z-30 grid h-[66px] grid-cols-5 items-center border-t border-line bg-[rgba(255,246,244,0.97)] pb-[env(safe-area-inset-bottom)] text-center text-[10px] tracking-[0.06em] lg:hidden"
+      style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}
+      className="fixed inset-x-0 bottom-0 z-30 grid h-[66px] items-center border-t border-line bg-[rgba(255,246,244,0.97)] pb-[env(safe-area-inset-bottom)] text-center text-[10px] tracking-[0.06em] lg:hidden"
     >
       {TABS.map((tab) => {
         const current = tab.href === '/' ? pathname === '/' : pathname.startsWith(tab.href);

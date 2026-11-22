@@ -6,6 +6,7 @@ import { HeartsBand } from '@/components/brand/HeartsBand';
 import { Placeholder, toneFor } from '@/components/brand/Placeholder';
 import { buttonClass } from '@/components/ui/Button';
 import { storeConfig } from '@/lib/config';
+import { isLive } from '@/lib/routes';
 
 /**
  * Hero on blush with the hearts pattern: staggered headline, the brand illustration floating,
@@ -50,17 +51,19 @@ export function Hero({ featured }: { featured: readonly ProductSummary[] }) {
             >
               shop new in
             </Link>
-            <Link
-              href="/gifting/build"
-              className={buttonClass({
-                variant: 'line',
-                className: 'flex-1 px-0 lg:flex-none lg:px-[30px]',
-              })}
-            >
-              <Gift aria-hidden size={18} strokeWidth={1.5} className="hidden lg:block" />
-              <span className="lg:hidden">gift box</span>
-              <span className="hidden lg:inline">build a gift box</span>
-            </Link>
+            {isLive('/gifting/build') ? (
+              <Link
+                href="/gifting/build"
+                className={buttonClass({
+                  variant: 'line',
+                  className: 'flex-1 px-0 lg:flex-none lg:px-[30px]',
+                })}
+              >
+                <Gift aria-hidden size={18} strokeWidth={1.5} className="hidden lg:block" />
+                <span className="lg:hidden">gift box</span>
+                <span className="hidden lg:inline">build a gift box</span>
+              </Link>
+            ) : null}
           </div>
           {trust.length ? (
             <ul className="muted rise d5 mt-11 mb-0 hidden list-none gap-[26px] p-0 text-[14px] lg:flex">

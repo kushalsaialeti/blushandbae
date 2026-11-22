@@ -7,7 +7,13 @@ import type { Logger } from 'pino';
 import type { z } from 'zod';
 
 export interface ApiErrorBody {
-  error: { code: string; message: string; fields?: Record<string, string[]> };
+  error: {
+    code: string;
+    message: string;
+    fields?: Record<string, string[]>;
+    /** Structured extras, e.g. the line problems or the new quote on a 409. */
+    details?: unknown;
+  };
 }
 
 export class HttpError extends Error {
@@ -16,6 +22,7 @@ export class HttpError extends Error {
     readonly code: string,
     message: string,
     readonly fields?: Record<string, string[]>,
+    readonly details?: unknown,
   ) {
     super(message);
     this.name = 'HttpError';
@@ -63,6 +70,7 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
           code: err.code,
           message: err.message,
           ...(err.fields ? { fields: err.fields } : {}),
+          ...(err.details === undefined ? {} : { details: err.details }),
         },
       };
       res.status(err.status).json(body);

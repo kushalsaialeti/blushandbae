@@ -8,6 +8,8 @@ const apiUrl = process.env.API_URL ?? 'http://localhost:4000';
 
 const config: NextConfig = {
   reactStrictMode: true,
+  // e2e runs its own dev server next to `pnpm dev`; a separate folder keeps their locks apart.
+  ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   poweredByHeader: false,
   // @bb/shared ships TypeScript source.
   transpilePackages: ['@bb/shared'],

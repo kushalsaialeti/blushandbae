@@ -1,9 +1,10 @@
 'use client';
 
 import { formatINR, type StorefrontSettings } from '@bb/shared';
-import { useEffect } from 'react';
 import { useBagView } from '@/lib/bag-view';
 import { useCartStore } from '@/lib/cart';
+import { useHydrateStores } from '@/lib/hydrate';
+import { liveHref } from '@/lib/routes';
 import { useUiStore } from '@/lib/ui';
 import { useWishlistStore } from '@/lib/wishlist';
 import { BagDrawer } from './BagDrawer';
@@ -15,8 +16,7 @@ import { Header } from './Header';
  * HTML and the first client render agree.
  */
 export function StoreChrome({ settings }: { settings: StorefrontSettings }) {
-  const hydrated = useUiStore((s) => s.hydrated);
-  const markHydrated = useUiStore((s) => s.markHydrated);
+  const hydrated = useHydrateStores();
   const bagOpen = useUiStore((s) => s.bagOpen);
   const setBagOpen = useUiStore((s) => s.setBagOpen);
   const wishlistCount = useWishlistStore((s) => s.productIds.length);
@@ -25,12 +25,6 @@ export function StoreChrome({ settings }: { settings: StorefrontSettings }) {
   const setQuantity = useCartStore((s) => s.setQuantity);
   const remove = useCartStore((s) => s.remove);
   const view = useBagView();
-
-  useEffect(() => {
-    void Promise.all([useCartStore.persist.rehydrate(), useWishlistStore.persist.rehydrate()]).then(
-      markHydrated,
-    );
-  }, [markHydrated]);
 
   const count = view.lines.reduce((n, l) => n + l.quantity, 0);
 
@@ -51,6 +45,8 @@ export function StoreChrome({ settings }: { settings: StorefrontSettings }) {
         freeShippingThreshold={settings.freeShippingThreshold}
         onQuantityChange={setQuantity}
         onRemove={remove}
+        checkoutHref={liveHref('/checkout')}
+        bagHref={liveHref('/bag')}
         giftWrap={
           settings.giftWrapFee >= 0
             ? { checked: giftWrap, fee: settings.giftWrapFee, onChange: setGiftWrap }

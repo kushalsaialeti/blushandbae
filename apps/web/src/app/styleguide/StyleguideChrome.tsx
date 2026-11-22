@@ -6,6 +6,7 @@ import { BagDrawer, type BagLine } from '@/components/layout/BagDrawer';
 import { Header } from '@/components/layout/Header';
 import type { ProductCardData } from '@/components/product/ProductCard';
 import { demoProducts, demoSuggest } from './demo-data';
+import { liveHref } from '@/lib/routes';
 
 interface DemoStore {
   addToBag: (product: ProductCardData) => void;
@@ -94,6 +95,8 @@ export function StyleguideChrome({ top, children }: { top?: ReactNode; children:
       />
       {children}
       <BagDrawer
+        checkoutHref={liveHref('/checkout')}
+        bagHref={liveHref('/bag')}
         open={bagOpen}
         onOpenChange={setBagOpen}
         lines={bagLines}

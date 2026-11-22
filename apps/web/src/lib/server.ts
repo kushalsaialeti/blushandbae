@@ -2,7 +2,7 @@
  * Server-side fetches to the API (Server Components only). Catalogue reads are cached for
  * 60 s and tagged so the admin can refresh them on save (revalidateTag(tag, 'max'), Phase 7).
  */
-import type { StorefrontSettings } from '@bb/shared';
+import { DEFAULT_CHECKOUT_SETTINGS, type StorefrontSettings } from '@bb/shared';
 
 const API_URL = process.env.API_URL ?? 'http://localhost:4000';
 
@@ -45,6 +45,21 @@ export async function apiGet<T>(path: string, options: GetOptions = {}): Promise
   return body as T;
 }
 
+/**
+ * Private, per-shopper reads (an order opened with its access token): never cached, never shared.
+ * A 404 becomes null.
+ */
+export async function apiGetPrivate<T>(path: string): Promise<T | null> {
+  const res = await fetch(`${API_URL}/api${path}`, {
+    headers: { accept: 'application/json' },
+    cache: 'no-store',
+  });
+  const body: unknown = await res.json().catch(() => null);
+  if (res.status === 404) return null;
+  if (!res.ok) throw errorFrom(res.status, body);
+  return body as T;
+}
+
 /** Like apiGet, but a 404 becomes null (the page then calls notFound()). */
 export async function apiGetOrNull<T>(path: string, options: GetOptions = {}): Promise<T | null> {
   try {
@@ -57,13 +72,18 @@ export async function apiGetOrNull<T>(path: string, options: GetOptions = {}): P
 
 /** Fallback used only if the API cannot be reached while rendering the shell. */
 const FALLBACK_SETTINGS: StorefrontSettings = {
-  freeShippingThreshold: 799_00,
-  shippingFee: 79_00,
-  prepaidDiscount: 50_00,
-  giftWrapFee: 49_00,
-  codEnabled: true,
-  codFee: 39_00,
-  onlinePaymentsEnabled: true,
+  freeShippingThreshold: DEFAULT_CHECKOUT_SETTINGS.freeShippingThreshold,
+  shippingFee: DEFAULT_CHECKOUT_SETTINGS.shippingFee,
+  prepaidDiscount: DEFAULT_CHECKOUT_SETTINGS.prepaidDiscount,
+  giftWrapFee: DEFAULT_CHECKOUT_SETTINGS.giftWrapFee,
+  codEnabled: DEFAULT_CHECKOUT_SETTINGS.codEnabled,
+  codFee: DEFAULT_CHECKOUT_SETTINGS.codFee,
+  codMinOrder: DEFAULT_CHECKOUT_SETTINGS.codMinOrder,
+  codMaxOrder: DEFAULT_CHECKOUT_SETTINGS.codMaxOrder,
+  codFirstOrderAllowed: DEFAULT_CHECKOUT_SETTINGS.codFirstOrderAllowed,
+  codBlockAfterRto: DEFAULT_CHECKOUT_SETTINGS.codBlockAfterRto,
+  codPincodesLimited: DEFAULT_CHECKOUT_SETTINGS.codPincodeMode !== 'all',
+  onlinePaymentsEnabled: DEFAULT_CHECKOUT_SETTINGS.onlinePaymentsEnabled,
   welcomeOffer: null,
 };
 

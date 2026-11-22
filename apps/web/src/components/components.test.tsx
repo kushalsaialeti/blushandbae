@@ -177,6 +177,8 @@ describe('BagDrawer', () => {
       freeShippingThreshold: rupees(799),
       onQuantityChange: vi.fn(),
       onRemove: vi.fn(),
+      checkoutHref: '/checkout',
+      bagHref: '/bag',
       ...overrides,
     };
     render(
@@ -196,6 +198,13 @@ describe('BagDrawer', () => {
       'href',
       '/checkout',
     );
+  });
+
+  it('hides checkout and "view bag" until those pages exist', () => {
+    renderDrawer({ checkoutHref: null, bagHref: null });
+    const dialog = screen.getByRole('dialog', { name: /your bag/i });
+    expect(within(dialog).queryByRole('link', { name: 'checkout securely' })).toBeNull();
+    expect(within(dialog).queryByRole('link', { name: 'view bag' })).toBeNull();
   });
 
   it('celebrates free shipping at the threshold', () => {

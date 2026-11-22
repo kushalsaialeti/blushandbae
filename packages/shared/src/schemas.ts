@@ -3,6 +3,7 @@
  * (React Hook Form + zodResolver). Money fields are integer paise; the admin RupeeField converts.
  */
 import { z } from 'zod';
+import { FINDER_BUDGETS, FINDER_OCCASIONS, FINDER_VIBES } from './gifting';
 import {
   COD_PINCODE_MODES,
   COUPON_TYPES,
@@ -127,6 +128,22 @@ export const catalogQuerySchema = pagingSchema
     path: ['min'],
   });
 
+/** `?ids=a,b,c`: up to 50 distinct IDs (bag hydration, wishlist cards). */
+export const idListQuerySchema = z.object({
+  ids: z
+    .string()
+    .max(2000)
+    .transform((s) => [
+      ...new Set(
+        s
+          .split(',')
+          .map((x) => x.trim())
+          .filter(Boolean),
+      ),
+    ])
+    .pipe(z.array(idSchema).min(1).max(50)),
+});
+
 export const searchSuggestQuerySchema = z.object({ q: z.string().trim().min(2).max(80) });
 
 export const deliveryCheckQuerySchema = z.object({
@@ -246,6 +263,11 @@ export const createOrderSchema = z
     contact: contactSchema,
     shippingAddress: shippingAddressSchema,
     saveAddress: z.boolean().default(false),
+    /**
+     * The total the shopper was shown. If the server's total differs (a price or setting changed),
+     * the order is refused with the new quote instead of charging a surprise amount.
+     */
+    expectedTotal: paiseSchema.optional(),
   })
   .refine((o) => o.items.length > 0 || o.giftBoxes.length > 0, {
     message: 'Your bag is empty.',
@@ -261,6 +283,15 @@ export const verifyPaymentSchema = z.object({
     .trim()
     .regex(/^[a-f0-9]{64}$/, { message: 'Invalid signature.' }),
 });
+
+/** Mock provider only: what the test payment sheet sends instead of Razorpay. */
+export const mockPaySchema = z.object({
+  gatewayOrderId: z.string().trim().min(1).max(100),
+  outcome: z.enum(['success', 'failure']),
+});
+
+/** `?t=<order access token>` on GET /orders/:number and POST /orders/:number/pay. */
+export const orderAccessQuerySchema = z.object({ t: z.string().min(20).max(1000).optional() });
 
 export const paymentFailedSchema = z.object({
   orderNumber: orderNumberSchema,
@@ -287,9 +318,9 @@ export const reviewSchema = z.object({
 });
 
 export const giftFinderSchema = z.object({
-  occasion: z.string().trim().min(1).max(40),
-  vibe: z.string().trim().min(1).max(40),
-  budget: z.enum(['under_999', '1000_2000', 'over_2000']),
+  occasion: z.enum(FINDER_OCCASIONS, { message: 'Pick an occasion.' }),
+  vibe: z.enum(FINDER_VIBES, { message: 'Pick her vibe.' }),
+  budget: z.enum(FINDER_BUDGETS, { message: 'Pick a budget.' }),
 });
 
 // ---------- admin: checkout settings (section 11.1) ----------

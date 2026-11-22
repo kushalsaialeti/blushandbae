@@ -8,6 +8,12 @@ import { parseEnv } from '../src/env';
 import { createLogger } from '../src/lib/logger';
 import type { RateLimits } from '../src/lib/rate-limit';
 import type { Notifier, PasswordResetMessage } from '../src/services/notify';
+import type { PaymentProvider } from '../src/services/payments';
+import type { PincodeLookup } from '../src/services/pincode';
+import { createSettingsService, type SettingsService } from '../src/services/settings';
+import { settings as settingsTable } from '../src/db/schema';
+import { DEFAULT_CHECKOUT_SETTINGS, type CheckoutSettings } from '@bb/shared';
+import { eq } from 'drizzle-orm';
 
 /** A complete, valid environment for tests. Secrets are throwaway test values. */
 export const TEST_ENV_SOURCE: Record<string, string> = {
@@ -20,6 +26,8 @@ export const TEST_ENV_SOURCE: Record<string, string> = {
   ADMIN_JWT_ACCESS_SECRET: 'test-admin-access-secret-0000000000000',
   ADMIN_JWT_REFRESH_SECRET: 'test-admin-refresh-secret-000000000000',
   ORDER_TOKEN_SECRET: 'test-order-token-secret-00000000000000',
+  // No network in tests: the pincode lookup is injected where a test needs it.
+  PINCODE_LOOKUP_URL: '',
 };
 
 export function testEnv(overrides: Record<string, string | undefined> = {}): Env {
@@ -35,6 +43,8 @@ export const TEST_OWNER = {
 export const RELAXED_LIMITS: RateLimits = {
   auth: { windowMs: 60_000, limit: 10_000 },
   catalog: { windowMs: 60_000, limit: 10_000 },
+  quote: { windowMs: 60_000, limit: 10_000 },
+  checkout: { windowMs: 60_000, limit: 10_000 },
 };
 
 export interface TestApi {
@@ -43,14 +53,24 @@ export interface TestApi {
   env: Env;
   /** Password-reset messages "sent" by the app. */
   sent: PasswordResetMessage[];
+  settings: SettingsService;
+  /** Writes checkout settings (merged into the defaults) and clears the 10 s cache. */
+  setCheckout: (patch: Partial<CheckoutSettings>) => Promise<void>;
   close: () => Promise<void>;
 }
 
 /** A fresh in-memory database (migrated + seeded) and an app wired to it. */
 export async function createTestApi(
-  options: { rateLimits?: RateLimits; seed?: boolean } = {},
+  options: {
+    rateLimits?: RateLimits;
+    seed?: boolean;
+    payments?: PaymentProvider;
+    pincode?: PincodeLookup;
+    now?: () => Date;
+    env?: Record<string, string | undefined>;
+  } = {},
 ): Promise<TestApi> {
-  const env = testEnv();
+  const env = testEnv(options.env);
   const database = createDatabase('pglite:memory');
   await database.migrate();
   if (options.seed !== false) {
@@ -63,14 +83,26 @@ export async function createTestApi(
       return Promise.resolve();
     },
   };
+  const settings = createSettingsService(database.db);
   const app = createApp({
     env,
     logger: createLogger(env),
     db: database.db,
     notifier,
+    settings,
     rateLimits: options.rateLimits ?? RELAXED_LIMITS,
+    ...(options.payments ? { payments: options.payments } : {}),
+    ...(options.pincode ? { pincode: options.pincode } : {}),
+    ...(options.now ? { now: options.now } : {}),
   });
-  return { app, db: database.db, env, sent, close: database.close };
+  const setCheckout = async (patch: Partial<CheckoutSettings>) => {
+    await database.db
+      .update(settingsTable)
+      .set({ checkout: { ...DEFAULT_CHECKOUT_SETTINGS, ...patch } })
+      .where(eq(settingsTable.id, 1));
+    settings.clearCache();
+  };
+  return { app, db: database.db, env, sent, settings, setCheckout, close: database.close };
 }
 
 /** A cookie-keeping client that sends the CSRF header on writes. */

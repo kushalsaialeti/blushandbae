@@ -70,7 +70,10 @@ export function CuratedAesthetics({ collections }: { collections: readonly Colle
       <ul className="m-0 mt-5 grid list-none grid-cols-2 gap-3 p-0 lg:mt-8 lg:grid-cols-[1.2fr_1fr_1fr] lg:grid-rows-[300px_300px] lg:gap-4">
         {tiles.map((t) => (
           <li key={t.slug} className={cn('relative overflow-hidden', t.className)}>
-            <Link href={`/collections/${t.slug}`} className="absolute inset-0 block">
+            <Link
+              href={`/collections/${t.slug}`}
+              className={cn('absolute inset-0 block', !t.dark && 'on-tint')}
+            >
               <Placeholder
                 tone={t.tone}
                 className="absolute inset-0"
@@ -85,7 +88,8 @@ export function CuratedAesthetics({ collections }: { collections: readonly Colle
                 <span
                   className={cn(
                     'block text-[12px] tracking-[0.24em]',
-                    t.dark ? 'text-paper' : 'eyebrow',
+                    // rose-700: plain rose is 4.4:1 on the darker tile tints (AA needs 4.5).
+                    t.dark ? 'text-paper' : 'eyebrow text-rose-700',
                   )}
                 >
                   {pieces(t.collection.productCount)}

@@ -1,0 +1,1 @@
+ALTER TABLE "gift_box_lines" ADD COLUMN "wrap_price" integer DEFAULT 0 NOT NULL;

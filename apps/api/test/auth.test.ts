@@ -10,6 +10,7 @@ import {
   cookiesOf,
   createTestApi,
   errorOf,
+  RELAXED_LIMITS,
   userOf,
   type TestApi,
 } from './helpers';
@@ -272,8 +273,8 @@ describe('rate limits', () => {
     const limited = await createTestApi({
       seed: false,
       rateLimits: {
+        ...RELAXED_LIMITS,
         auth: { windowMs: 60_000, limit: 3 },
-        catalog: { windowMs: 60_000, limit: 1000 },
       },
     });
     try {

@@ -9,6 +9,8 @@ export class ClientApiError extends Error {
     readonly code: string,
     message: string,
     readonly fields?: Record<string, string[]>,
+    /** Structured extras from the API (e.g. line problems or a new quote on a 409). */
+    readonly details?: unknown,
   ) {
     super(message);
     this.name = 'ClientApiError';
@@ -23,7 +25,8 @@ function toError(status: number, body: unknown): ClientApiError {
         'fields' in e && typeof e.fields === 'object' && e.fields !== null
           ? (e.fields as Record<string, string[]>)
           : undefined;
-      return new ClientApiError(status, String(e.code), String(e.message), fields);
+      const details = 'details' in e ? e.details : undefined;
+      return new ClientApiError(status, String(e.code), String(e.message), fields, details);
     }
   }
   return new ClientApiError(status, 'network', 'Something went wrong. Please try again.');
@@ -58,5 +61,6 @@ async function request<T>(
 
 export const api = {
   get: <T>(path: string, signal?: AbortSignal) => request<T>('GET', path, undefined, signal),
-  post: <T>(path: string, body: unknown = {}) => request<T>('POST', path, body),
+  post: <T>(path: string, body: unknown = {}, signal?: AbortSignal) =>
+    request<T>('POST', path, body, signal),
 };

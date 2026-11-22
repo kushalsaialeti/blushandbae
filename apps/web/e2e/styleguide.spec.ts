@@ -145,9 +145,7 @@ test.describe('styleguide: keyboard', () => {
       .getByRole('navigation', { name: 'Main' })
       .getByRole('link', { name: 'shop', exact: true })
       .hover();
-    await expect(
-      page.getByRole('link', { name: 'gifting studio build her a box, your way' }),
-    ).toBeVisible();
+    await expect(page.getByRole('link', { name: 'earrings' })).toBeVisible();
     await page.mouse.move(700, 600);
     await expect(page.getByRole('link', { name: 'earrings' })).toHaveCount(0);
   });
@@ -205,7 +203,7 @@ test.describe('styleguide: keyboard', () => {
     const trigger = page.getByRole('button', { name: 'Open menu' });
     await trigger.click();
     const menu = page.getByRole('dialog', { name: 'blush & bae menu' });
-    await expect(menu.getByRole('link', { name: 'gifting studio' })).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'jewellery' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
     await expect(trigger).toBeFocused();
@@ -256,7 +254,7 @@ test.describe('styleguide: interactions', () => {
     await open(page);
     await page.getByRole('button', { name: 'show a toast' }).click();
     const status = page.getByRole('status').filter({ hasText: 'added to bag' });
-    await expect(status).toContainText('view bag');
+    await expect(status).toContainText('Satin Bow Claw Clips added to bag');
   });
 
   test('the bottom sheet closes on Esc', async ({ page }) => {

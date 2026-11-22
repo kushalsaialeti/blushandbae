@@ -21,6 +21,10 @@ export interface BagLine {
   /** Highest quantity allowed (stock / per-line cap). */
   maxQuantity?: number;
   href?: string;
+  /** For "move to wishlist" on the bag page. */
+  productId?: string;
+  /** A built gift box: always one, no quantity stepper. */
+  fixedQuantity?: boolean;
 }
 
 export interface BagDrawerProps {
@@ -34,8 +38,9 @@ export interface BagDrawerProps {
   giftWrap?: { checked: boolean; fee: Paise; onChange: (checked: boolean) => void } | undefined;
   /** Small trust line under the button, e.g. "UPI · cards · wallets · pay online & save ₹50". */
   paymentNote?: string;
-  checkoutHref?: string;
-  bagHref?: string;
+  /** null hides the link (until the page exists). */
+  checkoutHref?: string | null;
+  bagHref?: string | null;
 }
 
 export function FreeShippingBar({ subtotal, threshold }: { subtotal: Paise; threshold: Paise }) {
@@ -84,8 +89,8 @@ export function BagDrawer({
   onRemove,
   giftWrap,
   paymentNote,
-  checkoutHref = '/checkout',
-  bagHref = '/bag',
+  checkoutHref = null,
+  bagHref = null,
 }: BagDrawerProps) {
   const count = lines.reduce((n, l) => n + l.quantity, 0);
   const close = () => {
@@ -144,36 +149,40 @@ export function BagDrawer({
                     )}
                     {line.meta ? <span className="muted text-[13px]">{line.meta}</span> : null}
                     <div className="mt-auto flex items-center justify-between gap-2">
-                      <div className="flex items-center rounded-pill border border-line">
-                        <button
-                          type="button"
-                          className="ico"
-                          aria-label={`Decrease quantity of ${line.name}`}
-                          disabled={line.quantity <= 1}
-                          onClick={() => {
-                            onQuantityChange(line.id, line.quantity - 1);
-                          }}
-                        >
-                          −
-                        </button>
-                        <span
-                          className="w-6 text-center text-[14px] font-semibold"
-                          aria-label={`Quantity ${line.quantity}`}
-                        >
-                          {line.quantity}
-                        </span>
-                        <button
-                          type="button"
-                          className="ico"
-                          aria-label={`Increase quantity of ${line.name}`}
-                          disabled={line.quantity >= max}
-                          onClick={() => {
-                            onQuantityChange(line.id, line.quantity + 1);
-                          }}
-                        >
-                          +
-                        </button>
-                      </div>
+                      {line.fixedQuantity ? (
+                        <span className="muted text-[13px]">1 box</span>
+                      ) : (
+                        <div className="flex items-center rounded-pill border border-line">
+                          <button
+                            type="button"
+                            className="ico"
+                            aria-label={`Decrease quantity of ${line.name}`}
+                            disabled={line.quantity <= 1}
+                            onClick={() => {
+                              onQuantityChange(line.id, line.quantity - 1);
+                            }}
+                          >
+                            −
+                          </button>
+                          <span
+                            className="w-6 text-center text-[14px] font-semibold"
+                            aria-label={`Quantity ${line.quantity}`}
+                          >
+                            {line.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            className="ico"
+                            aria-label={`Increase quantity of ${line.name}`}
+                            disabled={line.quantity >= max}
+                            onClick={() => {
+                              onQuantityChange(line.id, line.quantity + 1);
+                            }}
+                          >
+                            +
+                          </button>
+                        </div>
+                      )}
                       <span className="price text-[15px]">{formatINR(line.lineTotal)}</span>
                     </div>
                     <button
@@ -206,20 +215,24 @@ export function BagDrawer({
               <span>subtotal</span>
               <b className="price">{formatINR(subtotal)}</b>
             </div>
-            <Link
-              href={checkoutHref}
-              onClick={close}
-              className={buttonClass({ variant: 'dark', fullWidth: true })}
-            >
-              checkout securely
-            </Link>
-            <Link
-              href={bagHref}
-              onClick={close}
-              className="text-center text-[14px] underline underline-offset-2"
-            >
-              view bag
-            </Link>
+            {checkoutHref ? (
+              <Link
+                href={checkoutHref}
+                onClick={close}
+                className={buttonClass({ variant: 'dark', fullWidth: true })}
+              >
+                checkout securely
+              </Link>
+            ) : null}
+            {bagHref ? (
+              <Link
+                href={bagHref}
+                onClick={close}
+                className="text-center text-[14px] underline underline-offset-2"
+              >
+                view bag
+              </Link>
+            ) : null}
             {paymentNote ? (
               <p className="muted m-0 text-center text-[12px]">{paymentNote}</p>
             ) : null}

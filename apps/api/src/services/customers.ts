@@ -1,5 +1,5 @@
 import { NEW_CUSTOMER, type CodCustomerProfile } from '@bb/shared';
-import { and, eq, or, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, or, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { orders, users } from '../db/schema';
 
@@ -7,6 +7,35 @@ import { orders, users } from '../db/schema';
  * COD history for the rules in section 11.2: admin block, any RTO, any delivered order.
  * Matched by account and by phone, so a guest with a past RTO is caught too.
  */
+function ownerOf(who: { userId?: string | null; phone?: string | null }): SQL | undefined {
+  const matchers: SQL[] = [];
+  if (who.userId) matchers.push(eq(orders.userId, who.userId));
+  if (who.phone) matchers.push(eq(orders.phone, who.phone));
+  return matchers.length === 1 ? matchers[0] : or(...matchers);
+}
+
+/**
+ * True when the shopper (by account or phone) has an earlier confirmed, non-cancelled order:
+ * the coupon "first order" rule. Unpaid and cancelled orders don't count.
+ */
+export async function hasPlacedOrder(
+  db: Db,
+  who: { userId?: string | null; phone?: string | null },
+): Promise<boolean> {
+  if (!who.userId && !who.phone) return false;
+  const [row] = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(
+      and(
+        ownerOf(who),
+        inArray(orders.status, ['confirmed', 'packed', 'shipped', 'delivered', 'rto']),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
 export async function getCodProfile(
   db: Db,
   who: { userId?: string | null; phone?: string | null },
@@ -23,10 +52,7 @@ export async function getCodProfile(
     codBlocked = u?.codBlocked ?? false;
   }
 
-  const matchers: SQL[] = [];
-  if (who.userId) matchers.push(eq(orders.userId, who.userId));
-  if (who.phone) matchers.push(eq(orders.phone, who.phone));
-  const owner = matchers.length === 1 ? matchers[0] : or(...matchers);
+  const owner = ownerOf(who);
 
   const [rto] = await db
     .select({ id: orders.id })

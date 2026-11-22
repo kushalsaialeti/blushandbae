@@ -19,12 +19,28 @@ export interface CartLine {
   personalisation?: CartPersonalisation | undefined;
 }
 
+/** A built gift box (Gifting Studio): IDs and the note only; the server prices it. */
+export interface CartBox {
+  key: string;
+  boxId: string;
+  wrapId: string;
+  itemVariantIds: string[];
+  noteTo: string;
+  noteFrom: string;
+  noteMessage: string;
+  hidePrices: boolean;
+}
+
 interface CartState {
   lines: CartLine[];
+  /** Built gift boxes, each one bag line (quantity 1). */
+  boxes: CartBox[];
+  addBox: (box: Omit<CartBox, 'key'>) => void;
   /** "make it a gift" (box, ribbon, note) for the whole order. */
   giftWrap: boolean;
   add: (variantId: string, quantity?: number, personalisation?: CartPersonalisation) => void;
   setQuantity: (key: string, quantity: number) => void;
+  /** Removes a line or a box by its key. */
   remove: (key: string) => void;
   setGiftWrap: (on: boolean) => void;
   clear: () => void;
@@ -40,7 +56,12 @@ export const useCartStore = create<CartState>()(
   persist(
     (set) => ({
       lines: [],
+      boxes: [],
       giftWrap: false,
+      addBox: (box) => {
+        const key = `box-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+        set((s) => ({ boxes: [...s.boxes, { ...box, key }] }));
+      },
       add: (variantId, quantity = 1, personalisation) => {
         const p = personalisation
           ? { ...personalisation, text: personalisation.text.trim() }
@@ -63,26 +84,34 @@ export const useCartStore = create<CartState>()(
         }));
       },
       remove: (key) => {
-        set((s) => ({ lines: s.lines.filter((l) => l.key !== key) }));
+        set((s) => ({
+          lines: s.lines.filter((l) => l.key !== key),
+          boxes: s.boxes.filter((b) => b.key !== key),
+        }));
       },
       setGiftWrap: (on) => {
         set({ giftWrap: on });
       },
       clear: () => {
-        set({ lines: [], giftWrap: false });
+        set({ lines: [], boxes: [], giftWrap: false });
       },
     }),
     {
       name: 'bb:bag',
-      version: 1,
+      version: 2,
+      // v1 bags had no gift boxes.
+      migrate: (persisted) => ({
+        boxes: [],
+        ...(typeof persisted === 'object' && persisted !== null ? persisted : {}),
+      }),
       storage: createJSONStorage(() => localStorage),
       // Rehydrated after mount (StoreChrome) so server and first client render match.
       skipHydration: true,
-      partialize: (s) => ({ lines: s.lines, giftWrap: s.giftWrap }),
+      partialize: (s) => ({ lines: s.lines, boxes: s.boxes, giftWrap: s.giftWrap }),
     },
   ),
 );
 
-export function bagCount(lines: readonly CartLine[]): number {
-  return lines.reduce((n, l) => n + l.quantity, 0);
+export function bagCount(lines: readonly CartLine[], boxes: readonly CartBox[] = []): number {
+  return lines.reduce((n, l) => n + l.quantity, 0) + boxes.length;
 }

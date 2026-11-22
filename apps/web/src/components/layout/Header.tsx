@@ -12,6 +12,7 @@ import { fetchSuggestions, type SuggestFn } from '@/lib/search';
 import { MegaMenu } from './MegaMenu';
 import { MobileMenu } from './MobileMenu';
 import { SearchPanel } from './SearchPanel';
+import { isLive } from '@/lib/routes';
 
 export interface HeaderProps {
   bagCount: number;
@@ -195,9 +196,11 @@ export function Header({
             <span className="hidden xl:inline">search “name tumbler”</span>
             <span className="sr-only xl:hidden">search</span>
           </button>
-          <Link href="/account" className="ico hidden lg:inline-flex" aria-label="Account">
-            <UserRound aria-hidden size={22} strokeWidth={1.5} />
-          </Link>
+          {isLive('/account') ? (
+            <Link href="/account" className="ico hidden lg:inline-flex" aria-label="Account">
+              <UserRound aria-hidden size={22} strokeWidth={1.5} />
+            </Link>
+          ) : null}
           <Link
             href="/wishlist"
             className="ico"

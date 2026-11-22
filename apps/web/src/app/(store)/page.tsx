@@ -10,6 +10,7 @@ import { Newsletter } from '@/components/home/Newsletter';
 import { ProductRail } from '@/components/home/ProductRail';
 import { ShopTheLook } from '@/components/home/ShopTheLook';
 import { Trending } from '@/components/home/Trending';
+import { isLive } from '@/lib/routes';
 import { apiGet, apiGetOrNull, getStorefrontSettings } from '@/lib/server';
 
 function dedupe(...lists: (readonly ProductSummary[])[]): ProductSummary[] {
@@ -45,7 +46,8 @@ export default async function HomePage() {
       />
       <HampersBand hampers={home.hampers} />
       {look ? <ShopTheLook look={look.collection} /> : null}
-      <GiftingPromo />
+      {/* The studio promo returns with the Gifting Studio itself (Phase 5). */}
+      {isLive('/gifting/build') ? <GiftingPromo /> : null}
       <Customisation />
       <InstagramStrip />
       <Newsletter offer={settings.welcomeOffer} />

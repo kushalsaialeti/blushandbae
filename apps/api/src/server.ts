@@ -2,6 +2,7 @@ import { createApp } from './app';
 import { createDatabase } from './db/client';
 import { loadEnvOrExit } from './lib/load-env';
 import { createLogger } from './lib/logger';
+import { expireOrders } from './services/orders';
 
 async function main(): Promise<void> {
   const env = loadEnvOrExit();
@@ -20,8 +21,22 @@ async function main(): Promise<void> {
     );
   });
 
+  // Section 11.3: every 60 s, cancel unpaid online orders whose payment window has passed and
+  // put their stock back.
+  const sweeper = setInterval(() => {
+    expireOrders(database.db, new Date())
+      .then((n) => {
+        if (n > 0) logger.info({ expired: n }, 'expired unpaid orders');
+      })
+      .catch((err: unknown) => {
+        logger.error({ err }, 'order expiry sweep failed');
+      });
+  }, 60_000);
+  sweeper.unref();
+
   const shutdown = (signal: string): void => {
     logger.info({ signal }, 'shutting down');
+    clearInterval(sweeper);
     server.close(() => {
       void database.close().finally(() => process.exit(0));
     });

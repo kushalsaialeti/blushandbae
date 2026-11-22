@@ -395,6 +395,8 @@ export const giftBoxLines = pgTable(
     boxName: text('box_name').notNull(),
     boxPrice: money('box_price'),
     wrapName: text('wrap_name').notNull(),
+    /** The ribbon's price at the time (part of the box line). */
+    wrapPrice: money('wrap_price').default(0),
     noteTo: text('note_to').notNull().default(''),
     noteFrom: text('note_from').notNull().default(''),
     noteMessage: text('note_message').notNull().default(''),

@@ -1,8 +1,12 @@
 /**
  * Store facts (rule 8: never invent business facts). Every value the owner has not supplied is
  * `null` and marked TODO(owner); the UI hides anything that is null rather than showing a guess.
- * Policy texts live here too (section 3, /policies/[slug]) and are filled in Phase 3/8.
+ * Policy texts live here too (section 3, /policies/[slug]): each is a list of paragraphs, or
+ * null until the owner supplies it. A null policy has no page and no links (see lib/policies.ts).
  */
+
+export const POLICY_SLUGS = ['shipping', 'returns', 'cod', 'privacy', 'terms'] as const;
+export type PolicySlug = (typeof POLICY_SLUGS)[number];
 
 export interface StoreConfig {
   name: string;
@@ -18,7 +22,11 @@ export interface StoreConfig {
   dispatchPromise: string | null;
   /** Image paths for the Instagram grid (empty = placeholders linking to the profile). */
   instagramTiles: string[];
-  /** Short policy lines on product pages. Full texts live on /policies (Phase 8). */
+  /** Paragraphs for /about, below the brand intro. */
+  story: string[] | null;
+  /** Full policy texts (paragraphs). Shipping and COD also show the live checkout settings. */
+  policies: Record<PolicySlug, string[] | null>;
+  /** Short policy lines on product pages. */
   policyLines: {
     personalisedReturns: string | null;
     damagedReplacement: string | null;
@@ -47,6 +55,14 @@ export const storeConfig: StoreConfig = {
   dropSchedule: 'every friday, 7 pm', // TODO(owner): confirm (taken from the canvas copy)
   dispatchPromise: null, // TODO(owner): e.g. "ships in 24 hrs" (canvas copy, not confirmed)
   instagramTiles: [], // TODO(owner): add real post images
+  story: null, // TODO(owner): the brand story for /about (who started it, where, why)
+  policies: {
+    shipping: null, // TODO(owner): courier partners, dispatch time, delivery areas, delays
+    returns: null, // TODO(owner): return / exchange window, conditions, refund method and timing
+    cod: null, // TODO(owner): anything beyond the checkout rules (refusals, RTO charges)
+    privacy: null, // TODO(owner): privacy policy (legal review; DPDP Act 2023)
+    terms: null, // TODO(owner): terms of use (legal review; business name, address, grievance officer)
+  },
   policyLines: {
     // TODO(owner): confirm. Canvas copy: "Personalised items can't be returned, only replaced if damaged."
     personalisedReturns: null,

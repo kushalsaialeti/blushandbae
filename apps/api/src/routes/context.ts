@@ -4,6 +4,8 @@ import type { Env } from '../env';
 import type { RateLimits } from '../lib/rate-limit';
 import type { CatalogService } from '../services/catalog';
 import type { Notifier } from '../services/notify';
+import type { PaymentProvider } from '../services/payments';
+import type { PincodeLookup } from '../services/pincode';
 import type { SettingsService } from '../services/settings';
 
 /** Everything a route needs, created once in createApp(). */
@@ -15,5 +17,7 @@ export interface RouteContext {
   notifier: Notifier;
   settings: SettingsService;
   catalog: CatalogService;
+  payments: PaymentProvider;
+  pincode: PincodeLookup;
   now: () => Date;
 }

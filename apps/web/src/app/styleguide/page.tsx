@@ -206,10 +206,10 @@ export default function StyleguidePage() {
                   <Link href="/shop?sort=newest">shop new in</Link>
                 </Button>
                 <Button asChild variant="line">
-                  <Link href="/gifting/build">build a gift box</Link>
+                  <Link href="/shop/hampers">shop hampers</Link>
                 </Button>
                 <Button asChild variant="rose">
-                  <Link href="/checkout">buy now with UPI</Link>
+                  <Link href="/collections/under-499">under ₹499</Link>
                 </Button>
               </div>
               <div className="flex flex-wrap items-center gap-2" aria-label="chip and badge styles">

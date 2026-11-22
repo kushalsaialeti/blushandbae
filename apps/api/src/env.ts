@@ -57,6 +57,22 @@ export const envSchema = z
     CLOUDINARY_API_KEY: optionalString,
     CLOUDINARY_API_SECRET: optionalString,
 
+    /**
+     * City/state lookup for the checkout pincode field (India Post's public API). Empty turns it
+     * off; shoppers then type city and state themselves.
+     */
+    PINCODE_LOOKUP_URL: z
+      .string()
+      .trim()
+      .default('https://api.postalpincode.in/pincode/')
+      .pipe(z.union([z.literal(''), z.url({ protocol: /^https$/ })])),
+
+    /** End-to-end test hooks (/api/test-hooks). Only for Playwright; refused in production. */
+    E2E_TEST_HOOKS: z
+      .enum(['true', 'false', ''])
+      .default('false')
+      .transform((v) => v === 'true'),
+
     EMAIL_PROVIDER: z.enum(['console', 'resend']).default('console'),
     RESEND_API_KEY: optionalString,
     EMAIL_FROM: optionalString,
@@ -104,6 +120,13 @@ export const envSchema = z
         code: 'custom',
         path: ['PAYMENT_PROVIDER'],
         message: 'The mock payment provider is not allowed in production.',
+      });
+    }
+    if (env.NODE_ENV === 'production' && env.E2E_TEST_HOOKS) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['E2E_TEST_HOOKS'],
+        message: 'Test hooks are not allowed in production.',
       });
     }
     if (env.EMAIL_PROVIDER === 'resend' && (!env.RESEND_API_KEY || !env.EMAIL_FROM)) {

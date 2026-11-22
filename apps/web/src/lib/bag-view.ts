@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import type { BagLine } from '@/components/layout/BagDrawer';
 import { api } from './api';
 import { type CartLine, useCartStore } from './cart';
+import { boxMeta, describeBox, useGiftingConfig } from './gifting';
 
 const FONT_LABEL = { script: 'script', clean: 'clean', cute: 'cute' } as const;
 
@@ -38,12 +39,15 @@ function describe(line: CartLine, v: BagVariant): BagLine {
     image: v.image,
     maxQuantity: Math.max(1, Math.min(10, v.stock)),
     href: `/products/${v.productSlug}`,
+    productId: v.productId,
   };
 }
 
 /** Prices the stored bag lines for display by looking up their variants. */
 export function useBagView(): BagView {
   const lines = useCartStore((s) => s.lines);
+  const boxes = useCartStore((s) => s.boxes);
+  const config = useGiftingConfig(boxes.length > 0);
   const [, setVersion] = useState(0);
   const missing = [...new Set(lines.map((l) => l.variantId))].filter((id) => !cache.has(id));
   const missingKey = missing.sort().join(',');
@@ -73,10 +77,25 @@ export function useBagView(): BagView {
     if (!v.isActive || v.stock <= 0) unavailable.push(line);
     else view.push(describe(line, v));
   }
+  if (config) {
+    for (const box of boxes) {
+      const d = describeBox(box, config);
+      if (!d) continue;
+      view.push({
+        id: box.key,
+        name: d.name,
+        meta: boxMeta(box, d),
+        quantity: 1,
+        fixedQuantity: true,
+        lineTotal: d.price.total,
+        image: null,
+      });
+    }
+  }
   return {
     lines: view,
     subtotal: view.reduce((s, l) => s + l.lineTotal, 0),
-    loading: missing.length > 0,
+    loading: missing.length > 0 || (boxes.length > 0 && !config),
     unavailable,
   };
 }
