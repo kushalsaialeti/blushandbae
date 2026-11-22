@@ -14,6 +14,7 @@ import { Router, type Request } from 'express';
 import { addresses, type orders } from '../db/schema';
 import { currentCustomer, optionalCustomer } from '../lib/auth';
 import { HttpError, notFound, parse } from '../lib/http';
+import { sendOrderConfirmation } from '../lib/order-mail';
 import { signOrderToken, verifyOrderToken } from '../lib/order-token';
 import { limiter } from '../lib/rate-limit';
 import {
@@ -106,6 +107,8 @@ export function ordersRouter(ctx: RouteContext): Router {
         throw err;
       }
     }
+
+    if (order.status === 'confirmed') await sendOrderConfirmation(ctx, order);
 
     const body: CreateOrderResponse = {
       order: {

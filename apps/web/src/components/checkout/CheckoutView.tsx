@@ -11,6 +11,7 @@ import {
   type PaymentMethod,
   type PaymentResultResponse,
   type PincodeLookupResponse,
+  type SavedAddress,
   type StorefrontSettings,
 } from '@bb/shared';
 import Link from 'next/link';
@@ -31,7 +32,10 @@ import {
   type PaymentHandlers,
   type QuoteRequestBody,
 } from '@/lib/checkout';
+import { useSessionStore } from '@/lib/session';
 import { useUiStore } from '@/lib/ui';
+import { addressLine } from '@/components/account/AddressBook';
+import { Checkbox } from '@/components/ui/Checkbox';
 import {
   AddressCard,
   ContactCard,
@@ -87,6 +91,16 @@ interface Pending {
   key: string;
 }
 
+function fromSaved(a: SavedAddress): AddressValues {
+  return {
+    pincode: a.pincode,
+    line1: a.line1,
+    line2: a.line2 ?? '',
+    city: a.city,
+    state: a.state,
+  };
+}
+
 /** The one-page checkout (section 5.5): contact, address, payment, live summary. */
 export function CheckoutView({ settings }: { settings: StorefrontSettings }) {
   const router = useRouter();
@@ -99,7 +113,20 @@ export function CheckoutView({ settings }: { settings: StorefrontSettings }) {
   const removeLine = useCartStore((s) => s.remove);
   const clearBag = useCartStore((s) => s.clear);
 
-  const [contact, setContact] = useState<ContactValues>({ name: '', phone: '', email: '' });
+  const user = useSessionStore((s) => s.user);
+  /** null until the shopper types: signed-in shoppers start from their account details. */
+  const [contactInput, setContact] = useState<ContactValues | null>(null);
+  const contact = useMemo<ContactValues>(
+    () =>
+      contactInput ??
+      (user
+        ? { name: user.name, phone: user.phone ?? '', email: user.email }
+        : { name: '', phone: '', email: '' }),
+    [contactInput, user],
+  );
+  const [saved, setSaved] = useState<SavedAddress[]>([]);
+  const [savedChoice, setSavedChoice] = useState<string>('new');
+  const [saveNew, setSaveNew] = useState(true);
   const [address, setAddress] = useState<AddressValues>({
     pincode: '',
     line1: '',
@@ -125,6 +152,28 @@ export function CheckoutView({ settings }: { settings: StorefrontSettings }) {
   const [mockPayment, setMockPayment] = useState<PaymentInit | null>(null);
   /** Set once the order is confirmed: the bag empties while the success page loads. */
   const [placed, setPlaced] = useState(false);
+
+  // Signed in: offer the address book, starting from the default address.
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    let live = true;
+    api
+      .get<{ addresses: SavedAddress[] }>('/me/addresses')
+      .then(({ addresses }) => {
+        if (!live) return;
+        setSaved(addresses);
+        const def = addresses.find((a) => a.isDefault) ?? addresses[0];
+        if (def) {
+          setSavedChoice(def.id);
+          setAddress((a) => (a.line1 ? a : fromSaved(def)));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [userId]);
 
   const pincodeOk = pincodeSchema.safeParse(address.pincode).success;
   const phone = phoneSchema.safeParse(contact.phone);
@@ -186,6 +235,7 @@ export function CheckoutView({ settings }: { settings: StorefrontSettings }) {
       giftWrap,
       ...(giftWrap && giftNote.trim() ? { giftNote } : {}),
       contact,
+      saveAddress: Boolean(user) && savedChoice === 'new' && saveNew,
       shippingAddress: {
         name: contact.name,
         phone: contact.phone,
@@ -196,7 +246,20 @@ export function CheckoutView({ settings }: { settings: StorefrontSettings }) {
         pincode: address.pincode,
       },
     }),
-    [lines, boxes, couponCode, quote?.coupon?.status, method, giftWrap, giftNote, contact, address],
+    [
+      lines,
+      boxes,
+      couponCode,
+      quote?.coupon?.status,
+      method,
+      giftWrap,
+      giftNote,
+      contact,
+      address,
+      user,
+      savedChoice,
+      saveNew,
+    ],
   );
 
   const finish = (number: string, token: string) => {
@@ -375,8 +438,63 @@ export function CheckoutView({ settings }: { settings: StorefrontSettings }) {
         ) : null}
         <ContactCard value={contact} onChange={setContact} errors={errors} />
         <AddressCard
+          before={
+            saved.length ? (
+              <fieldset className="m-0 mb-4 border-0 p-0">
+                <legend className="field-label p-0">deliver to</legend>
+                <div className="flex flex-col gap-2">
+                  {[...saved, null].map((a) => {
+                    const id = a?.id ?? 'new';
+                    return (
+                      <label
+                        key={id}
+                        className="flex min-h-11 cursor-pointer items-start gap-3 rounded-[14px] border border-line px-3.5 py-2.5 text-[14px] has-[:checked]:border-ink"
+                      >
+                        <input
+                          type="radio"
+                          name="saved-address"
+                          className="mt-1 accent-[var(--color-ink)]"
+                          checked={savedChoice === id}
+                          onChange={() => {
+                            setSavedChoice(id);
+                            setAddress(
+                              a
+                                ? fromSaved(a)
+                                : { pincode: '', line1: '', line2: '', city: '', state: '' },
+                            );
+                          }}
+                        />
+                        <span>
+                          {a ? (
+                            <>
+                              <b className="font-medium">{a.name}</b>
+                              <span className="block text-cocoa-700">{addressLine(a)}</span>
+                            </>
+                          ) : (
+                            'a new address'
+                          )}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            ) : null
+          }
+          after={
+            user && savedChoice === 'new' ? (
+              <Checkbox
+                className="mt-4"
+                checked={saveNew}
+                onCheckedChange={setSaveNew}
+                label="save this address to my account"
+              />
+            ) : null
+          }
           value={address}
-          onChange={setAddress}
+          onChange={(v) => {
+            setAddress(v);
+          }}
           errors={errors}
           looking={pincodeOk && lookup.pincode !== address.pincode}
           place={

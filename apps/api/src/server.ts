@@ -2,6 +2,7 @@ import { createApp } from './app';
 import { createDatabase } from './db/client';
 import { loadEnvOrExit } from './lib/load-env';
 import { createLogger } from './lib/logger';
+import { E2E_RATE_LIMITS } from './lib/rate-limit';
 import { expireOrders } from './services/orders';
 
 async function main(): Promise<void> {
@@ -13,7 +14,12 @@ async function main(): Promise<void> {
   // deploy step (`pnpm db:migrate`), never implicitly.
   if (database.kind === 'pglite') await database.migrate();
 
-  const app = createApp({ env, logger, db: database.db });
+  const app = createApp({
+    env,
+    logger,
+    db: database.db,
+    ...(env.E2E_TEST_HOOKS ? { rateLimits: E2E_RATE_LIMITS } : {}),
+  });
   const server = app.listen(env.PORT, () => {
     logger.info(
       { port: env.PORT, env: env.NODE_ENV, db: database.kind, payments: env.PAYMENT_PROVIDER },

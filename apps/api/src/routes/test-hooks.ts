@@ -15,10 +15,15 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { seedProducts } from '../db/seed-data';
 import { orders, settings, users, variants } from '../db/schema';
+import { hashPassword } from '../lib/auth';
 import { notFound, parse } from '../lib/http';
 import { cancelPending, findOrderByNumber } from '../services/orders';
+import { outbox } from '../services/notify';
 import { hmacHex, mockSecrets } from '../services/payments';
 import type { RouteContext } from './context';
+
+/** Known to the Playwright helpers; exists only in the e2e database. */
+const E2E_ADMIN = { email: 'team@e2e.test', password: 'e2e-team-password-123' };
 
 export function testHooksRouter(ctx: RouteContext): Router {
   const r = Router();
@@ -45,6 +50,21 @@ export function testHooksRouter(ctx: RouteContext): Router {
       }
     }
     await ctx.db.update(users).set({ codBlocked: false });
+    // A team member with the products permission, for moderating reviews in e2e.
+    const passwordHash = await hashPassword(E2E_ADMIN.password);
+    await ctx.db
+      .insert(users)
+      .values({
+        email: E2E_ADMIN.email,
+        name: 'e2e team',
+        passwordHash,
+        role: 'admin',
+        permissions: ['products'],
+      })
+      .onConflictDoUpdate({
+        target: users.email,
+        set: { passwordHash, role: 'admin', status: 'active', permissions: ['products'] },
+      });
     res.json({ ok: true });
   });
 
@@ -87,6 +107,12 @@ export function testHooksRouter(ctx: RouteContext): Router {
     );
     await ctx.db.update(users).set({ codBlocked: blocked }).where(eq(users.email, email));
     res.json({ ok: true });
+  });
+
+  /** Emails "sent" to one address (console provider with test hooks on), newest first. */
+  r.get('/outbox', (req, res) => {
+    const { to } = parse(z.object({ to: emailSchema }), req.query);
+    res.json({ emails: outbox.filter((e) => e.to === to).reverse() });
   });
 
   /** Signs a webhook body with the mock provider's webhook secret. */

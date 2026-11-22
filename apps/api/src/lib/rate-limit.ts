@@ -17,6 +17,8 @@ export interface RateLimits {
   quote: LimitConfig;
   /** Placing orders, payment verify / retry, and order lookup by number + phone. */
   checkout: LimitConfig;
+  /** Writing reviews. */
+  reviews: LimitConfig;
 }
 
 export const DEFAULT_RATE_LIMITS: RateLimits = {
@@ -24,7 +26,16 @@ export const DEFAULT_RATE_LIMITS: RateLimits = {
   catalog: { windowMs: 60 * 1000, limit: 300 },
   quote: { windowMs: 60 * 1000, limit: 120 },
   checkout: { windowMs: 10 * 60 * 1000, limit: 40 },
+  reviews: { windowMs: 60 * 60 * 1000, limit: 10 },
 };
+
+/**
+ * e2e only (E2E_TEST_HOOKS, refused in production): one machine signs up and pays many times a
+ * minute, so the per-IP limits are lifted. The limits themselves are unit-tested.
+ */
+export const E2E_RATE_LIMITS: RateLimits = Object.fromEntries(
+  Object.keys(DEFAULT_RATE_LIMITS).map((k) => [k, { windowMs: 60_000, limit: 100_000 }]),
+) as unknown as RateLimits;
 
 export function limiter(config: LimitConfig): RequestHandler {
   return rateLimit({

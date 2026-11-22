@@ -98,3 +98,10 @@ export async function openSummary(page: Page) {
   const toggle = page.getByRole('button', { name: /show order summary/ });
   if (await toggle.isVisible()) await toggle.click();
 }
+
+/** A team member with the products permission, created by the /reset test hook. */
+export const E2E_ADMIN = { email: 'team@e2e.test', password: 'e2e-team-password-123' };
+
+export function uniqueEmail(tag: string): string {
+  return `${tag}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}@example.com`;
+}

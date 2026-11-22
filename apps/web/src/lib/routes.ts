@@ -4,9 +4,7 @@
  */
 import { isPolicyPublished, isPolicySlug } from './policies';
 
-const NOT_BUILT_YET = [
-  '/account', // Phase 6
-] as const;
+const NOT_BUILT_YET: readonly string[] = [];
 
 function pathOf(href: string): string {
   return href.split(/[?#]/, 1)[0] ?? href;

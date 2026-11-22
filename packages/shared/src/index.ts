@@ -5,3 +5,4 @@ export * from './pricing';
 export * from './catalog';
 export * from './checkout';
 export * from './gifting';
+export * from './account';

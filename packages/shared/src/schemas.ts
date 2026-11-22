@@ -200,6 +200,11 @@ export const addressSchema = z.object({
 
 export const wishlistItemSchema = z.object({ productId: idSchema });
 
+/** On sign-in: the guest wishlist from this device, merged into the account's. */
+export const wishlistMergeSchema = z.object({
+  productIds: z.array(idSchema).max(200).default([]),
+});
+
 // ---------- bag, gift boxes, checkout ----------
 
 export const personalisationSchema = z.object({
@@ -559,6 +564,8 @@ export type CatalogQuery = z.infer<typeof catalogQuerySchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type AddressInput = z.infer<typeof addressSchema>;
+export type ReviewInput = z.infer<typeof reviewSchema>;
+export type ProfileInput = z.infer<typeof profileSchema>;
 export type CartItemInput = z.infer<typeof cartItemSchema>;
 export type GiftBoxInput = z.infer<typeof giftBoxInputSchema>;
 export type QuoteRequest = z.infer<typeof quoteRequestSchema>;

@@ -84,9 +84,8 @@ describe('navigation', () => {
 
 describe('live routes', () => {
   it('hides pages a later phase builds, including their sub-pages and query strings', () => {
-    for (const href of ['/account', '/account/orders?page=2']) {
-      expect(isLive(href), href).toBe(false);
-    }
+    // Every sitemap page is built now; only unpublished policies stay hidden.
+    expect(isLive('/policies/privacy')).toBe(storeConfig.policies.privacy !== null);
     for (const href of [
       '/',
       '/shop?sort=newest',
@@ -100,12 +99,14 @@ describe('live routes', () => {
       '/gifting',
       '/gifting/build?x=1',
       '/gifting/finder',
+      '/account',
+      '/account/orders?page=2',
     ]) {
       expect(isLive(href), href).toBe(true);
     }
-    expect(liveHref('/account')).toBeNull();
+    expect(liveHref('/account')).toBe('/account');
     expect(liveHref('/checkout')).toBe('/checkout');
-    expect(liveLinks([{ href: '/account' }, { href: '/shop' }])).toEqual([{ href: '/shop' }]);
+    expect(liveLinks([{ href: '/policies/nope' }, { href: '/shop' }])).toEqual([{ href: '/shop' }]);
   });
 
   it('shows a policy only when it has content', () => {

@@ -7,7 +7,11 @@ import type { Env } from '../src/env';
 import { parseEnv } from '../src/env';
 import { createLogger } from '../src/lib/logger';
 import type { RateLimits } from '../src/lib/rate-limit';
-import type { Notifier, PasswordResetMessage } from '../src/services/notify';
+import type {
+  Notifier,
+  OrderConfirmationMessage,
+  PasswordResetMessage,
+} from '../src/services/notify';
 import type { PaymentProvider } from '../src/services/payments';
 import type { PincodeLookup } from '../src/services/pincode';
 import { createSettingsService, type SettingsService } from '../src/services/settings';
@@ -45,6 +49,7 @@ export const RELAXED_LIMITS: RateLimits = {
   catalog: { windowMs: 60_000, limit: 10_000 },
   quote: { windowMs: 60_000, limit: 10_000 },
   checkout: { windowMs: 60_000, limit: 10_000 },
+  reviews: { windowMs: 60_000, limit: 10_000 },
 };
 
 export interface TestApi {
@@ -53,6 +58,8 @@ export interface TestApi {
   env: Env;
   /** Password-reset messages "sent" by the app. */
   sent: PasswordResetMessage[];
+  /** Order confirmations "sent" by the app. */
+  confirmations: OrderConfirmationMessage[];
   settings: SettingsService;
   /** Writes checkout settings (merged into the defaults) and clears the 10 s cache. */
   setCheckout: (patch: Partial<CheckoutSettings>) => Promise<void>;
@@ -77,9 +84,14 @@ export async function createTestApi(
     await seedDatabase(database.db, { superAdmin: TEST_OWNER, demoCatalog: true });
   }
   const sent: PasswordResetMessage[] = [];
+  const confirmations: OrderConfirmationMessage[] = [];
   const notifier: Notifier = {
     passwordReset: (m) => {
       sent.push(m);
+      return Promise.resolve();
+    },
+    orderConfirmation: (m) => {
+      confirmations.push(m);
       return Promise.resolve();
     },
   };
@@ -102,7 +114,16 @@ export async function createTestApi(
       .where(eq(settingsTable.id, 1));
     settings.clearCache();
   };
-  return { app, db: database.db, env, sent, settings, setCheckout, close: database.close };
+  return {
+    app,
+    db: database.db,
+    env,
+    sent,
+    confirmations,
+    settings,
+    setCheckout,
+    close: database.close,
+  };
 }
 
 /** A cookie-keeping client that sends the CSRF header on writes. */

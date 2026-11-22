@@ -7,8 +7,6 @@ import { expect, test, type Page } from '@playwright/test';
 
 const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1440) < 1024;
 
-/** Pages a later phase builds: nothing may link to them yet (rule 7). */
-const NOT_BUILT = /^\/(account)(\/|\?|#|$)/;
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -53,7 +51,6 @@ test.describe('home', () => {
     test.setTimeout(120_000);
     await page.goto('/');
     const hrefs = await internalHrefs(page);
-    expect(hrefs.filter((h) => NOT_BUILT.test(h))).toEqual([]);
     // One request per distinct path (query strings render the same page).
     const paths = [...new Set(hrefs.map((h) => h.split(/[?#]/)[0] ?? h))];
     for (const path of paths) {

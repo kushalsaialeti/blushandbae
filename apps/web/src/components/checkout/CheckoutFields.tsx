@@ -105,7 +105,13 @@ export function AddressCard({
   errors,
   place,
   looking,
+  before,
+  after,
 }: {
+  /** Saved-address picker (signed in). */
+  before?: ReactNode;
+  /** "save this address" (signed in). */
+  after?: ReactNode;
   value: AddressValues;
   onChange: (v: AddressValues) => void;
   errors: FieldErrors;
@@ -118,6 +124,7 @@ export function AddressCard({
   };
   return (
     <CheckoutCard step={2} title="delivery address" id="co-address">
+      {before}
       <div className="grid gap-3 md:grid-cols-2">
         <Input
           id="co-pincode"
@@ -184,6 +191,7 @@ export function AddressCard({
           }}
         />
       </div>
+      {after}
     </CheckoutCard>
   );
 }

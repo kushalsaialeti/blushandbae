@@ -32,6 +32,10 @@ const apiEnv: Record<string, string> = {
   PAYMENT_PROVIDER: 'mock',
   PINCODE_LOOKUP_URL: '',
   E2E_TEST_HOOKS: 'true',
+  // No owner from your .env in the e2e database (the reset hook makes an e2e team member).
+  SUPER_ADMIN_EMAIL: '',
+  SUPER_ADMIN_PASSWORD: '',
+  EMAIL_PROVIDER: 'console',
   LOG_LEVEL: 'warn',
 };
 

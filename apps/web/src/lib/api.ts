@@ -32,15 +32,14 @@ function toError(status: number, body: unknown): ClientApiError {
   return new ClientApiError(status, 'network', 'Something went wrong. Please try again.');
 }
 
-async function request<T>(
+async function send(
   method: string,
   path: string,
-  body?: unknown,
-  signal?: AbortSignal,
-): Promise<T> {
-  let res: Response;
+  body: unknown,
+  signal: AbortSignal | undefined,
+): Promise<Response> {
   try {
-    res = await fetch(`/api${path}`, {
+    return await fetch(`/api${path}`, {
       method,
       credentials: 'same-origin',
       signal,
@@ -54,6 +53,32 @@ async function request<T>(
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
     throw new ClientApiError(0, 'network', 'You seem to be offline. Please check your connection.');
   }
+}
+
+let refreshing: Promise<boolean> | null = null;
+
+/** Renews the 15-minute access cookie from the refresh cookie (one request at a time). */
+export function refreshSession(): Promise<boolean> {
+  refreshing ??= send('POST', '/auth/refresh', {}, undefined)
+    .then((r) => r.ok)
+    .catch(() => false)
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
+  let res = await send(method, path, body, signal);
+  // Account calls: an expired access cookie is renewed once, then the call is retried.
+  if (res.status === 401 && path.startsWith('/me') && (await refreshSession())) {
+    res = await send(method, path, body, signal);
+  }
   const data: unknown = await res.json().catch(() => null);
   if (!res.ok) throw toError(res.status, data);
   return data as T;
@@ -63,4 +88,7 @@ export const api = {
   get: <T>(path: string, signal?: AbortSignal) => request<T>('GET', path, undefined, signal),
   post: <T>(path: string, body: unknown = {}, signal?: AbortSignal) =>
     request<T>('POST', path, body, signal),
+  put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
+  patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
+  delete: <T>(path: string) => request<T>('DELETE', path, {}),
 };

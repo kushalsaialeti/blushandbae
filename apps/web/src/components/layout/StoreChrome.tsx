@@ -4,6 +4,7 @@ import { formatINR, type StorefrontSettings } from '@bb/shared';
 import { useBagView } from '@/lib/bag-view';
 import { useCartStore } from '@/lib/cart';
 import { useHydrateStores } from '@/lib/hydrate';
+import { useSessionBootstrap } from '@/lib/session';
 import { liveHref } from '@/lib/routes';
 import { useUiStore } from '@/lib/ui';
 import { useWishlistStore } from '@/lib/wishlist';
@@ -17,6 +18,7 @@ import { Header } from './Header';
  */
 export function StoreChrome({ settings }: { settings: StorefrontSettings }) {
   const hydrated = useHydrateStores();
+  useSessionBootstrap(hydrated);
   const bagOpen = useUiStore((s) => s.bagOpen);
   const setBagOpen = useUiStore((s) => s.setBagOpen);
   const wishlistCount = useWishlistStore((s) => s.productIds.length);

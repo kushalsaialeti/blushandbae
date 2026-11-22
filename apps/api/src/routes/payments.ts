@@ -15,6 +15,7 @@ import { Router } from 'express';
 import type { Db } from '../db/client';
 import { orders, paymentEvents } from '../db/schema';
 import { badRequest, HttpError, notFound, parse } from '../lib/http';
+import { sendOrderConfirmation } from '../lib/order-mail';
 import { verifyOrderToken } from '../lib/order-token';
 import { limiter } from '../lib/rate-limit';
 import {
@@ -63,27 +64,30 @@ function eventName(body: unknown): string {
 }
 
 /** Applies one verified webhook event. Runs inside the payment_events transaction. */
-async function applyWebhook(tx: Db, body: unknown): Promise<void> {
+/** Returns the order this event confirmed, if any (to email after the commit). */
+async function applyWebhook(tx: Db, body: unknown): Promise<typeof orders.$inferSelect | null> {
   const event = eventName(body);
   const entity = paymentEntity(body);
-  if (!entity) return;
+  if (!entity) return null;
   const [order] = await tx
     .select()
     .from(orders)
     .where(eq(orders.gatewayOrderId, entity.orderId))
     .limit(1);
-  if (!order) return;
+  if (!order) return null;
 
   if (event === 'payment.captured' || event === 'order.paid') {
     if (entity.amount !== order.total) {
       // Never confirm an order for a different amount than the server priced.
       await addEvent(tx, order.id, 'amount_mismatch', `webhook amount ${entity.amount}`);
-      return;
+      return null;
     }
-    await confirmPayment(tx, { gatewayOrderId: entity.orderId }, entity.id, 'webhook');
+    const done = await confirmPayment(tx, { gatewayOrderId: entity.orderId }, entity.id, 'webhook');
+    return done.outcome === 'confirmed' ? done.order : null;
   } else if (event === 'payment.failed') {
     await recordPaymentFailure(tx, order.id, entity.error ?? 'payment failed');
   }
+  return null;
 }
 
 export function paymentsRouter(ctx: RouteContext): Router {
@@ -121,6 +125,7 @@ export function paymentsRouter(ctx: RouteContext): Router {
       'verify',
     );
     if (outcome === 'paid_after_cancel') throw new HttpError(409, 'order_expired', lateMessage);
+    if (outcome === 'confirmed' && after) await sendOrderConfirmation(ctx, after);
     res.json(result(after ?? order));
   });
 
@@ -190,16 +195,16 @@ export function paymentsRouter(ctx: RouteContext): Router {
     const eventId =
       req.get('x-razorpay-event-id') ?? `sha256:${createHash('sha256').update(raw).digest('hex')}`;
 
-    const duplicate = await ctx.db.transaction(async (tx) => {
+    const { duplicate, confirmed } = await ctx.db.transaction(async (tx) => {
       const stored = await tx
         .insert(paymentEvents)
         .values({ eventId: eventId.slice(0, 200), type: eventName(body), payload: body })
         .onConflictDoNothing({ target: paymentEvents.eventId })
         .returning({ id: paymentEvents.id });
-      if (stored.length === 0) return true;
-      await applyWebhook(tx, body);
-      return false;
+      if (stored.length === 0) return { duplicate: true, confirmed: null };
+      return { duplicate: false, confirmed: await applyWebhook(tx, body) };
     });
+    if (confirmed) await sendOrderConfirmation(ctx, confirmed);
     res.json({ ok: true, duplicate });
   });
 

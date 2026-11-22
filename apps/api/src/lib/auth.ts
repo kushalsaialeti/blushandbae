@@ -164,6 +164,8 @@ export function readCookie(req: Request, name: string): string | undefined {
 
 export interface CustomerPrincipal {
   id: string;
+  /** From the access token; account routes compare it with the database. */
+  tokenVersion: number;
 }
 
 export interface AdminPrincipal {
@@ -200,7 +202,7 @@ export function optionalCustomer(env: Env): RequestHandler {
       'access',
       readCookie(req, COOKIES.customer.access.name),
     );
-    if (claims) customers.set(req, { id: claims.userId });
+    if (claims) customers.set(req, { id: claims.userId, tokenVersion: claims.tokenVersion });
     next();
   };
 }
@@ -217,7 +219,7 @@ export function requireCustomer(env: Env): RequestHandler {
       next(unauthorized());
       return;
     }
-    customers.set(req, { id: claims.userId });
+    customers.set(req, { id: claims.userId, tokenVersion: claims.tokenVersion });
     next();
   };
 }
