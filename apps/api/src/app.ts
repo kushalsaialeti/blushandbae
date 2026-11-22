@@ -14,6 +14,15 @@ import { DEFAULT_RATE_LIMITS, type RateLimits } from './lib/rate-limit';
 import { accountRouter } from './routes/account';
 import { adminAuthRouter } from './routes/admin-auth';
 import { adminReviewsRouter } from './routes/admin-reviews';
+import { adminCatalogRouter } from './routes/admin/catalog';
+import {
+  adminAuditRouter,
+  adminCouponsRouter,
+  adminCustomersRouter,
+  adminSettingsRouter,
+  adminTeamRouter,
+} from './routes/admin/management';
+import { adminDashboardRouter, adminOrdersRouter } from './routes/admin/orders';
 import { authRouter } from './routes/auth';
 import { catalogRouter } from './routes/catalog';
 import { checkoutRouter } from './routes/checkout';
@@ -81,6 +90,15 @@ export function createApp(deps: AppDeps): Express {
   api.use('/auth', authRouter(ctx));
   api.use('/admin/auth', adminAuthRouter(ctx));
   api.use('/admin/reviews', adminReviewsRouter(ctx));
+  api.use('/admin/dashboard', adminDashboardRouter(ctx));
+  api.use('/admin/orders', adminOrdersRouter(ctx));
+  api.use('/admin/settings', adminSettingsRouter(ctx));
+  api.use('/admin/coupons', adminCouponsRouter(ctx));
+  api.use('/admin/customers', adminCustomersRouter(ctx));
+  api.use('/admin/team', adminTeamRouter(ctx));
+  api.use('/admin/audit', adminAuditRouter(ctx));
+  // products, categories, collections, gift-boxes, gift-wraps, media (products permission)
+  api.use('/admin', adminCatalogRouter(ctx));
   api.use('/me', accountRouter(ctx));
   api.use('/products', reviewsRouter(ctx));
   api.use('/catalog', catalogRouter(ctx));

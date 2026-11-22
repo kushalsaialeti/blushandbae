@@ -105,3 +105,6 @@ export const E2E_ADMIN = { email: 'team@e2e.test', password: 'e2e-team-password-
 export function uniqueEmail(tag: string): string {
   return `${tag}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}@example.com`;
 }
+
+/** The e2e owner (super admin), set up by the /reset test hook. */
+export const E2E_OWNER = { email: 'owner@e2e.test', password: 'e2e-owner-password-123' };

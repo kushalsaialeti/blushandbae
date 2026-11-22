@@ -1,0 +1,322 @@
+/**
+ * Admin orders (/api/admin/orders, orders permission) and the dashboard (/api/admin/dashboard,
+ * any admin). Status changes follow section 11.3 exactly; shipping needs a courier and AWB.
+ */
+import {
+  LOW_STOCK_THRESHOLD,
+  ORDER_TRANSITIONS,
+  adminOrdersQuerySchema,
+  checkTransition,
+  idSchema,
+  orderNoteSchema,
+  orderStatusUpdateSchema,
+  restocksOn,
+  type AdminDashboard,
+  type AdminOrderDetail,
+  type AdminOrderRow,
+  type OrderStatus,
+} from '@bb/shared';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  ilike,
+  inArray,
+  lte,
+  or,
+  sum,
+  type SQL,
+} from 'drizzle-orm';
+import { Router } from 'express';
+import type { Db } from '../../db/client';
+import { orderEvents, orderItems, orders, products, users, variants } from '../../db/schema';
+import { currentAdmin, requireAdmin } from '../../lib/auth';
+import { HttpError, notFound, parse } from '../../lib/http';
+import { addEvent, orderView, restock } from '../../services/orders';
+import type { RouteContext } from '../context';
+import { audit } from './audit-helpers';
+
+type OrderRow = typeof orders.$inferSelect;
+
+async function rowsFor(db: Db, list: OrderRow[]): Promise<AdminOrderRow[]> {
+  const counts = list.length
+    ? await db
+        .select({ orderId: orderItems.orderId, n: sum(orderItems.quantity) })
+        .from(orderItems)
+        .where(
+          inArray(
+            orderItems.orderId,
+            list.map((o) => o.id),
+          ),
+        )
+        .groupBy(orderItems.orderId)
+    : [];
+  const byOrder = new Map(counts.map((c) => [c.orderId, Number(c.n ?? 0)]));
+  return list.map((o) => ({
+    id: o.id,
+    number: o.number,
+    createdAt: o.createdAt.toISOString(),
+    customerName: o.customerName,
+    phone: o.phone,
+    status: o.status,
+    paymentMethod: o.paymentMethod,
+    paymentStatus: o.paymentStatus,
+    total: o.total,
+    itemCount: byOrder.get(o.id) ?? 0,
+  }));
+}
+
+/** Start of today in India (IST, UTC+5:30). */
+function startOfIstDay(now: Date): Date {
+  const ist = new Date(now.getTime() + 5.5 * 3600_000);
+  ist.setUTCHours(0, 0, 0, 0);
+  return new Date(ist.getTime() - 5.5 * 3600_000);
+}
+
+const COUNTED: OrderStatus[] = ['confirmed', 'packed', 'shipped', 'delivered'];
+
+export function adminDashboardRouter(ctx: RouteContext): Router {
+  const r = Router();
+  r.use(requireAdmin(ctx.env, ctx.db));
+  r.get('/', async (_req, res) => {
+    const { db } = ctx;
+    const since = startOfIstDay(ctx.now());
+    const [[today], [toPack], [toShip], [cod], low, latest] = await Promise.all([
+      db
+        .select({ n: count(), revenue: sum(orders.total) })
+        .from(orders)
+        .where(and(gte(orders.createdAt, since), inArray(orders.status, COUNTED))),
+      db.select({ n: count() }).from(orders).where(eq(orders.status, 'confirmed')),
+      db.select({ n: count() }).from(orders).where(eq(orders.status, 'packed')),
+      db
+        .select({ n: count(), amount: sum(orders.total) })
+        .from(orders)
+        .where(
+          and(
+            eq(orders.paymentMethod, 'cod'),
+            eq(orders.paymentStatus, 'pending'),
+            inArray(orders.status, ['confirmed', 'packed', 'shipped', 'delivered']),
+          ),
+        ),
+      db
+        .select({
+          productId: products.id,
+          productName: products.name,
+          variantName: variants.name,
+          stock: variants.stock,
+        })
+        .from(variants)
+        .innerJoin(products, eq(products.id, variants.productId))
+        .where(
+          and(
+            eq(variants.isActive, true),
+            eq(products.status, 'active'),
+            lte(variants.stock, LOW_STOCK_THRESHOLD),
+          ),
+        )
+        .orderBy(asc(variants.stock), asc(products.name))
+        .limit(10),
+      db.select().from(orders).orderBy(desc(orders.createdAt)).limit(8),
+    ]);
+    const body: AdminDashboard = {
+      today: { orders: today?.n ?? 0, revenue: Number(today?.revenue ?? 0) },
+      toPack: toPack?.n ?? 0,
+      toShip: toShip?.n ?? 0,
+      codToCollect: { orders: cod?.n ?? 0, amount: Number(cod?.amount ?? 0) },
+      lowStock: low,
+      latest: await rowsFor(db, latest),
+    };
+    res.set('Cache-Control', 'private, no-store');
+    res.json(body);
+  });
+  return r;
+}
+
+export function adminOrdersRouter(ctx: RouteContext): Router {
+  const { db } = ctx;
+  const r = Router();
+  r.use(requireAdmin(ctx.env, db, 'orders'));
+  r.use((_req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+    next();
+  });
+
+  async function load(id: string): Promise<OrderRow> {
+    const [o] = await db.select().from(orders).where(eq(orders.id, id)).limit(1);
+    if (!o) throw notFound('We couldn’t find that order.');
+    return o;
+  }
+
+  async function detail(o: OrderRow): Promise<AdminOrderDetail> {
+    const events = await db
+      .select({
+        type: orderEvents.type,
+        note: orderEvents.note,
+        at: orderEvents.createdAt,
+        actor: users.name,
+      })
+      .from(orderEvents)
+      .leftJoin(users, eq(users.id, orderEvents.actorId))
+      .where(eq(orderEvents.orderId, o.id))
+      .orderBy(asc(orderEvents.createdAt));
+    return {
+      id: o.id,
+      view: await orderView(db, o, true),
+      customer: { name: o.customerName, email: o.email, phone: o.phone, userId: o.userId },
+      gatewayOrderId: o.gatewayOrderId,
+      gatewayPaymentId: o.gatewayPaymentId,
+      events: events.map((e) => ({
+        type: e.type,
+        note: e.note,
+        actor: e.actor,
+        at: e.at.toISOString(),
+      })),
+      // Online orders are confirmed by their payment, never by hand.
+      nextStatuses: ORDER_TRANSITIONS[o.status].filter(
+        (s) => !(o.status === 'pending_payment' && s === 'confirmed'),
+      ),
+    };
+  }
+
+  r.get('/', async (req, res) => {
+    const q = parse(adminOrdersQuerySchema, req.query);
+    const where: SQL[] = [];
+    if (q.status) where.push(eq(orders.status, q.status));
+    if (q.method) where.push(eq(orders.paymentMethod, q.method));
+    if (q.paymentStatus) where.push(eq(orders.paymentStatus, q.paymentStatus));
+    if (q.q) {
+      const like = `%${q.q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
+      const match = or(
+        ilike(orders.number, like),
+        ilike(orders.customerName, like),
+        ilike(orders.email, like),
+        ilike(orders.phone, like),
+      );
+      if (match) where.push(match);
+    }
+    const cond = where.length ? and(...where) : undefined;
+    const [list, [total]] = await Promise.all([
+      db
+        .select()
+        .from(orders)
+        .where(cond)
+        .orderBy(desc(orders.createdAt))
+        .limit(q.limit)
+        .offset((q.page - 1) * q.limit),
+      db.select({ n: count() }).from(orders).where(cond),
+    ]);
+    res.json({
+      items: await rowsFor(db, list),
+      page: q.page,
+      limit: q.limit,
+      total: total?.n ?? 0,
+    });
+  });
+
+  r.get('/:id', async (req, res) => {
+    res.json(await detail(await load(parse(idSchema, req.params.id))));
+  });
+
+  r.patch('/:id/status', async (req, res) => {
+    const id = parse(idSchema, req.params.id);
+    const input = parse(orderStatusUpdateSchema, req.body);
+    const admin = currentAdmin(req);
+    const before = await load(id);
+    if (before.status === 'pending_payment' && input.status === 'confirmed') {
+      throw new HttpError(
+        409,
+        'invalid_transition',
+        'Online orders are confirmed when their payment is verified.',
+      );
+    }
+    const check = checkTransition({
+      from: before.status,
+      to: input.status,
+      courier: input.courier,
+      awb: input.awb,
+    });
+    if (!check.ok) {
+      throw new HttpError(
+        check.code === 'courier_and_awb_required' ? 400 : 409,
+        check.code,
+        check.message,
+      );
+    }
+    const to = input.status;
+    await db.transaction(async (tx) => {
+      // Conditional on the status we read, so two people can't move it twice.
+      const done = await tx
+        .update(orders)
+        .set({
+          status: to,
+          expiresAt: null,
+          ...(to === 'shipped' ? { courier: input.courier ?? null, awb: input.awb ?? null } : {}),
+          // A delivered COD order has been paid in cash.
+          ...(to === 'delivered' && before.paymentMethod === 'cod'
+            ? { paymentStatus: 'paid' as const }
+            : {}),
+          ...(to === 'cancelled' && before.status === 'pending_payment'
+            ? { paymentStatus: 'failed' as const }
+            : {}),
+        })
+        .where(and(eq(orders.id, id), eq(orders.status, before.status)))
+        .returning({ id: orders.id });
+      if (done.length === 0) {
+        throw new HttpError(409, 'conflict', 'This order just changed. Please refresh.');
+      }
+      if (restocksOn(to)) await restock(tx, id);
+      const note =
+        [
+          to === 'shipped' ? `${input.courier ?? ''} · AWB ${input.awb ?? ''}` : null,
+          to === 'cancelled' && before.paymentStatus === 'paid' ? 'paid online: refund due' : null,
+          input.note ?? null,
+        ]
+          .filter(Boolean)
+          .join(' · ') || null;
+      await tx.insert(orderEvents).values({ orderId: id, type: to, note, actorId: admin.id });
+    });
+    await audit(ctx, req, 'order.status', 'order', id, {
+      number: before.number,
+      status: { from: before.status, to },
+      ...(to === 'shipped' ? { courier: input.courier, awb: input.awb } : {}),
+    });
+    res.json(await detail(await load(id)));
+  });
+
+  /** Cash collected for a COD order before it is marked delivered. */
+  r.patch('/:id/cod-paid', async (req, res) => {
+    const id = parse(idSchema, req.params.id);
+    const o = await load(id);
+    if (
+      o.paymentMethod !== 'cod' ||
+      o.paymentStatus !== 'pending' ||
+      !['shipped', 'delivered'].includes(o.status)
+    ) {
+      throw new HttpError(
+        409,
+        'not_collectable',
+        'Only shipped COD orders that are unpaid can be marked collected.',
+      );
+    }
+    await db.update(orders).set({ paymentStatus: 'paid' }).where(eq(orders.id, id));
+    await addEvent(db, id, 'cod_collected');
+    await audit(ctx, req, 'order.cod_paid', 'order', id, { number: o.number });
+    res.json(await detail(await load(id)));
+  });
+
+  r.post('/:id/notes', async (req, res) => {
+    const id = parse(idSchema, req.params.id);
+    const { note } = parse(orderNoteSchema, req.body);
+    const o = await load(id);
+    await db
+      .insert(orderEvents)
+      .values({ orderId: id, type: 'note', note, actorId: currentAdmin(req).id });
+    await audit(ctx, req, 'order.note', 'order', id, { number: o.number });
+    res.status(201).json(await detail(o));
+  });
+
+  return r;
+}

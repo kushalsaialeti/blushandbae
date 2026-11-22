@@ -24,6 +24,7 @@ import type { RouteContext } from './context';
 
 /** Known to the Playwright helpers; exists only in the e2e database. */
 const E2E_ADMIN = { email: 'team@e2e.test', password: 'e2e-team-password-123' };
+const E2E_OWNER = { email: 'owner@e2e.test', password: 'e2e-owner-password-123' };
 
 export function testHooksRouter(ctx: RouteContext): Router {
   const r = Router();
@@ -50,6 +51,26 @@ export function testHooksRouter(ctx: RouteContext): Router {
       }
     }
     await ctx.db.update(users).set({ codBlocked: false });
+    // A known owner login for the admin e2e (the one super admin, created or taken over).
+    const ownerHash = await hashPassword(E2E_OWNER.password);
+    const [owner] = await ctx.db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.role, 'super_admin'))
+      .limit(1);
+    if (owner) {
+      await ctx.db
+        .update(users)
+        .set({ email: E2E_OWNER.email, passwordHash: ownerHash, status: 'active' })
+        .where(eq(users.id, owner.id));
+    } else {
+      await ctx.db.insert(users).values({
+        email: E2E_OWNER.email,
+        name: 'owner',
+        passwordHash: ownerHash,
+        role: 'super_admin',
+      });
+    }
     // A team member with the products permission, for moderating reviews in e2e.
     const passwordHash = await hashPassword(E2E_ADMIN.password);
     await ctx.db

@@ -64,21 +64,22 @@ export default defineConfig({
     {
       name: 'desktop',
       dependencies: ['setup'],
-      testIgnore: /cod-rules\.spec\.ts/,
+      testIgnore: /(cod-rules|admin)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     {
       name: 'mobile',
       dependencies: ['setup'],
-      testIgnore: /cod-rules\.spec\.ts/,
+      testIgnore: /(cod-rules|admin)\.spec\.ts/,
       use: { ...devices['Pixel 7'] },
     },
     {
-      // Changes store-wide checkout settings, so it runs alone, after everything else.
-      name: 'cod-rules',
-      testMatch: /cod-rules\.spec\.ts/,
+      // Changes store-wide settings and the admin team, so it runs alone, after everything else.
+      name: 'serial',
+      testMatch: /(cod-rules|admin)\.spec\.ts/,
       dependencies: ['desktop', 'mobile'],
       fullyParallel: false,
+      workers: 1,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
   ],

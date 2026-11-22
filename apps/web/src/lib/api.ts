@@ -55,17 +55,34 @@ async function send(
   }
 }
 
-let refreshing: Promise<boolean> | null = null;
+const refreshing = new Map<'customer' | 'admin', Promise<boolean>>();
 
-/** Renews the 15-minute access cookie from the refresh cookie (one request at a time). */
-export function refreshSession(): Promise<boolean> {
-  refreshing ??= send('POST', '/auth/refresh', {}, undefined)
+/**
+ * Renews the 15-minute access cookie from the refresh cookie (one request at a time per
+ * audience). Customers and admins have separate cookies and refresh endpoints.
+ */
+export function refreshSession(audience: 'customer' | 'admin' = 'customer'): Promise<boolean> {
+  const pending = refreshing.get(audience);
+  if (pending) return pending;
+  const next = send(
+    'POST',
+    audience === 'admin' ? '/admin/auth/refresh' : '/auth/refresh',
+    {},
+    undefined,
+  )
     .then((r) => r.ok)
     .catch(() => false)
     .finally(() => {
-      refreshing = null;
+      refreshing.delete(audience);
     });
-  return refreshing;
+  refreshing.set(audience, next);
+  return next;
+}
+
+function audienceOf(path: string): 'customer' | 'admin' | null {
+  if (path.startsWith('/me')) return 'customer';
+  if (path.startsWith('/admin') && !path.startsWith('/admin/auth/login')) return 'admin';
+  return null;
 }
 
 async function request<T>(
@@ -75,8 +92,14 @@ async function request<T>(
   signal?: AbortSignal,
 ): Promise<T> {
   let res = await send(method, path, body, signal);
-  // Account calls: an expired access cookie is renewed once, then the call is retried.
-  if (res.status === 401 && path.startsWith('/me') && (await refreshSession())) {
+  // Account and admin calls: an expired access cookie is renewed once, then retried.
+  const audience = audienceOf(path);
+  if (
+    res.status === 401 &&
+    audience &&
+    path !== '/admin/auth/refresh' &&
+    (await refreshSession(audience))
+  ) {
     res = await send(method, path, body, signal);
   }
   const data: unknown = await res.json().catch(() => null);
