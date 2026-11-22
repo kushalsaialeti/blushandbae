@@ -19,7 +19,18 @@ async function load(slug: string) {
 export async function generateMetadata(props: PageProps<'/collections/[slug]'>): Promise<Metadata> {
   const { slug } = await props.params;
   const data = await load(slug);
-  return data ? { title: data.collection.title, description: data.collection.story } : {};
+  if (!data) return {};
+  const c = data.collection;
+  return {
+    title: c.title,
+    description: c.story || undefined,
+    alternates: { canonical: `/collections/${c.slug}` },
+    openGraph: {
+      title: `${c.title} · blush & bae`,
+      url: `/collections/${c.slug}`,
+      ...(c.heroImage ? { images: [{ url: c.heroImage, alt: c.title }] } : {}),
+    },
+  };
 }
 
 /** Collection: an editorial hero with the story, then the curated grid (filterable). */

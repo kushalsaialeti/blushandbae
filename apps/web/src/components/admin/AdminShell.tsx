@@ -47,10 +47,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const isLogin = pathname === '/admin/login';
 
   useEffect(() => {
-    if (started) return;
+    // The sign-in page sets the session itself; elsewhere, look for an existing one once.
+    if (started || isLogin) return;
     started = true;
     void loadAdmin();
-  }, []);
+  }, [isLogin]);
   useEffect(() => {
     if (status === 'guest' && !isLogin) {
       router.replace(`/admin/login?next=${encodeURIComponent(pathname)}`);

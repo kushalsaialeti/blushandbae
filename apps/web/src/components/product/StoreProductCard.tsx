@@ -1,7 +1,7 @@
 'use client';
 
 import type { ProductSummary } from '@bb/shared';
-import { useCartStore } from '@/lib/cart';
+import { addToBag } from '@/lib/bag-actions';
 import { useUiStore } from '@/lib/ui';
 import { useWishlistStore } from '@/lib/wishlist';
 import { ProductCard } from './ProductCard';
@@ -28,8 +28,6 @@ export function StoreProductCard({
   const hydrated = useUiStore((s) => s.hydrated);
   const wished = useWishlistStore((s) => s.productIds.includes(product.id));
   const toggleWish = useWishlistStore((s) => s.toggle);
-  const add = useCartStore((s) => s.add);
-  const openBag = useUiStore((s) => s.setBagOpen);
   const variantId = product.quickAddVariantId;
 
   return (
@@ -41,9 +39,18 @@ export function StoreProductCard({
       }}
       onQuickAdd={
         variantId
-          ? () => {
-              add(variantId, 1);
-              openBag(true);
+          ? (from: HTMLElement) => {
+              addToBag(
+                {
+                  variantId,
+                  productId: product.id,
+                  name: product.name,
+                  price: product.price,
+                  quantity: 1,
+                  category: product.categorySlug,
+                },
+                { from, image: product.images[0] ?? null },
+              );
             }
           : undefined
       }

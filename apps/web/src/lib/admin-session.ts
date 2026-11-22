@@ -24,18 +24,24 @@ export const useAdminSession = create<AdminSessionState>((set) => ({
 
 export async function loadAdmin(): Promise<void> {
   const me = () => api.get<{ admin: AdminMe }>('/admin/auth/me');
+  // A sign-in that finished while this check was in flight wins over a stale "signed out".
+  const settle = (admin: AdminMe | null) => {
+    if (admin || useAdminSession.getState().status !== 'signedIn') {
+      useAdminSession.getState().set(admin);
+    }
+  };
   try {
-    useAdminSession.getState().set((await me()).admin);
+    settle((await me()).admin);
   } catch (err: unknown) {
     if (err instanceof ClientApiError && err.status === 401 && (await refreshSession('admin'))) {
       try {
-        useAdminSession.getState().set((await me()).admin);
+        settle((await me()).admin);
         return;
       } catch {
         // fall through
       }
     }
-    useAdminSession.getState().set(null);
+    settle(null);
   }
 }
 

@@ -32,7 +32,8 @@ export interface ProductCardProps {
    * Adds the default variant straight to the bag. When omitted (the product needs a choice,
    * e.g. a name to print), the pill links to the product page instead.
    */
-  onQuickAdd?: (() => void) | undefined;
+  /** Gets the tapped button (the bag thumbnail flies from it). */
+  onQuickAdd?: ((from: HTMLElement) => void) | undefined;
   /** Load the first image eagerly (above-the-fold rails). */
   priority?: boolean;
   /** Smaller type for 2-up mobile grids and rails. */
@@ -96,7 +97,9 @@ export function ProductCard({
           <button
             type="button"
             className="qa btn btn-dark btn-sm"
-            onClick={onQuickAdd}
+            onClick={(e) => {
+              onQuickAdd(e.currentTarget);
+            }}
             aria-label={`quick add · ${priceText}, ${product.name}`}
           >
             <span className="qa-text">quick add · {priceText}</span>

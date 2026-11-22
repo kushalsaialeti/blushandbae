@@ -6,10 +6,9 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Placeholder, toneFor } from '@/components/brand/Placeholder';
-import { useCartStore } from '@/lib/cart';
 import { cn } from '@/lib/cn';
 import { splitScript } from '@/lib/format';
-import { useUiStore } from '@/lib/ui';
+import { addProductsToBag } from '@/lib/bag-actions';
 
 /** Hotspot positions on the look photo, in the collection's product order. */
 const SPOTS = [
@@ -24,19 +23,11 @@ const SPOTS = [
  */
 export function ShopTheLook({ look }: { look: CollectionDetail }) {
   const [active, setActive] = useState(0);
-  const add = useCartStore((s) => s.add);
-  const openBag = useUiStore((s) => s.setBagOpen);
   const items = look.products.slice(0, SPOTS.length);
   if (items.length === 0) return null;
   const addable = items.filter((p) => p.quickAddVariantId !== null);
   const total = items.reduce((s, p) => s + p.price, 0);
   const title = splitScript(look.title);
-
-  const addOne = (variantId: string | null) => {
-    if (!variantId) return;
-    add(variantId, 1);
-    openBag(true);
-  };
 
   return (
     <section
@@ -118,8 +109,8 @@ export function ShopTheLook({ look }: { look: CollectionDetail }) {
                   type="button"
                   className="btn btn-line btn-sm btn-icon"
                   aria-label={`Add ${p.name} to bag`}
-                  onClick={() => {
-                    addOne(p.quickAddVariantId);
+                  onClick={(e) => {
+                    addProductsToBag([p], { from: e.currentTarget });
                   }}
                 >
                   <Plus aria-hidden size={20} strokeWidth={1.6} />
@@ -141,9 +132,8 @@ export function ShopTheLook({ look }: { look: CollectionDetail }) {
             <button
               type="button"
               className="btn btn-dark"
-              onClick={() => {
-                for (const p of addable) if (p.quickAddVariantId) add(p.quickAddVariantId, 1);
-                openBag(true);
+              onClick={(e) => {
+                addProductsToBag(addable, { from: e.currentTarget });
               }}
             >
               add {addable.length === items.length ? `all ${items.length}` : addable.length} to bag

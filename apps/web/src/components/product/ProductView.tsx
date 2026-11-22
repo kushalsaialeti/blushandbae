@@ -25,6 +25,8 @@ import { DeliveryCheck } from './DeliveryCheck';
 import { FONT_FAMILY, Gallery } from './Gallery';
 import { WishlistButton } from './WishlistButton';
 import { isLive } from '@/lib/routes';
+import { track } from '@/lib/analytics';
+import { addToBag as bagAdd } from '@/lib/bag-actions';
 
 const FONT_LABEL: Record<PersonalisationFont, string> = {
   script: 'script',
@@ -45,10 +47,8 @@ export interface ProductViewProps {
 export function ProductView({ product, settings }: ProductViewProps) {
   const router = useRouter();
   const ids = useId();
-  const add = useCartStore((s) => s.add);
   const giftWrap = useCartStore((s) => s.giftWrap);
   const setGiftWrap = useCartStore((s) => s.setGiftWrap);
-  const openBag = useUiStore((s) => s.setBagOpen);
   const hydrated = useUiStore((s) => s.hydrated);
   const wished = useWishlistStore((s) => s.productIds.includes(product.id));
   const toggleWish = useWishlistStore((s) => s.toggle);
@@ -111,9 +111,42 @@ export function ProductView({ product, settings }: ProductViewProps) {
     return true;
   };
 
-  const addToBag = (): boolean => {
+  // Analytics: one view_item per product page.
+  useEffect(() => {
+    track({
+      name: 'view_item',
+      value: product.price,
+      items: [
+        {
+          item_id: product.id,
+          item_name: product.name,
+          price: product.price / 100,
+          quantity: 1,
+          item_category: product.category.slug,
+        },
+      ],
+    });
+  }, [product.id, product.name, product.price, product.category.slug]);
+
+  const addToBag = (from: HTMLElement | null, openDrawer = true): boolean => {
     if (!ready() || !variant) return false;
-    add(variant.id, quantity, pz ? { text: name.trim(), font } : undefined);
+    bagAdd(
+      {
+        variantId: variant.id,
+        productId: product.id,
+        name: product.name,
+        variantName: variant.name,
+        price,
+        quantity,
+        category: product.category.slug,
+        ...(pz ? { personalisation: { text: name.trim(), font } } : {}),
+      },
+      {
+        from,
+        image: product.images[variant.imageIndex ?? 0] ?? product.images[0] ?? null,
+        openDrawer,
+      },
+    );
     setAdded(true);
     if (addedTimer.current) clearTimeout(addedTimer.current);
     addedTimer.current = setTimeout(() => {
@@ -394,8 +427,8 @@ export function ProductView({ product, settings }: ProductViewProps) {
             <button
               type="button"
               disabled={soldOut}
-              onClick={() => {
-                if (addToBag()) openBag(true);
+              onClick={(e) => {
+                addToBag(e.currentTarget);
               }}
               className={cn(
                 'btn btn-dark flex-1 px-4',
@@ -420,7 +453,7 @@ export function ProductView({ product, settings }: ProductViewProps) {
               type="button"
               className="btn btn-rose"
               onClick={() => {
-                if (addToBag()) router.push('/checkout');
+                if (addToBag(null, false)) router.push('/checkout');
               }}
             >
               buy now{settings.onlinePaymentsEnabled ? ' with UPI' : ''} · {formatINR(total)}
@@ -503,8 +536,8 @@ export function ProductView({ product, settings }: ProductViewProps) {
             'btn btn-dark h-[50px] flex-1 px-0',
             added && 'border-sage bg-sage hover:bg-sage',
           )}
-          onClick={() => {
-            if (addToBag()) openBag(true);
+          onClick={(e) => {
+            addToBag(e.currentTarget);
           }}
         >
           {addLabel}

@@ -16,10 +16,11 @@ import {
 } from '@bb/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ScriptWord } from '@/components/brand/ScriptWord';
 import { buttonClass } from '@/components/ui/Button';
 import { api, ClientApiError } from '@/lib/api';
+import { track } from '@/lib/analytics';
 import { useCartStore } from '@/lib/cart';
 import {
   cartBoxes,
@@ -211,6 +212,32 @@ export function CheckoutView({ settings }: { settings: StorefrontSettings }) {
         }
       : null;
   const { quote, error: quoteError, refresh } = useQuote(quoteBody);
+
+  // Analytics: begin_checkout once, with the server-priced bag.
+  const began = useRef(false);
+  useEffect(() => {
+    if (!quote || began.current || quote.lines.length + quote.boxes.length === 0) return;
+    began.current = true;
+    track({
+      name: 'begin_checkout',
+      value: quote.subtotal,
+      items: [
+        ...quote.lines.map((l) => ({
+          item_id: l.productId,
+          item_name: l.productName,
+          price: l.unitPrice / 100,
+          quantity: l.quantity,
+          ...(l.variantName !== 'default' ? { item_variant: l.variantName } : {}),
+        })),
+        ...quote.boxes.map((b) => ({
+          item_id: `box:${b.boxId}`,
+          item_name: `${b.boxName} (built gift box)`,
+          price: b.total / 100,
+          quantity: 1,
+        })),
+      ],
+    });
+  }, [quote]);
 
   const onlineOk = quote ? quote.online.available : settings.onlinePaymentsEnabled;
   const codOk = quote?.cod.available ?? false;

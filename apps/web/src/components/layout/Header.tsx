@@ -213,6 +213,7 @@ export function Header({
             type="button"
             className="ico"
             onClick={onOpenBag}
+            data-bag-icon
             aria-label={`Bag, ${bagCount} ${bagCount === 1 ? 'item' : 'items'}`}
           >
             <BagIcon />

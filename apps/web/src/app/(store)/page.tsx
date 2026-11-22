@@ -1,4 +1,5 @@
 import type { CollectionDetail, HomeData, ProductSummary } from '@bb/shared';
+import type { Metadata } from 'next';
 import { CategoryNiches, CategoryStories } from '@/components/home/CategoryNiches';
 import { CuratedAesthetics } from '@/components/home/CuratedAesthetics';
 import { Customisation } from '@/components/home/Customisation';
@@ -12,6 +13,8 @@ import { ShopTheLook } from '@/components/home/ShopTheLook';
 import { Trending } from '@/components/home/Trending';
 import { isLive } from '@/lib/routes';
 import { apiGet, apiGetOrNull, getStorefrontSettings } from '@/lib/server';
+
+export const metadata: Metadata = { alternates: { canonical: '/' } };
 
 function dedupe(...lists: (readonly ProductSummary[])[]): ProductSummary[] {
   const seen = new Set<string>();

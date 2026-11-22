@@ -13,7 +13,13 @@ async function findCategory(slug: string): Promise<CategorySummary | undefined> 
 export async function generateMetadata(props: PageProps<'/shop/[category]'>): Promise<Metadata> {
   const { category } = await props.params;
   const c = await findCategory(category);
-  return c ? { title: c.name, description: CATEGORY_INTROS[c.slug] } : {};
+  return c
+    ? {
+        title: c.name,
+        description: CATEGORY_INTROS[c.slug],
+        alternates: { canonical: `/shop/${c.slug}` },
+      }
+    : {};
 }
 
 export default async function CategoryPage(props: PageProps<'/shop/[category]'>) {

@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { securityHeaders } from './src/lib/security-headers';
 
 // Rewrites are baked in at build time, so a deployed build must know the real API URL.
 if (process.env.VERCEL && !process.env.API_URL) {
@@ -17,6 +18,16 @@ const config: NextConfig = {
   images: {
     remotePatterns: [{ protocol: 'https', hostname: 'res.cloudinary.com' }],
   },
+  headers: () =>
+    Promise.resolve([
+      {
+        source: '/:path*',
+        headers: securityHeaders({
+          dev: process.env.NODE_ENV !== 'production',
+          analytics: Boolean(process.env.NEXT_PUBLIC_GA_ID),
+        }),
+      },
+    ]),
   // The browser talks only to Next.js; /api/* is proxied so auth cookies stay first-party.
   rewrites: () => Promise.resolve([{ source: '/api/:path*', destination: `${apiUrl}/api/:path*` }]),
 };

@@ -1,0 +1,75 @@
+/**
+ * Security headers for every page (section 12): a Content Security Policy that allows only what
+ * the shop uses (Razorpay Checkout, Cloudinary uploads and images, and Google Analytics when an ID
+ * is set), plus clickjacking, sniffing, referrer and permission rules.
+ *
+ * Next.js renders inline bootstrap scripts; allowing them by nonce would make every page dynamic
+ * (no static caching), so the policy allows inline scripts but no other origins and no eval in
+ * production. Everything else stays strict.
+ */
+export interface HeaderOptions {
+  dev: boolean;
+  analytics: boolean;
+}
+
+export function contentSecurityPolicy({ dev, analytics }: HeaderOptions): string {
+  const ga = analytics
+    ? [
+        'https://www.googletagmanager.com',
+        'https://*.google-analytics.com',
+        'https://*.analytics.google.com',
+      ]
+    : [];
+  const directives: Record<string, string[]> = {
+    'default-src': ["'self'"],
+    'script-src': [
+      "'self'",
+      "'unsafe-inline'",
+      ...(dev ? ["'unsafe-eval'"] : []),
+      'https://checkout.razorpay.com',
+      ...ga,
+    ],
+    'style-src': ["'self'", "'unsafe-inline'"],
+    'img-src': [
+      "'self'",
+      'data:',
+      'blob:',
+      'https://res.cloudinary.com',
+      'https://cdn.razorpay.com',
+      ...ga,
+    ],
+    'font-src': ["'self'", 'data:'],
+    'connect-src': [
+      "'self'",
+      ...(dev ? ['ws:', 'wss:'] : []),
+      'https://api.razorpay.com',
+      'https://lumberjack.razorpay.com',
+      'https://api.cloudinary.com',
+      ...ga,
+    ],
+    'frame-src': ['https://api.razorpay.com', 'https://checkout.razorpay.com'],
+    'object-src': ["'none'"],
+    'base-uri': ["'self'"],
+    'form-action': ["'self'"],
+    'frame-ancestors': ["'none'"],
+  };
+  const csp = Object.entries(directives).map(([k, v]) => `${k} ${v.join(' ')}`);
+  if (!dev) csp.push('upgrade-insecure-requests');
+  return csp.join('; ');
+}
+
+export function securityHeaders(options: HeaderOptions): { key: string; value: string }[] {
+  return [
+    { key: 'Content-Security-Policy', value: contentSecurityPolicy(options) },
+    { key: 'X-Content-Type-Options', value: 'nosniff' },
+    { key: 'X-Frame-Options', value: 'DENY' },
+    { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+    {
+      key: 'Permissions-Policy',
+      value: 'camera=(), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com")',
+    },
+    ...(options.dev
+      ? []
+      : [{ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' }]),
+  ];
+}

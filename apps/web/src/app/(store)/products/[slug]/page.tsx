@@ -6,7 +6,9 @@ import { ProductRail } from '@/components/home/ProductRail';
 import { CompleteTheSet } from '@/components/product/CompleteTheSet';
 import { ProductView } from '@/components/product/ProductView';
 import { ReviewsSection } from '@/components/product/ReviewsSection';
+import { breadcrumbLd, JsonLd } from '@/components/seo/JsonLd';
 import { apiGetOrNull, getStorefrontSettings } from '@/lib/server';
+import { absoluteUrl } from '@/lib/site';
 
 async function load(slug: string) {
   return apiGetOrNull<{ product: ProductDetail }>(`/catalog/products/${encodeURIComponent(slug)}`, {
@@ -19,7 +21,51 @@ export async function generateMetadata(props: PageProps<'/products/[slug]'>): Pr
   const data = await load(slug);
   if (!data) return {};
   const p = data.product;
-  return { title: p.name.toLowerCase(), description: p.description || undefined };
+  const image = p.images[0];
+  return {
+    title: p.name.toLowerCase(),
+    description: p.description || undefined,
+    alternates: { canonical: `/products/${p.slug}` },
+    openGraph: {
+      title: `${p.name} · blush & bae`,
+      description: p.description || undefined,
+      url: `/products/${p.slug}`,
+      ...(image ? { images: [{ url: image, alt: p.name }] } : {}),
+    },
+  };
+}
+
+/** schema.org Product with an offer per variant (prices in INR, availability from stock). */
+function productLd(p: ProductDetail): Record<string, unknown> {
+  const url = absoluteUrl(`/products/${p.slug}`);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: p.name,
+    description: p.description || undefined,
+    image: p.images.length ? p.images : undefined,
+    url,
+    category: p.category.name,
+    brand: { '@type': 'Brand', name: 'blush & bae' },
+    offers: p.variants.map((v) => ({
+      '@type': 'Offer',
+      sku: v.sku,
+      name: v.name === 'default' ? p.name : `${p.name}, ${v.name}`,
+      price: (v.price / 100).toFixed(2),
+      priceCurrency: 'INR',
+      availability: v.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      url,
+    })),
+    ...(p.rating
+      ? {
+          aggregateRating: {
+            '@type': 'AggregateRating',
+            ratingValue: p.rating.average,
+            reviewCount: p.rating.count,
+          },
+        }
+      : {}),
+  };
 }
 
 /** Product detail (PDP.html / PDPMobile.html). */
@@ -30,6 +76,14 @@ export default async function ProductPage(props: PageProps<'/products/[slug]'>) 
   const p = data.product;
   return (
     <>
+      <JsonLd data={productLd(p)} />
+      <JsonLd
+        data={breadcrumbLd([
+          { name: 'home', url: absoluteUrl('/') },
+          { name: p.category.name, url: absoluteUrl(`/shop/${p.category.slug}`) },
+          { name: p.name, url: absoluteUrl(`/products/${p.slug}`) },
+        ])}
+      />
       <nav aria-label="Breadcrumb" className="page-x muted hidden pt-5 text-[13px] lg:block">
         <ol className="m-0 flex list-none gap-1 p-0">
           <li>

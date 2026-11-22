@@ -915,6 +915,16 @@
     transform: scale(1);
   }
 }
+@keyframes route-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
 @keyframes petal {
   0% {
     opacity: 1;
@@ -1077,6 +1087,16 @@
   .flyin {
     animation: flyin 0.55s var(--ease-spring) both;
   }
+  /* Route content on navigation; ends at transform: none so fixed bars are not trapped. */
+  .route-in {
+    animation: route-in 0.24s var(--ease-out) both;
+  }
+  /* Success page: hearts float up once. */
+  .success-heart {
+    opacity: 0;
+    margin: -9px;
+    animation: petal 1.4s var(--ease-out) both;
+  }
   /* Gift box ribbon drawing itself when the box is full (900 ms, section 6.2). */
   .ribbon-draw {
     animation: drawline 0.9s var(--ease-out) both;
@@ -1118,6 +1138,12 @@
  * pulses, shimmer and flying items stop. Motion components also check useReducedMotion().
  */
 @media (prefers-reduced-motion: reduce) {
+  .route-in {
+    animation: fade 0.12s both !important;
+  }
+  .success-heart {
+    display: none;
+  }
   .ribbon-draw {
     stroke-dasharray: none !important;
     animation: fade 0.12s both !important;

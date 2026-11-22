@@ -7,7 +7,7 @@ import { ScriptWord } from '@/components/brand/ScriptWord';
 import { Button, buttonClass } from '@/components/ui/Button';
 import { ProductCardSkeleton } from '@/components/ui/Skeleton';
 import { api, ClientApiError } from '@/lib/api';
-import { useCartStore } from '@/lib/cart';
+import { addProductsToBag } from '@/lib/bag-actions';
 import { useUiStore } from '@/lib/ui';
 import { useWishlistStore } from '@/lib/wishlist';
 import { StoreProductCard } from './StoreProductCard';
@@ -26,8 +26,6 @@ export function WishlistView() {
   const hydrated = useUiStore((s) => s.hydrated);
   const ids = useWishlistStore((s) => s.productIds);
   const dropIds = useWishlistStore((s) => s.remove);
-  const add = useCartStore((s) => s.add);
-  const openBag = useUiStore((s) => s.setBagOpen);
   /** The ID list whose fetch failed; cleared by "try again". */
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [, setVersion] = useState(0);
@@ -144,10 +142,9 @@ export function WishlistView() {
                   size="sm"
                   fullWidth
                   aria-label={`Move ${p.name} to bag`}
-                  onClick={() => {
-                    add(variantId, 1);
+                  onClick={(e) => {
+                    addProductsToBag([p], { from: e.currentTarget });
                     dropIds([p.id]);
-                    openBag(true);
                   }}
                 >
                   move to bag

@@ -1,8 +1,7 @@
 'use client';
 
 import { formatINR, type ProductDetail } from '@bb/shared';
-import { useCartStore } from '@/lib/cart';
-import { useUiStore } from '@/lib/ui';
+import { addProductsToBag } from '@/lib/bag-actions';
 import { StoreProductCard } from './StoreProductCard';
 
 /**
@@ -10,8 +9,6 @@ import { StoreProductCard } from './StoreProductCard';
  * plain sum; no set discount is shown because checkout doesn't apply one.
  */
 export function CompleteTheSet({ product }: { product: ProductDetail }) {
-  const add = useCartStore((s) => s.add);
-  const openBag = useUiStore((s) => s.setBagOpen);
   const others = product.completeTheSet;
   if (others.length === 0) return null;
   const addable = others.filter((p) => p.quickAddVariantId !== null);
@@ -38,9 +35,8 @@ export function CompleteTheSet({ product }: { product: ProductDetail }) {
           <button
             type="button"
             className="btn btn-dark"
-            onClick={() => {
-              for (const p of addable) if (p.quickAddVariantId) add(p.quickAddVariantId, 1);
-              openBag(true);
+            onClick={(e) => {
+              addProductsToBag(addable, { from: e.currentTarget });
             }}
           >
             add {addable.length === 1 ? 'it' : `the ${addable.length}`} to bag

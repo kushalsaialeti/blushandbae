@@ -5,13 +5,10 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Placeholder, toneFor } from '@/components/brand/Placeholder';
 import { Button } from '@/components/ui/Button';
-import { useCartStore } from '@/lib/cart';
-import { useUiStore } from '@/lib/ui';
+import { addToBag } from '@/lib/bag-actions';
 
 /** A ready-made bundle: what's inside, price, MRP and "you save ₹x" (section 5.4). */
 export function BundleCard({ bundle, priority }: { bundle: BundleView; priority?: boolean }) {
-  const add = useCartStore((s) => s.add);
-  const openBag = useUiStore((s) => s.setBagOpen);
   const p = bundle.product;
   const save = p.mrp - p.price;
   const variantId = p.quickAddVariantId;
@@ -63,9 +60,18 @@ export function BundleCard({ bundle, priority }: { bundle: BundleView; priority?
             variant="dark"
             size="sm"
             className="mt-2 self-start"
-            onClick={() => {
-              add(variantId, 1);
-              openBag(true);
+            onClick={(e) => {
+              addToBag(
+                {
+                  variantId,
+                  productId: p.id,
+                  name: p.name,
+                  price: p.price,
+                  quantity: 1,
+                  category: 'hampers',
+                },
+                { from: e.currentTarget, image: p.images[0] ?? null },
+              );
             }}
           >
             add to bag<span className="sr-only">: {p.name}</span>

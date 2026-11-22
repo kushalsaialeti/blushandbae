@@ -7,7 +7,9 @@ import type { ReactNode } from 'react';
 import { HeartsBand } from '@/components/brand/HeartsBand';
 import { Placeholder } from '@/components/brand/Placeholder';
 import { OrderTimeline, statusLine } from '@/components/checkout/OrderTimeline';
+import { ConfirmedMark } from '@/components/checkout/ConfirmedMark';
 import { PendingRefresh } from '@/components/checkout/PendingRefresh';
+import { PurchaseEvent } from '@/components/checkout/PurchaseEvent';
 import { buttonClass } from '@/components/ui/Button';
 import { apiGetPrivate } from '@/lib/server';
 
@@ -39,12 +41,8 @@ export default async function OrderSuccessPage(props: PageProps<'/orders/[number
     <HeartsBand aria-labelledby="success-title">
       <div className="mx-auto grid max-w-[1100px] items-start gap-8 px-5 py-10 lg:grid-cols-[1fr_380px] lg:gap-14 lg:px-12 lg:py-16">
         <div className="rise">
-          <div
-            aria-hidden
-            className="pop flex size-[76px] items-center justify-center rounded-full bg-ink text-[34px] text-paper"
-          >
-            ♡
-          </div>
+          <ConfirmedMark confirmed={o.status === 'confirmed'} />
+          <PurchaseEvent order={o} />
           <h1
             id="success-title"
             className="mt-5 mb-0 text-[40px] leading-[1.05] font-light tracking-[0.05em] text-cocoa lg:text-[54px]"

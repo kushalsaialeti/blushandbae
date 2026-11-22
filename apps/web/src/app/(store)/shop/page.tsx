@@ -5,6 +5,7 @@ import { readFilters } from '@/lib/shop';
 export const metadata: Metadata = {
   title: 'shop all',
   description: 'Jewellery, handbags, watches, tumblers, hair accessories, beauty and hampers.',
+  alternates: { canonical: '/shop' },
 };
 
 export default async function ShopPage(props: PageProps<'/shop'>) {

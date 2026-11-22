@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Input, Textarea } from '@/components/ui/Field';
 import { Sheet } from '@/components/ui/Overlay';
+import { track } from '@/lib/analytics';
 import { useCartStore } from '@/lib/cart';
 import { cn } from '@/lib/cn';
 import { NOTE_MAX, useGiftBoxStore, type BuilderStep } from '@/lib/giftbox';
@@ -118,6 +119,19 @@ export function BoxBuilder({ config }: { config: GiftingConfig }) {
       hidePrices: draft.hidePrices,
     });
     setSheet(false);
+    track({
+      name: 'add_to_cart',
+      value: price?.total ?? 0,
+      items: [
+        {
+          item_id: `box:${box.id}`,
+          item_name: `${box.name} (built gift box)`,
+          price: (price?.total ?? 0) / 100,
+          quantity: 1,
+          item_category: 'gift boxes',
+        },
+      ],
+    });
     draft.reset();
     openBag(true);
   };
