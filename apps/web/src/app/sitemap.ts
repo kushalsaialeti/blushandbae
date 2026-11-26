@@ -1,7 +1,7 @@
 import type { CategorySummary, CollectionSummary, Paged, ProductSummary } from '@bb/shared';
 import type { MetadataRoute } from 'next';
-import { publishedPolicies } from '@/lib/policies';
-import { apiGet } from '@/lib/server';
+import { apiGet, getContent } from '@/lib/server';
+import { publishedPolicies } from '@/lib/site-content';
 import { absoluteUrl } from '@/lib/site';
 
 export const revalidate = 3600;
@@ -33,7 +33,9 @@ async function allProducts(): Promise<ProductSummary[]> {
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const pages: MetadataRoute.Sitemap = [
     ...STATIC.map((p) => ({ url: absoluteUrl(p), changeFrequency: 'weekly' as const })),
-    ...publishedPolicies().map((s) => ({ url: absoluteUrl(`/policies/${s}`) })),
+    ...publishedPolicies((await getContent()).pages).map((s) => ({
+      url: absoluteUrl(`/policies/${s}`),
+    })),
   ];
   try {
     const [{ categories }, { collections }, products] = await Promise.all([

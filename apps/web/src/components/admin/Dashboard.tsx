@@ -74,33 +74,37 @@ export function Dashboard() {
               value={formatINR(data.codToCollect.amount)}
             />
           </div>
-          <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
-            <section aria-labelledby="latest-title">
-              <h2 id="latest-title" className="m-0 mb-3 text-[18px] font-normal">
-                latest orders
-              </h2>
-              <Table label="Latest orders" head={['order', 'customer', 'status', 'total']}>
-                {data.latest.map((o) => (
-                  <tr key={o.id}>
-                    <Td>
-                      {orders ? (
-                        <Link href={`/admin/orders/${o.id}`} className="underline">
-                          {o.number}
-                        </Link>
-                      ) : (
-                        o.number
-                      )}
-                      <span className="block text-[12px] text-cocoa-700">{when(o.createdAt)}</span>
-                    </Td>
-                    <Td>{o.customerName}</Td>
-                    <Td>
-                      <StatusPill tone={orderTone(o.status)}>{statusLabel(o.status)}</StatusPill>
-                    </Td>
-                    <Td className="price">{formatINR(o.total)}</Td>
-                  </tr>
-                ))}
-              </Table>
-            </section>
+          <div className={data.latest ? 'grid gap-6 xl:grid-cols-[2fr_1fr]' : 'grid gap-6'}>
+            {data.latest ? (
+              <section aria-labelledby="latest-title">
+                <h2 id="latest-title" className="m-0 mb-3 text-[18px] font-normal">
+                  latest orders
+                </h2>
+                <Table label="Latest orders" head={['order', 'customer', 'status', 'total']}>
+                  {data.latest.map((o) => (
+                    <tr key={o.id}>
+                      <Td>
+                        {orders ? (
+                          <Link href={`/admin/orders/${o.id}`} className="underline">
+                            {o.number}
+                          </Link>
+                        ) : (
+                          o.number
+                        )}
+                        <span className="block text-[12px] text-cocoa-700">
+                          {when(o.createdAt)}
+                        </span>
+                      </Td>
+                      <Td>{o.customerName}</Td>
+                      <Td>
+                        <StatusPill tone={orderTone(o.status)}>{statusLabel(o.status)}</StatusPill>
+                      </Td>
+                      <Td className="price">{formatINR(o.total)}</Td>
+                    </tr>
+                  ))}
+                </Table>
+              </section>
+            ) : null}
             <section aria-labelledby="low-title">
               <h2 id="low-title" className="m-0 mb-3 text-[18px] font-normal">
                 low stock

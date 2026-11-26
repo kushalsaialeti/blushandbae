@@ -121,6 +121,14 @@ export async function createOrder(
 ): Promise<CreatedOrder> {
   try {
     return await db.transaction(async (tx) => {
+      // Orders using the same coupon take turns, so each one sees the uses the others hold.
+      if (input.couponCode) {
+        await tx
+          .select({ id: coupons.id })
+          .from(coupons)
+          .where(eq(coupons.code, input.couponCode.trim().toUpperCase()))
+          .for('update');
+      }
       const quote = await quoteBag(
         tx,
         settings,
@@ -130,6 +138,7 @@ export async function createOrder(
           couponCode: input.couponCode,
           pincode: input.shippingAddress.pincode,
           phone: input.contact.phone,
+          email: input.contact.email,
           paymentMethod: input.paymentMethod,
           giftWrap: input.giftWrap,
           userId: who.userId,

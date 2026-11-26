@@ -74,6 +74,8 @@ export interface ProductDetail extends ProductSummary {
   category: { slug: string; name: string };
   personalisation: PersonalisationConfig | null;
   isBoxEligible: boolean;
+  seoTitle: string | null;
+  seoDescription: string | null;
   variants: VariantDetail[];
   related: ProductSummary[];
   /** "Complete the set": matching items, shown with a combined price. */

@@ -64,13 +64,64 @@ describe('environment validation', () => {
     expect(
       problems({
         NODE_ENV: 'production',
-        DATABASE_URL: 'postgres://user:pass@db.example.com/blushandbae',
+        DATABASE_URL: 'postgres://user:pass@db.example.com/blushandbae?sslmode=verify-full',
+        TRUST_PROXY: '2',
         PAYMENT_PROVIDER: 'razorpay',
         RAZORPAY_KEY_ID: 'rzp_live_x',
         RAZORPAY_KEY_SECRET: 'secret',
         RAZORPAY_WEBHOOK_SECRET: 'whsec',
       }),
     ).toEqual([]);
+  });
+
+  describe('production safety', () => {
+    const live = {
+      NODE_ENV: 'production',
+      PAYMENT_PROVIDER: 'razorpay',
+      RAZORPAY_KEY_ID: 'rzp_live_x',
+      RAZORPAY_KEY_SECRET: 'secret',
+      RAZORPAY_WEBHOOK_SECRET: 'whsec',
+      TRUST_PROXY: '2',
+    };
+    const remote = 'postgres://user:pass@db.example.com/blushandbae';
+
+    it('refuses a remote database whose certificate is not verified', () => {
+      expect(problems({ ...live, DATABASE_URL: remote }).join()).toMatch(/DATABASE_CA_CERT/);
+      expect(problems({ ...live, DATABASE_URL: `${remote}?sslmode=disable` }).join()).toMatch(
+        /sslmode=disable/,
+      );
+      expect(problems({ ...live, DATABASE_URL: `${remote}?sslmode=require` }).join()).toMatch(
+        /DATABASE_CA_CERT/,
+      );
+    });
+
+    it('accepts a verified database: CA certificate, verify-full, or a local server', () => {
+      expect(
+        problems({
+          ...live,
+          DATABASE_URL: remote,
+          DATABASE_CA_CERT: '-----BEGIN CERTIFICATE-----',
+        }),
+      ).toEqual([]);
+      expect(problems({ ...live, DATABASE_URL: `${remote}?sslmode=verify-full` })).toEqual([]);
+      expect(problems({ ...live, DATABASE_URL: 'postgres://u:p@localhost/bb' })).toEqual([]);
+    });
+
+    it('requires TRUST_PROXY in production and keeps it within 0-5', () => {
+      const { TRUST_PROXY: _unset, ...noProxy } = live;
+      expect(
+        problems({ ...noProxy, DATABASE_URL: `${remote}?sslmode=verify-full` }).join(),
+      ).toMatch(/TRUST_PROXY/);
+      expect(problems({ TRUST_PROXY: '9' }).join()).toMatch(/TRUST_PROXY/);
+      expect(problems({ TRUST_PROXY: '' })).toEqual([]);
+    });
+
+    it('checks INTERNAL_API_SECRET length and that it differs from the token secrets', () => {
+      expect(problems({ INTERNAL_API_SECRET: 'short' }).join()).toMatch(/INTERNAL_API_SECRET/);
+      expect(
+        problems({ INTERNAL_API_SECRET: 'test-access-secret-0000000000000000000' }).join(),
+      ).toMatch(/INTERNAL_API_SECRET/);
+    });
   });
 
   it('requires Resend credentials when Resend is selected', () => {

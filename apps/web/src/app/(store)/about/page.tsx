@@ -2,30 +2,35 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { buttonClass } from '@/components/ui/Button';
-import { storeConfig } from '@/lib/config';
+import { getContent } from '@/lib/server';
 
-export const metadata: Metadata = {
-  title: 'our story',
-  description: storeConfig.tagline,
-  alternates: { canonical: '/about' },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { store } = await getContent();
+  return { title: 'our story', description: store.tagline, alternates: { canonical: '/about' } };
+}
 
 /** Brand page: the intro from the canvas, the owner's story (once written) and Instagram. */
-export default function AboutPage() {
-  const { story, instagram } = storeConfig;
+export default async function AboutPage() {
+  const content = await getContent();
+  const page = content.pages.about;
+  const store = content.store;
+  const instagram = { handle: store.instagramHandle, url: store.instagramUrl };
   return (
     <>
-      <PageHeader id="about-title" eyebrow="♡ for her, always" before="our" script="story">
-        {storeConfig.tagline}
+      <PageHeader
+        id="about-title"
+        eyebrow={page.eyebrow}
+        before={page.heading.before}
+        script={page.heading.script}
+        after={page.heading.after}
+      >
+        {store.tagline}
       </PageHeader>
 
       <div className="page-x grid gap-10 py-10 lg:grid-cols-[minmax(0,720px)_1fr] lg:gap-16 lg:py-16">
         <div className="flex flex-col gap-5 text-[17px] leading-[1.7]">
-          <p className="m-0">
-            Jewellery, handbags, watches, tumblers and cute gifts, picked for the girls who notice
-            the little things. Packed by hand, with love.
-          </p>
-          {story?.map((para) => (
+          {page.intro ? <p className="m-0">{page.intro}</p> : null}
+          {page.story.map((para) => (
             <p key={para} className="m-0">
               {para}
             </p>

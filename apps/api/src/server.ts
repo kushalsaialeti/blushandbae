@@ -1,14 +1,21 @@
 import { createApp } from './app';
-import { createDatabase } from './db/client';
+import { createDatabase, databaseOptions, isUnverifiedTls } from './db/client';
+import { sweepSessions } from './lib/auth';
 import { loadEnvOrExit } from './lib/load-env';
 import { createLogger } from './lib/logger';
-import { E2E_RATE_LIMITS } from './lib/rate-limit';
+import { E2E_RATE_LIMITS, sweepRateLimits } from './lib/rate-limit';
 import { expireOrders } from './services/orders';
 
 async function main(): Promise<void> {
   const env = loadEnvOrExit();
   const logger = createLogger(env);
-  const database = createDatabase(env.DATABASE_URL);
+  const database = createDatabase(env.DATABASE_URL, databaseOptions(env));
+  if (isUnverifiedTls(env.DATABASE_URL, databaseOptions(env))) {
+    // Production refuses this in env validation; elsewhere, say so.
+    logger.warn(
+      'database certificate is not verified: set DATABASE_CA_CERT or sslmode=verify-full',
+    );
+  }
 
   // The embedded dev database migrates itself on start. A managed Postgres is migrated as a
   // deploy step (`pnpm db:migrate`), never implicitly.
@@ -40,9 +47,21 @@ async function main(): Promise<void> {
   }, 60_000);
   sweeper.unref();
 
+  // Every 10 minutes: drop ended sessions and rate-limit windows.
+  const housekeeping = setInterval(() => {
+    const now = new Date();
+    Promise.all([sweepSessions(database.db, now), sweepRateLimits(database.db, now)]).catch(
+      (err: unknown) => {
+        logger.error({ err }, 'session / rate-limit sweep failed');
+      },
+    );
+  }, 10 * 60_000);
+  housekeeping.unref();
+
   const shutdown = (signal: string): void => {
     logger.info({ signal }, 'shutting down');
     clearInterval(sweeper);
+    clearInterval(housekeeping);
     server.close(() => {
       void database.close().finally(() => process.exit(0));
     });

@@ -8,7 +8,7 @@ import type { RouteContext } from './context';
 
 export function reviewsRouter(ctx: RouteContext): Router {
   const r = Router();
-  r.use(limiter(ctx.rateLimits.catalog));
+  r.use(limiter(ctx.rateLimits.catalog, { internalSecret: ctx.env.INTERNAL_API_SECRET }));
   // Not cached by browsers: an approved review should show on the next look.
   r.get('/:id/reviews', async (req, res) => {
     const id = parse(idSchema, req.params.id);

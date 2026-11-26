@@ -3,6 +3,7 @@
 import {
   couponCodeSchema,
   createOrderSchema,
+  emailSchema,
   formatINR,
   phoneSchema,
   pincodeSchema,
@@ -178,6 +179,7 @@ export function CheckoutView({ settings }: { settings: StorefrontSettings }) {
 
   const pincodeOk = pincodeSchema.safeParse(address.pincode).success;
   const phone = phoneSchema.safeParse(contact.phone);
+  const email = emailSchema.safeParse(contact.email);
 
   // City and state from the pincode (a convenience; the fields stay editable).
   useEffect(() => {
@@ -207,6 +209,7 @@ export function CheckoutView({ settings }: { settings: StorefrontSettings }) {
           ...(couponCode ? { couponCode } : {}),
           ...(pincodeOk ? { pincode: address.pincode } : {}),
           ...(phone.success ? { phone: phone.data } : {}),
+          ...(email.success ? { email: email.data } : {}),
           paymentMethod: 'online',
           giftWrap,
         }

@@ -6,7 +6,7 @@
  * - Adds the demo catalogue, except in production where it needs `--demo`.
  */
 import { loadEnvOrExit } from '../lib/load-env';
-import { createDatabase } from './client';
+import { createDatabase, databaseOptions } from './client';
 import { SeedError, seedDatabase } from './seed-db';
 
 const env = loadEnvOrExit();
@@ -22,7 +22,7 @@ if (!superAdmin) {
   );
 }
 
-const database = createDatabase(env.DATABASE_URL);
+const database = createDatabase(env.DATABASE_URL, databaseOptions(env));
 try {
   await database.migrate();
   const result = await seedDatabase(database.db, { superAdmin, demoCatalog });

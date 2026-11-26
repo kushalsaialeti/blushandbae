@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { GiftFinder } from '@/components/gifting/GiftFinder';
+import { getContent } from '@/lib/server';
 
 export const metadata: Metadata = {
   title: 'gift finder',
@@ -7,6 +8,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/gifting/finder' },
 };
 
-export default function FinderPage() {
-  return <GiftFinder />;
+export default async function FinderPage() {
+  const { gifting } = await getContent();
+  return <GiftFinder copy={gifting.finder} />;
 }

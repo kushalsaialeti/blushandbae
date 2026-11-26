@@ -171,7 +171,7 @@ describe('admin forms', () => {
   });
 
   it('requires at least one real permission for a new admin', () => {
-    const base = { name: 'Asha', email: 'asha@example.com', password: 'longenough1' };
+    const base = { name: 'Asha', email: 'asha@example.com', password: 'long-enough-12' };
     expect(teamMemberCreateSchema.safeParse({ ...base, permissions: [] }).success).toBe(false);
     expect(teamMemberCreateSchema.safeParse({ ...base, permissions: ['orders'] }).success).toBe(
       true,
@@ -179,6 +179,17 @@ describe('admin forms', () => {
     expect(teamMemberCreateSchema.safeParse({ ...base, permissions: ['team'] }).success).toBe(
       false,
     );
+  });
+
+  it('needs at least 12 characters for an admin password (shoppers need 8)', () => {
+    const base = { name: 'Asha', email: 'asha@example.com', permissions: ['orders'] };
+    expect(teamMemberCreateSchema.safeParse({ ...base, password: 'elevenchars' }).success).toBe(
+      false,
+    );
+    expect(teamMemberCreateSchema.safeParse({ ...base, password: 'twelve-chars' }).success).toBe(
+      true,
+    );
+    expect(teamMemberUpdateSchema.safeParse({ password: 'short-pass' }).success).toBe(false);
   });
 
   it('rejects an empty admin update', () => {

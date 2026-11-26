@@ -13,7 +13,7 @@ const bundlesQuery = z.object({ occasion: z.string().trim().min(1).max(40).optio
 
 export function giftingRouter(ctx: RouteContext): Router {
   const r = Router();
-  r.use(limiter(ctx.rateLimits.catalog));
+  r.use(limiter(ctx.rateLimits.catalog, { internalSecret: ctx.env.INTERNAL_API_SECRET }));
 
   r.get('/config', publicCache(), async (_req, res) => {
     res.json(await giftingConfig(ctx.db, await ctx.settings.getCheckout()));

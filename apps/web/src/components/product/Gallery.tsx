@@ -48,6 +48,26 @@ export function Gallery({ name, images, activeImage, tint, preview, customisable
   const count = Math.max(images.length, 1);
   const current = Math.min(picked ?? activeImage, count - 1);
 
+  /** Mobile thumbnail tap: slide the swipe strip to that photo. */
+  const showOnStrip = (i: number) => {
+    setPicked(i);
+    const el = strip.current;
+    if (!el) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ left: i * el.clientWidth, behavior: reduced ? 'auto' : 'smooth' });
+  };
+
+  const thumb = (i: number, size: string) =>
+    images[i] ? (
+      <Image src={images[i]} alt="" fill sizes={size} className="object-cover" />
+    ) : (
+      <Placeholder className="absolute inset-0" />
+    );
+
+  const ring = (on: boolean) => ({
+    boxShadow: on ? '0 0 0 2px var(--color-paper), 0 0 0 3.5px var(--color-ink)' : 'none',
+  });
+
   const tintStyle: CSSProperties | undefined = tint
     ? { background: `color-mix(in srgb, ${tint} 45%, var(--color-blush))` }
     : undefined;
@@ -60,7 +80,7 @@ export function Gallery({ name, images, activeImage, tint, preview, customisable
         alt={i === 0 ? name : `${name}, photo ${i + 1}`}
         fill
         priority={eager}
-        sizes="(min-width: 1024px) 50vw, 100vw"
+        sizes="(min-width: 1024px) 480px, 100vw"
         className="object-cover"
       />
     ) : (
@@ -92,7 +112,7 @@ export function Gallery({ name, images, activeImage, tint, preview, customisable
   ) : null;
 
   return (
-    <div className="lg:sticky lg:top-[100px] lg:grid lg:grid-cols-[88px_1fr] lg:gap-4">
+    <div className="lg:sticky lg:top-[100px] lg:grid lg:grid-cols-[76px_1fr] lg:gap-4">
       {/* desktop thumbnails */}
       {count > 1 ? (
         <div className="hidden flex-col gap-3 lg:flex" role="group" aria-label="Photos">
@@ -105,19 +125,10 @@ export function Gallery({ name, images, activeImage, tint, preview, customisable
               }}
               aria-label={`View photo ${i + 1}`}
               aria-pressed={current === i}
-              className="relative h-[110px] w-[88px] overflow-hidden rounded-[44px_44px_8px_8px] border-0 p-0 transition-shadow duration-200"
-              style={{
-                boxShadow:
-                  current === i
-                    ? '0 0 0 2px var(--color-paper), 0 0 0 3.5px var(--color-ink)'
-                    : 'none',
-              }}
+              className="relative h-[95px] w-[76px] overflow-hidden rounded-[38px_38px_8px_8px] border-0 p-0 transition-shadow duration-200"
+              style={ring(current === i)}
             >
-              {images[i] ? (
-                <Image src={images[i]} alt="" fill sizes="88px" className="object-cover" />
-              ) : (
-                <Placeholder className="absolute inset-0" />
-              )}
+              {thumb(i, '76px')}
             </button>
           ))}
         </div>
@@ -143,7 +154,7 @@ export function Gallery({ name, images, activeImage, tint, preview, customisable
       <div className="relative -mx-5 lg:hidden">
         <div
           ref={strip}
-          className="no-scrollbar flex h-[460px] snap-x snap-mandatory overflow-x-auto"
+          className="no-scrollbar flex h-[400px] snap-x snap-mandatory overflow-x-auto"
           onScroll={(e) => {
             const el = e.currentTarget;
             const i = Math.round(el.scrollLeft / el.clientWidth);
@@ -174,6 +185,31 @@ export function Gallery({ name, images, activeImage, tint, preview, customisable
           </div>
         ) : null}
       </div>
+
+      {/* mobile thumbnails */}
+      {count > 1 ? (
+        <div
+          className="no-scrollbar mt-3 flex gap-2.5 overflow-x-auto py-1 lg:hidden"
+          role="group"
+          aria-label="Photos"
+        >
+          {Array.from({ length: count }, (_, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => {
+                showOnStrip(i);
+              }}
+              aria-label={`View photo ${i + 1}`}
+              aria-pressed={current === i}
+              className="relative ml-[3px] h-[70px] w-[56px] shrink-0 overflow-hidden rounded-[28px_28px_6px_6px] border-0 p-0 transition-shadow duration-200"
+              style={ring(current === i)}
+            >
+              {thumb(i, '56px')}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

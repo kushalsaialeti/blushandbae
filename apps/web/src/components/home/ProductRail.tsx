@@ -12,8 +12,10 @@ export interface ProductRailProps {
   eyebrow: string;
   before?: string;
   script: string;
+  after?: string;
   products: readonly ProductSummary[];
   viewAllHref: string;
+  viewAllLabel?: string;
 }
 
 /**
@@ -25,8 +27,10 @@ export function ProductRail({
   eyebrow,
   before,
   script,
+  after,
   products,
   viewAllHref,
+  viewAllLabel = 'view all',
 }: ProductRailProps) {
   const track = useRef<HTMLUListElement>(null);
   const scroll = (dir: 1 | -1) => {
@@ -43,10 +47,11 @@ export function ProductRail({
           eyebrow={eyebrow}
           before={before}
           script={script}
+          after={after}
           aside={
             <>
               <Link href={viewAllHref} className="text-[13px] underline lg:hidden">
-                view all
+                {viewAllLabel}
               </Link>
               <div className="hidden gap-2 lg:flex">
                 <button

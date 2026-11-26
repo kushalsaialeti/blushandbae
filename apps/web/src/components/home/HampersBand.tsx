@@ -1,12 +1,17 @@
-import { formatINR, type ProductSummary } from '@bb/shared';
+import { formatINR, type HomeContent, type ProductSummary } from '@bb/shared';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Placeholder } from '@/components/brand/Placeholder';
 import { buttonClass } from '@/components/ui/Button';
-import { isLive } from '@/lib/routes';
 
 /** Deep rose band: "chocolate bouquets, teddy hampers & little surprises" with three hamper arches. */
-export function HampersBand({ hampers }: { hampers: readonly ProductSummary[] }) {
+export function HampersBand({
+  content,
+  hampers,
+}: {
+  content: HomeContent['hampers'];
+  hampers: readonly ProductSummary[];
+}) {
   if (hampers.length === 0) return null;
   return (
     <section
@@ -15,26 +20,34 @@ export function HampersBand({ hampers }: { hampers: readonly ProductSummary[] })
     >
       <div className="page-x grid items-center gap-[18px] py-[34px] lg:grid-cols-[5fr_7fr] lg:gap-14 lg:py-20">
         <div>
-          <div className="text-[11px] tracking-[0.24em] lg:text-[12px]">hampers &amp; bouquets</div>
+          {content.eyebrow ? (
+            <div className="text-[11px] tracking-[0.24em] lg:text-[12px]">{content.eyebrow}</div>
+          ) : null}
           <h2
             id="hampers-title"
             className="mt-2 mb-0 text-[32px] leading-[1.08] font-light tracking-[0.05em] lg:mt-2.5 lg:text-[56px] lg:leading-[1.04]"
           >
-            chocolate bouquets, teddy hampers &amp;{' '}
+            {content.heading.before ? `${content.heading.before} ` : null}
             <span className="script text-[44px] text-blush-ink lg:text-[70px]">
-              little surprises
+              {content.heading.script}
             </span>
+            {content.heading.after ? ` ${content.heading.after}` : null}
           </h2>
-          <p className="mt-5 mb-0 hidden max-w-[440px] text-[16px] leading-[1.65] lg:block">
-            Ready-made gifts wrapped in our blush boxes and satin ribbons.
-          </p>
+          {content.body ? (
+            <p className="mt-5 mb-0 hidden max-w-[440px] text-[16px] leading-[1.65] lg:block">
+              {content.body}
+            </p>
+          ) : null}
           <div className="mt-[30px] hidden gap-3 lg:flex">
-            <Link href="/shop/hampers" className={buttonClass({ variant: 'light' })}>
-              shop hampers
+            <Link href={content.primary.href} className={buttonClass({ variant: 'light' })}>
+              {content.primary.label}
             </Link>
-            {isLive('/gifting/build') ? (
-              <Link href="/gifting/build" className={buttonClass({ variant: 'outline-light' })}>
-                build your own
+            {content.secondary ? (
+              <Link
+                href={content.secondary.href}
+                className={buttonClass({ variant: 'outline-light' })}
+              >
+                {content.secondary.label}
               </Link>
             ) : null}
           </div>
@@ -66,10 +79,10 @@ export function HampersBand({ hampers }: { hampers: readonly ProductSummary[] })
           ))}
         </ul>
         <Link
-          href="/shop/hampers"
+          href={content.primary.href}
           className={buttonClass({ variant: 'light', fullWidth: true, className: 'lg:hidden' })}
         >
-          shop hampers
+          {content.primary.label}
         </Link>
       </div>
     </section>

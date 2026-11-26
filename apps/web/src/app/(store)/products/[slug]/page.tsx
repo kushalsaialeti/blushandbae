@@ -23,8 +23,9 @@ export async function generateMetadata(props: PageProps<'/products/[slug]'>): Pr
   const p = data.product;
   const image = p.images[0];
   return {
-    title: p.name.toLowerCase(),
-    description: p.description || undefined,
+    // The admin's search title is used as written (no " · blush & bae" suffix added).
+    title: p.seoTitle ? { absolute: p.seoTitle } : p.name.toLowerCase(),
+    description: p.seoDescription ?? (p.description || undefined),
     alternates: { canonical: `/products/${p.slug}` },
     openGraph: {
       title: `${p.name} · blush & bae`,

@@ -9,7 +9,7 @@ import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 import { cn } from '@/lib/cn';
 import { useReturnFocus } from '@/components/ui/Overlay';
 import { duration, ease, scrimMotion } from '@/lib/motion';
-import { trendingSearches } from '@/lib/navigation';
+import { DEFAULT_CONTENT } from '@bb/shared';
 import {
   MIN_SUGGEST_CHARS,
   clearRecentSearches,
@@ -50,7 +50,7 @@ export function SearchPanel({
   open,
   onOpenChange,
   suggest,
-  trending = trendingSearches,
+  trending = DEFAULT_CONTENT.navigation.trendingSearches,
 }: SearchPanelProps) {
   const reduced = useReducedMotion() ?? false;
   const focusReturn = useReturnFocus();

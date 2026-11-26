@@ -2,8 +2,10 @@ import type { CategorySummary } from '@bb/shared';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ShopListing } from '@/components/shop/ShopListing';
-import { apiGet } from '@/lib/server';
-import { CATEGORY_INTROS, STYLING_TIPS, readFilters } from '@/lib/shop';
+import { apiGet, getContent } from '@/lib/server';
+import { readFilters } from '@/lib/shop';
+
+const nonEmpty = (s: string | undefined) => (s === undefined || s === '' ? undefined : s);
 
 async function findCategory(slug: string): Promise<CategorySummary | undefined> {
   const { categories } = await apiGet<{ categories: CategorySummary[] }>('/catalog/categories');
@@ -12,11 +14,11 @@ async function findCategory(slug: string): Promise<CategorySummary | undefined> 
 
 export async function generateMetadata(props: PageProps<'/shop/[category]'>): Promise<Metadata> {
   const { category } = await props.params;
-  const c = await findCategory(category);
+  const [c, content] = await Promise.all([findCategory(category), getContent()]);
   return c
     ? {
         title: c.name,
-        description: CATEGORY_INTROS[c.slug],
+        description: nonEmpty(content.categories.pages[c.slug]?.intro),
         alternates: { canonical: `/shop/${c.slug}` },
       }
     : {};
@@ -24,8 +26,9 @@ export async function generateMetadata(props: PageProps<'/shop/[category]'>): Pr
 
 export default async function CategoryPage(props: PageProps<'/shop/[category]'>) {
   const [{ category }, searchParams] = await Promise.all([props.params, props.searchParams]);
-  const c = await findCategory(category);
+  const [c, content] = await Promise.all([findCategory(category), getContent()]);
   if (!c) notFound();
+  const page = content.categories.pages[c.slug];
   return (
     <ShopListing
       basePath={`/shop/${c.slug}`}
@@ -37,8 +40,8 @@ export default async function CategoryPage(props: PageProps<'/shop/[category]'>)
         { label: c.name },
       ]}
       title={c.name}
-      intro={CATEGORY_INTROS[c.slug]}
-      tip={STYLING_TIPS[c.slug] ?? null}
+      intro={nonEmpty(page?.intro)}
+      tip={page?.tip ?? null}
       styleCategory={c.slug}
     />
   );

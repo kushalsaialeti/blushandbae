@@ -14,7 +14,7 @@ import { eq } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
 import { seedProducts } from '../db/seed-data';
-import { orders, settings, users, variants } from '../db/schema';
+import { orders, settings, siteContent, siteContentVersions, users, variants } from '../db/schema';
 import { hashPassword } from '../lib/auth';
 import { notFound, parse } from '../lib/http';
 import { cancelPending, findOrderByNumber } from '../services/orders';
@@ -43,8 +43,15 @@ export function testHooksRouter(ctx: RouteContext): Router {
    * Start of every e2e run: default settings, demo stock back to its seed values, no COD blocks.
    * (The e2e database is kept between runs, so earlier runs' orders would otherwise drain stock.)
    */
+  const resetContent = async () => {
+    await ctx.db.delete(siteContent);
+    await ctx.db.delete(siteContentVersions);
+    ctx.content.clearCache();
+  };
+
   r.post('/reset', async (_req, res) => {
     await saveSettings(DEFAULT_CHECKOUT_SETTINGS);
+    await resetContent();
     for (const p of seedProducts) {
       for (const v of p.variants) {
         await ctx.db.update(variants).set({ stock: v.stock }).where(eq(variants.sku, v.sku));
@@ -94,6 +101,12 @@ export function testHooksRouter(ctx: RouteContext): Router {
     const current = await ctx.settings.getCheckout();
     const patch = z.record(z.string(), z.unknown()).parse(req.body);
     res.json({ settings: await saveSettings({ ...current, ...patch }) });
+  });
+
+  /** Website content back to the launch defaults. */
+  r.post('/content/reset', async (_req, res) => {
+    await resetContent();
+    res.json({ ok: true });
   });
 
   r.post('/settings/reset', async (_req, res) => {

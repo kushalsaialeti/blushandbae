@@ -11,18 +11,23 @@ export function checkoutRouter(ctx: RouteContext): Router {
   const r = Router();
 
   /** Prices the bag on the server (section 11.2). Called on every checkout change. */
-  r.post('/quote', limiter(ctx.rateLimits.quote), optionalCustomer(ctx.env), async (req, res) => {
-    const body = parse(quoteRequestSchema, req.body);
-    const settings = await ctx.settings.getCheckout();
-    const { response } = await quoteBag(
-      ctx.db,
-      settings,
-      { ...body, userId: currentCustomer(req)?.id ?? null },
-      ctx.now(),
-    );
-    res.set('Cache-Control', 'no-store');
-    res.json(response);
-  });
+  r.post(
+    '/quote',
+    limiter(ctx.rateLimits.quote),
+    optionalCustomer(ctx.env, ctx.db),
+    async (req, res) => {
+      const body = parse(quoteRequestSchema, req.body);
+      const settings = await ctx.settings.getCheckout();
+      const { response } = await quoteBag(
+        ctx.db,
+        settings,
+        { ...body, userId: currentCustomer(req)?.id ?? null },
+        ctx.now(),
+      );
+      res.set('Cache-Control', 'no-store');
+      res.json(response);
+    },
+  );
 
   r.get('/pincode/:pincode', limiter(ctx.rateLimits.quote), async (req, res) => {
     const pincode = parse(pincodeSchema, req.params.pincode);

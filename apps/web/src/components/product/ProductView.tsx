@@ -17,7 +17,7 @@ import { Accordion } from '@/components/ui/Accordion';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { useCartStore } from '@/lib/cart';
 import { cn } from '@/lib/cn';
-import { storeConfig } from '@/lib/config';
+import { useContent } from '@/components/content/ContentProvider';
 import { splitScript } from '@/lib/format';
 import { useUiStore } from '@/lib/ui';
 import { useWishlistStore } from '@/lib/wishlist';
@@ -45,6 +45,7 @@ export interface ProductViewProps {
  * quantity) so the photo previews the chosen colour and name.
  */
 export function ProductView({ product, settings }: ProductViewProps) {
+  const { productLines, store, published } = useContent();
   const router = useRouter();
   const ids = useId();
   const giftWrap = useCartStore((s) => s.giftWrap);
@@ -178,7 +179,7 @@ export function ProductView({ product, settings }: ProductViewProps) {
     settings.codEnabled
       ? `Cash on delivery on eligible pincodes${settings.codFee > 0 ? ` (${formatINR(settings.codFee)} fee)` : ''}; check yours above.`
       : null,
-    pz ? storeConfig.policyLines.personalisedReturns : null,
+    pz ? productLines.personalisedReturns : null,
   ].filter(Boolean);
 
   const addLabel = soldOut ? 'sold out' : added ? '✓ added' : `add to bag · ${formatINR(total)}`;
@@ -222,7 +223,7 @@ export function ProductView({ product, settings }: ProductViewProps) {
 
   return (
     <section
-      className="page-x grid items-start gap-5 pt-0 lg:grid-cols-[7fr_5fr] lg:gap-14 lg:pt-5"
+      className="page-x grid items-start gap-5 pt-0 lg:grid-cols-[minmax(0,560px)_minmax(0,600px)] lg:justify-center lg:gap-16 lg:pt-5"
       aria-labelledby="product-title"
     >
       <Gallery
@@ -398,8 +399,8 @@ export function ProductView({ product, settings }: ProductViewProps) {
                 ))}
               </div>
             ) : null}
-            {storeConfig.policyLines.personalisedReturns ? (
-              <div className="muted text-[12px]">{storeConfig.policyLines.personalisedReturns}</div>
+            {productLines.personalisedReturns ? (
+              <div className="muted text-[12px]">{productLines.personalisedReturns}</div>
             ) : null}
           </div>
         ) : null}
@@ -410,8 +411,8 @@ export function ProductView({ product, settings }: ProductViewProps) {
             <b className="font-medium">
               only {stock} left{showPicker && variant ? ` in ${variant.name}` : ''}
             </b>
-            {storeConfig.dispatchPromise ? (
-              <span className="muted">· {storeConfig.dispatchPromise}</span>
+            {store.dispatchPromise ? (
+              <span className="muted">· {store.dispatchPromise}</span>
             ) : null}
           </div>
         ) : null}
@@ -504,7 +505,7 @@ export function ProductView({ product, settings }: ProductViewProps) {
               content: (
                 <p className="m-0">
                   {shippingCopy.join(' ')}
-                  {isLive('/policies/returns') ? (
+                  {isLive('/policies/returns', published) ? (
                     <>
                       {' '}
                       <Link href="/policies/returns" className="text-rose underline">

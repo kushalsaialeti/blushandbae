@@ -175,6 +175,7 @@ describe('admin auth', () => {
     expect(adminOf(res).permissions).toEqual([
       'orders',
       'products',
+      'content',
       'settings',
       'coupons',
       'customers',

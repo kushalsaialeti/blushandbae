@@ -1,15 +1,6 @@
-import { DEFAULT_CHECKOUT_SETTINGS } from '@bb/shared';
+import { DEFAULT_CHECKOUT_SETTINGS, DEFAULT_CONTENT, fillTokens } from '@bb/shared';
 import { describe, expect, it } from 'vitest';
-import { announcementMessages, announcementShort } from './announcements';
-import { storeConfig, whatsappUrl } from './config';
-import { footerColumns, mainNav, mobileMenu } from './navigation';
-import {
-  isPolicyPublished,
-  isPolicySlug,
-  POLICY_META,
-  policyFacts,
-  publishedPolicies,
-} from './policies';
+import { isPolicySlug, POLICY_META, policyFacts } from './policies';
 import { isLive, liveHref, liveLinks } from './routes';
 import {
   clearRecentSearches,
@@ -18,40 +9,65 @@ import {
   rememberSearch,
   searchHref,
 } from './search';
+import {
+  announcementMessages,
+  announcementShort,
+  publishedPolicies,
+  tokenValues,
+  whatsappUrl,
+} from './site-content';
+
+const C = DEFAULT_CONTENT;
 
 describe('announcement messages', () => {
-  it('builds the canvas copy from checkout settings', () => {
-    expect(announcementMessages(DEFAULT_CHECKOUT_SETTINGS)).toEqual([
+  it('builds the launch copy from the content and the checkout settings', () => {
+    const msgs = announcementMessages(C.announcements, DEFAULT_CHECKOUT_SETTINGS, C.store);
+    expect(msgs.map((m) => m.text)).toEqual([
       '♡ free shipping above ₹799',
       'new drop every friday, 7 pm',
       'pay online & save ₹50',
       'custom name tumblers now live',
       'gift wrap + handwritten note ₹49',
     ]);
-    expect(announcementShort(DEFAULT_CHECKOUT_SETTINGS)).toBe(
+    expect(msgs[3]?.href).toBe('/shop/tumblers');
+    expect(announcementShort(C.announcements, DEFAULT_CHECKOUT_SETTINGS, C.store)).toBe(
       '♡ free shipping above ₹799 · UPI saves ₹50',
     );
   });
 
-  it('follows the settings instead of hard-coding amounts', () => {
-    const msgs = announcementMessages({
+  it('follows the settings, hides lines whose value is off, and skips disabled messages', () => {
+    const settings = {
       ...DEFAULT_CHECKOUT_SETTINGS,
       freeShippingThreshold: 999_00,
       prepaidDiscount: 0,
       giftWrapFee: 0,
-    });
-    expect(msgs).toContain('♡ free shipping above ₹999');
-    expect(msgs.some((m) => m.includes('pay online'))).toBe(false);
-    expect(msgs).toContain('gift wrap + handwritten note, free');
+    };
+    const content = {
+      ...C.announcements,
+      messages: C.announcements.messages.map((m, i) => (i === 3 ? { ...m, enabled: false } : m)),
+    };
+    const msgs = announcementMessages(content, settings, { ...C.store, dropSchedule: null });
+    expect(msgs.map((m) => m.text)).toEqual([
+      '♡ free shipping above ₹999',
+      'gift wrap + handwritten note free',
+    ]);
+    expect(announcementShort(content, settings, C.store)).toBe('♡ free shipping above ₹999');
+  });
+
+  it('fills placeholders, or reports a missing value', () => {
+    const values = tokenValues(DEFAULT_CHECKOUT_SETTINGS, C.store);
+    expect(fillTokens('new drop {dropSchedule} ♡', values)).toBe('new drop every friday, 7 pm ♡');
+    expect(fillTokens('{prepaidSaving} off', { ...values, prepaidSaving: null })).toBeNull();
+    expect(fillTokens('plain words', values)).toBe('plain words');
   });
 });
 
-describe('store config', () => {
-  it('leaves unknown business facts null (rule 8) and hides WhatsApp until set', () => {
-    expect(storeConfig.store.address).toBeNull();
-    expect(storeConfig.legal.gstin).toBeNull();
-    expect(whatsappUrl()).toBeNull();
-    expect(whatsappUrl({ ...storeConfig, whatsappNumber: '919876543210' })).toBe(
+describe('store facts', () => {
+  it('start empty (rule 8) and hide WhatsApp until a number is set', () => {
+    expect(C.store.storeAddress).toBeNull();
+    expect(C.store.gstin).toBeNull();
+    expect(whatsappUrl(C.store)).toBeNull();
+    expect(whatsappUrl({ ...C.store, whatsappNumber: '919876543210' })).toBe(
       'https://wa.me/919876543210',
     );
   });
@@ -59,33 +75,36 @@ describe('store config', () => {
 
 describe('navigation', () => {
   it('matches the canvas nav', () => {
-    expect(mainNav.map((l) => l.label)).toEqual([
+    expect(C.navigation.main.map((l) => l.label)).toEqual([
       'shop',
       'new in',
       'gifting studio',
       'hampers & bouquets',
       'under ₹499',
     ]);
-    expect(mobileMenu.map((l) => l.label)).toContain('gifting studio');
+    expect(C.navigation.mobile.map((l) => l.label)).toContain('gifting studio');
   });
 
   it('links only to sitemap pages that exist', () => {
     const allowed = /^\/(shop|collections|policies|contact|about|track|gifting)(\/|\?|$)/;
-    const links = [...mainNav, ...mobileMenu, ...footerColumns.flatMap((c) => c.links)];
+    const published = publishedPolicies(C.pages);
+    const links = [
+      ...C.navigation.main,
+      ...C.navigation.mobile,
+      ...C.navigation.footer.flatMap((c) => liveLinks(c.links, published)),
+    ];
     for (const link of links) {
       expect(link.href, link.label).toMatch(allowed);
-      expect(isLive(link.href), link.href).toBe(true);
+      expect(isLive(link.href, published), link.href).toBe(true);
     }
-    const labels = footerColumns.flatMap((c) => c.links.map((l) => l.label));
+    const labels = C.navigation.footer.flatMap((c) => c.links.map((l) => l.label));
     expect(labels).not.toContain('faq');
     expect(labels).not.toContain('blush points');
   });
 });
 
 describe('live routes', () => {
-  it('hides pages a later phase builds, including their sub-pages and query strings', () => {
-    // Every sitemap page is built now; only unpublished policies stay hidden.
-    expect(isLive('/policies/privacy')).toBe(storeConfig.policies.privacy !== null);
+  it('treats every built page as live and policies only once published', () => {
     for (const href of [
       '/',
       '/shop?sort=newest',
@@ -105,15 +124,11 @@ describe('live routes', () => {
       expect(isLive(href), href).toBe(true);
     }
     expect(liveHref('/account')).toBe('/account');
-    expect(liveHref('/checkout')).toBe('/checkout');
-    expect(liveLinks([{ href: '/policies/nope' }, { href: '/shop' }])).toEqual([{ href: '/shop' }]);
-  });
-
-  it('shows a policy only when it has content', () => {
-    expect(isLive('/policies/shipping')).toBe(true);
-    expect(isLive('/policies/cod')).toBe(true);
-    expect(isLive('/policies/returns')).toBe(storeConfig.policies.returns !== null);
-    expect(isLive('/policies/nope')).toBe(false);
+    expect(liveHref('/policies/returns')).toBeNull();
+    expect(liveHref('/policies/returns', ['returns'])).toBe('/policies/returns');
+    expect(liveLinks([{ href: '/policies/nope' }, { href: '/shop' }], ['shipping'])).toEqual([
+      { href: '/shop' },
+    ]);
   });
 });
 
@@ -134,17 +149,13 @@ describe('policies', () => {
     welcomeOffer: null,
   };
 
-  it('publishes shipping and COD from settings, the rest only once the owner writes them', () => {
-    const none = {
-      ...storeConfig,
-      policies: { shipping: null, returns: null, cod: null, privacy: null, terms: null },
-    };
-    expect(publishedPolicies(none)).toEqual(['shipping', 'cod']);
-    const withReturns = { ...none, policies: { ...none.policies, returns: ['30 days.'] } };
-    expect(isPolicyPublished('returns', withReturns)).toBe(true);
-    expect(
-      isPolicyPublished('privacy', { ...none, policies: { ...none.policies, privacy: null } }),
-    ).toBe(false);
+  it('publishes shipping and COD from settings, the rest once written and switched on', () => {
+    expect(publishedPolicies(C.pages)).toEqual(['shipping', 'cod']);
+    const policies = structuredClone(C.pages.policies);
+    policies.returns = { published: true, paragraphs: ['30 days.'] };
+    policies.privacy = { published: true, paragraphs: [] }; // nothing written yet: no page
+    policies.shipping.published = false; // the owner can hide one
+    expect(publishedPolicies({ ...C.pages, policies })).toEqual(['returns', 'cod']);
     expect(isPolicySlug('shipping')).toBe(true);
     expect(isPolicySlug('faq')).toBe(false);
     expect(POLICY_META.cod.label).toBe('cash on delivery');

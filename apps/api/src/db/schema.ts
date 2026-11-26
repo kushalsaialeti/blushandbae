@@ -128,6 +128,45 @@ export const passwordResets = pgTable(
   (t) => [uniqueIndex('password_resets_token_unique').on(t.tokenHash)],
 );
 
+/**
+ * One row per signed-in device (customer or admin). The refresh token names its session and the
+ * current token id (jti): signing out revokes the row, and a refresh token presented after it was
+ * rotated (a stolen copy) revokes the whole session.
+ */
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    audience: text('audience').$type<'customer' | 'admin'>().notNull(),
+    /** sha256 of the current refresh token id. */
+    refreshJti: text('refresh_jti').notNull(),
+    /** sha256 of the previous refresh token id, accepted briefly (two tabs refreshing at once). */
+    previousJti: text('previous_jti'),
+    rotatedAt: timestamp('rotated_at', { withTimezone: true }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('sessions_user_idx').on(t.userId), index('sessions_expires_idx').on(t.expiresAt)],
+);
+
+/**
+ * Rate-limit counters shared by every API instance and kept across restarts. Keys are a limiter
+ * name plus an IP or a sha256 of an email (never the email itself).
+ */
+export const rateLimits = pgTable(
+  'rate_limits',
+  {
+    key: text('key').primaryKey(),
+    hits: integer('hits').notNull(),
+    resetAt: timestamp('reset_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('rate_limits_reset_idx').on(t.resetAt)],
+);
+
 // ---------- catalogue ----------
 
 export const categories = pgTable(
@@ -182,6 +221,9 @@ export const products = pgTable(
     isBoxEligible: boolean('is_box_eligible').notNull().default(false),
     giftItemCategory: text('gift_item_category'),
     personalisation: jsonb('personalisation').$type<PersonalisationConfig | null>(),
+    /** Optional search-result title and description; the name and description otherwise. */
+    seoTitle: text('seo_title'),
+    seoDescription: text('seo_description'),
     ratingAvg: real('rating_avg').notNull().default(0),
     ratingCount: integer('rating_count').notNull().default(0),
     /** Name + tags + category, kept up to date by the app; feeds the full-text index. */
@@ -315,6 +357,8 @@ export const coupons = pgTable(
     maxDiscount: integer('max_discount'),
     minOrder: money('min_order').default(0),
     maxUses: integer('max_uses'),
+    /** Uses allowed per shopper (matched by account, email or phone); null = no limit. */
+    maxUsesPerCustomer: integer('max_uses_per_customer'),
     usedCount: integer('used_count').notNull().default(0),
     firstOrderOnly: boolean('first_order_only').notNull().default(false),
     startsAt: timestamp('starts_at', { withTimezone: true }),
@@ -515,4 +559,28 @@ export const newsletterSignups = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('newsletter_phone_unique').on(t.phone)],
+);
+
+// ---------- website content (CMS) ----------
+
+/** One row per content block (packages/shared/src/content.ts); a missing row = the defaults. */
+export const siteContent = pgTable('site_content', {
+  key: text('key').primaryKey(),
+  data: jsonb('data').$type<unknown>().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+});
+
+/** Every saved version of a block, so a change can be undone (the newest 20 are kept). */
+export const siteContentVersions = pgTable(
+  'site_content_versions',
+  {
+    id: id(),
+    key: text('key').notNull(),
+    data: jsonb('data').$type<unknown>().notNull(),
+    actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+    actorEmail: text('actor_email'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('site_content_versions_key_idx').on(t.key, t.createdAt)],
 );

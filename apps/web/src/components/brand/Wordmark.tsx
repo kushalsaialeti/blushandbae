@@ -38,7 +38,8 @@ export function Wordmark({
     ? { width: '100%', maxWidth, height: 'auto' }
     : heightClassName
       ? undefined
-      : { height, width: 'auto' };
+      : // Explicit width, not 'auto': the resized file's rounded height would skew an auto width.
+        { height, width };
   return (
     <Image
       src={tone === 'ivory' ? '/brand/wordmark-ivory.png' : '/brand/wordmark.png'}

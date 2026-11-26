@@ -20,6 +20,7 @@ export const ADMIN_NAV: { href: string; label: string; need: Need }[] = [
   { href: '/admin/collections', label: 'collections', need: 'products' },
   { href: '/admin/gift-boxes', label: 'gift box setup', need: 'products' },
   { href: '/admin/reviews', label: 'reviews', need: 'products' },
+  { href: '/admin/content', label: 'website content', need: 'content' },
   { href: '/admin/settings', label: 'COD & checkout', need: 'settings' },
   { href: '/admin/coupons', label: 'coupons', need: 'coupons' },
   { href: '/admin/customers', label: 'customers', need: 'customers' },

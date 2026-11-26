@@ -40,6 +40,7 @@ import { Router, type Request } from 'express';
 import { z } from 'zod';
 import type { Db } from '../../db/client';
 import {
+  bundles,
   categories,
   collectionProducts,
   collections,
@@ -51,6 +52,7 @@ import {
 import { searchTextFor } from '../../db/seed-db';
 import { requireAdmin } from '../../lib/auth';
 import { conflict, HttpError, notFound, parse } from '../../lib/http';
+import { ALLOWED_UPLOAD_FORMATS, foreignImageError, isOwnImageUrl } from '../../lib/media';
 import type { RouteContext } from '../context';
 import { audit, changes, isUniqueViolation } from './audit-helpers';
 
@@ -73,6 +75,9 @@ const PRODUCT_KEYS = [
   'isBoxEligible',
   'giftItemCategory',
   'personalisation',
+  'seoTitle',
+  'seoDescription',
+  'bundle',
 ] as const;
 
 async function productView(db: Db, id: string): Promise<AdminProduct> {
@@ -83,6 +88,11 @@ async function productView(db: Db, id: string): Promise<AdminProduct> {
     .from(variants)
     .where(eq(variants.productId, id))
     .orderBy(desc(variants.isActive), asc(variants.sort), asc(variants.price));
+  const [bundle] = await db
+    .select({ occasions: bundles.occasions, inside: bundles.inside })
+    .from(bundles)
+    .where(eq(bundles.productId, id))
+    .limit(1);
   return {
     id: p.id,
     name: p.name,
@@ -98,6 +108,9 @@ async function productView(db: Db, id: string): Promise<AdminProduct> {
     isBoxEligible: p.isBoxEligible,
     giftItemCategory: p.giftItemCategory,
     personalisation: p.personalisation ?? null,
+    seoTitle: p.seoTitle,
+    seoDescription: p.seoDescription,
+    bundle: bundle ?? null,
     variants: vs.map((v) => ({
       id: v.id,
       name: v.name,
@@ -122,19 +135,27 @@ function slugOrSkuTaken(err: unknown): HttpError | null {
   return conflict('Another item already uses this slug. Pick a different one.', 'slug_taken');
 }
 
-/** Store images must be on Cloudinary (the storefront optimises only that host). */
-function cloudinaryOnly(urls: readonly (string | null)[], field: string): void {
+/**
+ * Store images must be on the shop's own Cloudinary account (the storefront optimises only that
+ * host, and another account's pictures are someone else's to change).
+ */
+function cloudinaryOnly(
+  urls: readonly (string | null)[],
+  field: string,
+  cloudName: string | undefined,
+): void {
   for (const url of urls) {
-    if (url !== null && new URL(url).hostname !== 'res.cloudinary.com') {
-      throw new HttpError(400, 'validation', 'Images must be uploaded to Cloudinary.', {
-        [field]: ['Images must be uploaded to Cloudinary.'],
-      });
-    }
+    if (url !== null && !isOwnImageUrl(url, cloudName)) throw foreignImageError(field);
   }
 }
 
-async function saveProduct(db: Db, input: ProductForm, id: string | null): Promise<string> {
-  cloudinaryOnly(input.images, 'images');
+async function saveProduct(
+  db: Db,
+  input: ProductForm,
+  id: string | null,
+  cloudName: string | undefined,
+): Promise<string> {
+  cloudinaryOnly(input.images, 'images', cloudName);
   const [cat] = await db
     .select({ name: categories.name })
     .from(categories)
@@ -158,6 +179,8 @@ async function saveProduct(db: Db, input: ProductForm, id: string | null): Promi
     isBoxEligible: input.isBoxEligible,
     giftItemCategory: input.isBoxEligible ? input.giftItemCategory : null,
     personalisation: input.personalisation,
+    seoTitle: input.seoTitle,
+    seoDescription: input.seoDescription,
     searchText: searchTextFor(input.name, input.tags, cat.name),
   };
   try {
@@ -205,6 +228,18 @@ async function saveProduct(db: Db, input: ProductForm, id: string | null): Promi
           if (row) keep.push(row.id);
         }
       }
+      // Ready-bundle details live beside the product.
+      if (input.bundle) {
+        await tx
+          .insert(bundles)
+          .values({ productId, occasions: input.bundle.occasions, inside: input.bundle.inside })
+          .onConflictDoUpdate({
+            target: bundles.productId,
+            set: { occasions: input.bundle.occasions, inside: input.bundle.inside },
+          });
+      } else {
+        await tx.delete(bundles).where(eq(bundles.productId, productId));
+      }
       // Variants left out are switched off, not deleted (orders point at them).
       await tx
         .update(variants)
@@ -229,6 +264,35 @@ export function cloudinarySignature(
   return createHash('sha1')
     .update(base + secret)
     .digest('hex');
+}
+
+/** Signed Cloudinary upload parameters for a folder (products, content, …). */
+export function signMedia(ctx: RouteContext, folder: string): MediaSignature {
+  const { env } = ctx;
+  const cloudName = env.CLOUDINARY_CLOUD_NAME;
+  const apiKey = env.CLOUDINARY_API_KEY;
+  const secret = env.CLOUDINARY_API_SECRET;
+  if (!cloudName || !apiKey || !secret) {
+    throw new HttpError(
+      503,
+      'media_unconfigured',
+      'Photo uploads need Cloudinary keys (CLOUDINARY_*). You can paste image links meanwhile.',
+    );
+  }
+  const timestamp = Math.floor(ctx.now().getTime() / 1000);
+  const fullFolder = `blushandbae/${folder}`;
+  return {
+    cloudName,
+    apiKey,
+    timestamp,
+    folder: fullFolder,
+    allowedFormats: ALLOWED_UPLOAD_FORMATS,
+    // Everything the browser sends besides the file is signed, so it can't widen the formats.
+    signature: cloudinarySignature(
+      { allowed_formats: ALLOWED_UPLOAD_FORMATS, folder: fullFolder, timestamp },
+      secret,
+    ),
+  };
 }
 
 export function adminCatalogRouter(ctx: RouteContext): Router {
@@ -307,7 +371,7 @@ export function adminCatalogRouter(ctx: RouteContext): Router {
 
   r.post('/products', async (req, res) => {
     const input = parse(productFormSchema, req.body);
-    const id = await saveProduct(db, input, null);
+    const id = await saveProduct(db, input, null, env.CLOUDINARY_CLOUD_NAME);
     await audit(ctx, req, 'product.create', 'product', id, { name: input.name, slug: input.slug });
     res.status(201).json({ product: await productView(db, id) });
   });
@@ -316,7 +380,7 @@ export function adminCatalogRouter(ctx: RouteContext): Router {
     const id = parse(idSchema, req.params.id);
     const input = parse(productFormSchema, req.body);
     const before = await productView(db, id);
-    await saveProduct(db, input, id);
+    await saveProduct(db, input, id, env.CLOUDINARY_CLOUD_NAME);
     const after = await productView(db, id);
     const changed = changes(before, after, PRODUCT_KEYS);
     if (JSON.stringify(before.variants) !== JSON.stringify(after.variants)) {
@@ -365,7 +429,7 @@ export function adminCatalogRouter(ctx: RouteContext): Router {
 
   async function saveCategory(req: Request, id: string | null) {
     const input = parse(categoryFormSchema, req.body);
-    cloudinaryOnly([input.heroImage], 'heroImage');
+    cloudinaryOnly([input.heroImage], 'heroImage', env.CLOUDINARY_CLOUD_NAME);
     try {
       if (id) {
         const [before] = await db.select().from(categories).where(eq(categories.id, id)).limit(1);
@@ -442,7 +506,7 @@ export function adminCatalogRouter(ctx: RouteContext): Router {
 
   async function saveCollection(req: Request, id: string | null) {
     const input = parse(collectionFormSchema, req.body);
-    cloudinaryOnly([input.heroImage], 'heroImage');
+    cloudinaryOnly([input.heroImage], 'heroImage', env.CLOUDINARY_CLOUD_NAME);
     const { productIds, ...fields } = input;
     try {
       await db.transaction(async (tx) => {
@@ -519,7 +583,7 @@ export function adminCatalogRouter(ctx: RouteContext): Router {
 
   r.post('/gift-boxes', async (req, res) => {
     const input = parse(giftBoxFormSchema, req.body);
-    cloudinaryOnly([input.image], 'image');
+    cloudinaryOnly([input.image], 'image', env.CLOUDINARY_CLOUD_NAME);
     const [row] = await db.insert(giftBoxes).values(input).returning({ id: giftBoxes.id });
     await audit(ctx, req, 'gift_box.create', 'gift_box', row?.id ?? null, { name: input.name });
     res.status(201).json(await giftSetup());
@@ -528,7 +592,7 @@ export function adminCatalogRouter(ctx: RouteContext): Router {
   r.put('/gift-boxes/:id', async (req, res) => {
     const id = parse(idSchema, req.params.id);
     const input = parse(giftBoxFormSchema, req.body);
-    cloudinaryOnly([input.image], 'image');
+    cloudinaryOnly([input.image], 'image', env.CLOUDINARY_CLOUD_NAME);
     const [before] = await db.select().from(giftBoxes).where(eq(giftBoxes.id, id)).limit(1);
     if (!before) throw notFound('We couldn’t find that box.');
     await db.update(giftBoxes).set(input).where(eq(giftBoxes.id, id));
@@ -579,26 +643,7 @@ export function adminCatalogRouter(ctx: RouteContext): Router {
   /** Signed upload parameters; the browser uploads straight to Cloudinary. */
   r.post('/media/sign', (req, res) => {
     const { folder } = parse(mediaSignSchema, req.body);
-    const cloudName = env.CLOUDINARY_CLOUD_NAME;
-    const apiKey = env.CLOUDINARY_API_KEY;
-    const secret = env.CLOUDINARY_API_SECRET;
-    if (!cloudName || !apiKey || !secret) {
-      throw new HttpError(
-        503,
-        'media_unconfigured',
-        'Photo uploads need Cloudinary keys (CLOUDINARY_*). You can paste image links meanwhile.',
-      );
-    }
-    const timestamp = Math.floor(ctx.now().getTime() / 1000);
-    const fullFolder = `blushandbae/${folder}`;
-    const body: MediaSignature = {
-      cloudName,
-      apiKey,
-      timestamp,
-      folder: fullFolder,
-      signature: cloudinarySignature({ folder: fullFolder, timestamp }, secret),
-    };
-    res.json(body);
+    res.json(signMedia(ctx, folder));
   });
 
   return r;

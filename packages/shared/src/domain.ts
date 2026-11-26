@@ -14,12 +14,20 @@ export type StaffRole = (typeof STAFF_ROLES)[number];
 export const USER_STATUSES = ['active', 'disabled'] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
 
-export const PERMISSIONS = ['orders', 'products', 'settings', 'coupons', 'customers'] as const;
+export const PERMISSIONS = [
+  'orders',
+  'products',
+  'content',
+  'settings',
+  'coupons',
+  'customers',
+] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 export const PERMISSION_LABELS: Readonly<Record<Permission, string>> = {
   orders: 'Orders',
   products: 'Products & categories',
+  content: 'Website content (home page, menus, pages)',
   settings: 'COD & checkout rules',
   coupons: 'Coupons',
   customers: 'Customers',

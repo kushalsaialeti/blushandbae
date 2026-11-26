@@ -3,6 +3,7 @@
 import {
   PERMISSIONS,
   PERMISSION_LABELS,
+  staffPasswordSchema,
   teamMemberCreateSchema,
   type Permission,
   type TeamMember,
@@ -94,8 +95,9 @@ export function TeamAdmin() {
         api.patch<TeamResponse>(`/admin/team/${mode.member.id}`, { permissions: mode.permissions }),
       );
     } else {
-      if (mode.password.length < 8) {
-        setErrors({ password: 'Use at least 8 characters.' });
+      const pw = staffPasswordSchema.safeParse(mode.password);
+      if (!pw.success) {
+        setErrors({ password: pw.error.issues[0]?.message ?? 'Check the password.' });
         return;
       }
       run(() =>

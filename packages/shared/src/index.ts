@@ -7,3 +7,4 @@ export * from './checkout';
 export * from './gifting';
 export * from './account';
 export * from './admin';
+export * from './content';

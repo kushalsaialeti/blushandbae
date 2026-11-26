@@ -1,15 +1,20 @@
 /**
- * Authentication: bcrypt passwords, JWT access + refresh tokens in httpOnly cookies, and the
- * request guards. Customers and admins use separate secrets, cookie names and paths.
+ * Authentication: bcrypt passwords, JWT access + refresh tokens in httpOnly cookies, server-side
+ * sessions, and the request guards. Customers and admins use separate secrets, cookie names and
+ * paths.
+ *
+ * Sessions: every sign-in creates a `sessions` row. Tokens carry its id, so signing out revokes
+ * the device on the server, and a refresh token that was already rotated (a stolen copy) revokes
+ * the whole session. token_version still signs a user out everywhere at once.
  */
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { hasPermission, isStaff, type Permission, type Role, type UserStatus } from '@bb/shared';
 import bcrypt from 'bcryptjs';
 import type { CookieOptions, Request, RequestHandler, Response } from 'express';
 import { errors as joseErrors, jwtVerify, SignJWT } from 'jose';
-import { eq } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt, or } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { users } from '../db/schema';
+import { sessions, users } from '../db/schema';
 import type { Env } from '../env';
 import { forbidden, unauthorized } from './http';
 
@@ -44,6 +49,13 @@ type TokenType = 'access' | 'refresh';
 export const ACCESS_TTL_S = 15 * 60;
 export const CUSTOMER_REFRESH_TTL_S = 30 * 24 * 60 * 60;
 export const ADMIN_REFRESH_TTL_S = 12 * 60 * 60;
+/**
+ * However active, an admin signs in again a week after signing in (the 12 h refresh window slides
+ * with use; this doesn't). Customers: 30 days without a visit ends the session.
+ */
+export const ADMIN_MAX_SESSION_MS = 7 * 24 * 60 * 60 * 1000;
+/** Two tabs refreshing at once: the older refresh token still works this long after rotation. */
+export const REFRESH_GRACE_MS = 60 * 1000;
 
 const ISSUER = 'bb-api';
 
@@ -62,6 +74,10 @@ function secretFor(env: Env, audience: Audience, type: TokenType): Uint8Array {
 export interface TokenClaims {
   userId: string;
   tokenVersion: number;
+  /** The sessions row this token belongs to. */
+  sessionId: string;
+  /** Refresh tokens only: this token's id (the session stores its sha256). */
+  jti?: string | undefined;
 }
 
 export async function signToken(
@@ -71,7 +87,12 @@ export async function signToken(
   claims: TokenClaims,
   ttlSeconds: number,
 ): Promise<string> {
-  return new SignJWT({ tv: claims.tokenVersion, typ: type })
+  return new SignJWT({
+    tv: claims.tokenVersion,
+    typ: type,
+    sid: claims.sessionId,
+    ...(claims.jti ? { jti: claims.jti } : {}),
+  })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(claims.userId)
     .setIssuer(ISSUER)
@@ -95,10 +116,21 @@ export async function verifyToken(
       audience,
       algorithms: ['HS256'],
     });
-    if (payload.typ !== type || typeof payload.sub !== 'string' || typeof payload.tv !== 'number') {
+    if (
+      payload.typ !== type ||
+      typeof payload.sub !== 'string' ||
+      typeof payload.tv !== 'number' ||
+      typeof payload.sid !== 'string' ||
+      (type === 'refresh' && typeof payload.jti !== 'string')
+    ) {
       return null;
     }
-    return { userId: payload.sub, tokenVersion: payload.tv };
+    return {
+      userId: payload.sub,
+      tokenVersion: payload.tv,
+      sessionId: payload.sid,
+      jti: typeof payload.jti === 'string' ? payload.jti : undefined,
+    };
   } catch (err: unknown) {
     if (err instanceof joseErrors.JOSEError) return null;
     throw err;
@@ -130,22 +162,6 @@ function cookieOptions(env: Env, path: string, maxAgeSeconds: number): CookieOpt
   };
 }
 
-export async function issueSession(
-  res: Response,
-  env: Env,
-  audience: Audience,
-  user: { id: string; tokenVersion: number },
-): Promise<void> {
-  const c = COOKIES[audience];
-  const claims = { userId: user.id, tokenVersion: user.tokenVersion };
-  const [access, refresh] = await Promise.all([
-    signToken(env, audience, 'access', claims, ACCESS_TTL_S),
-    signToken(env, audience, 'refresh', claims, c.refreshTtl),
-  ]);
-  res.cookie(c.access.name, access, cookieOptions(env, c.access.path, ACCESS_TTL_S));
-  res.cookie(c.refresh.name, refresh, cookieOptions(env, c.refresh.path, c.refreshTtl));
-}
-
 export function clearSession(res: Response, env: Env, audience: Audience): void {
   const c = COOKIES[audience];
   const base = { httpOnly: true, sameSite: 'lax', secure: env.NODE_ENV === 'production' } as const;
@@ -160,11 +176,210 @@ export function readCookie(req: Request, name: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+// ---------- sessions ----------
+
+const hashJti = (jti: string) => createHash('sha256').update(jti).digest('hex');
+const newJti = () => randomBytes(24).toString('base64url');
+/** The refresh window from `from`, never past an admin session's hard limit. */
+function refreshExpiry(audience: Audience, from: Date, createdAt: Date = from): Date {
+  const sliding = from.getTime() + COOKIES[audience].refreshTtl * 1000;
+  return new Date(
+    audience === 'admin' ? Math.min(sliding, createdAt.getTime() + ADMIN_MAX_SESSION_MS) : sliding,
+  );
+}
+
+/** Sets the access cookie, and the refresh cookie when a new refresh token id is given. */
+async function setSessionCookies(
+  res: Response,
+  env: Env,
+  audience: Audience,
+  claims: Omit<TokenClaims, 'jti'>,
+  jti: string | null,
+): Promise<void> {
+  const c = COOKIES[audience];
+  const access = await signToken(env, audience, 'access', claims, ACCESS_TTL_S);
+  res.cookie(c.access.name, access, cookieOptions(env, c.access.path, ACCESS_TTL_S));
+  if (jti) {
+    const refresh = await signToken(env, audience, 'refresh', { ...claims, jti }, c.refreshTtl);
+    res.cookie(c.refresh.name, refresh, cookieOptions(env, c.refresh.path, c.refreshTtl));
+  }
+}
+
+/** Signs the user in on this device: a new sessions row plus access and refresh cookies. */
+export async function issueSession(
+  res: Response,
+  env: Env,
+  db: Db,
+  audience: Audience,
+  user: { id: string; tokenVersion: number },
+): Promise<void> {
+  const jti = newJti();
+  const [row] = await db
+    .insert(sessions)
+    .values({
+      userId: user.id,
+      audience,
+      refreshJti: hashJti(jti),
+      expiresAt: refreshExpiry(audience, new Date()),
+    })
+    .returning({ id: sessions.id });
+  if (!row) throw new Error('session insert returned no row');
+  await setSessionCookies(
+    res,
+    env,
+    audience,
+    { userId: user.id, tokenVersion: user.tokenVersion, sessionId: row.id },
+    jti,
+  );
+}
+
+async function revokeSessionById(db: Db, id: string): Promise<void> {
+  await db
+    .update(sessions)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(sessions.id, id), isNull(sessions.revokedAt)));
+}
+
+export type RefreshOutcome<U> = { ok: true; user: U } | { ok: false; reason: 'invalid' | 'reused' };
+
+/**
+ * Refresh: checks the refresh cookie, its session and the user (`loadUser` returns null for
+ * anyone no longer allowed in), then rotates the refresh token. A refresh token that was already
+ * rotated, presented outside the short grace window, means a copy is in someone else's hands: the
+ * session is revoked.
+ */
+export async function refreshSession<U extends { id: string; tokenVersion: number }>(
+  req: Request,
+  res: Response,
+  env: Env,
+  db: Db,
+  audience: Audience,
+  loadUser: (id: string) => Promise<U | null>,
+): Promise<RefreshOutcome<U>> {
+  const claims = await verifyToken(
+    env,
+    audience,
+    'refresh',
+    readCookie(req, COOKIES[audience].refresh.name),
+  );
+  if (!claims?.jti) return { ok: false, reason: 'invalid' };
+  const now = new Date();
+  const [session] = await db
+    .select()
+    .from(sessions)
+    .where(
+      and(
+        eq(sessions.id, claims.sessionId),
+        eq(sessions.userId, claims.userId),
+        eq(sessions.audience, audience),
+        isNull(sessions.revokedAt),
+        gt(sessions.expiresAt, now),
+      ),
+    )
+    .limit(1);
+  if (!session) return { ok: false, reason: 'invalid' };
+  if (audience === 'admin' && now.getTime() - session.createdAt.getTime() >= ADMIN_MAX_SESSION_MS) {
+    await revokeSessionById(db, session.id);
+    return { ok: false, reason: 'invalid' };
+  }
+  const user = await loadUser(claims.userId);
+  if (user?.tokenVersion !== claims.tokenVersion) {
+    await revokeSessionById(db, session.id);
+    return { ok: false, reason: 'invalid' };
+  }
+  const base = { userId: user.id, tokenVersion: user.tokenVersion, sessionId: session.id };
+  const presented = hashJti(claims.jti);
+
+  if (presented === session.refreshJti) {
+    const next = newJti();
+    const rotated = await db
+      .update(sessions)
+      .set({
+        refreshJti: hashJti(next),
+        previousJti: presented,
+        rotatedAt: now,
+        expiresAt: refreshExpiry(audience, now, session.createdAt),
+      })
+      // Only if nobody rotated it in the meantime.
+      .where(and(eq(sessions.id, session.id), eq(sessions.refreshJti, presented)))
+      .returning({ id: sessions.id });
+    // Lost the race to another tab: that tab's answer carries the new refresh cookie.
+    await setSessionCookies(res, env, audience, base, rotated.length ? next : null);
+    return { ok: true, user };
+  }
+  const withinGrace =
+    presented === session.previousJti &&
+    session.rotatedAt !== null &&
+    now.getTime() - session.rotatedAt.getTime() < REFRESH_GRACE_MS;
+  if (withinGrace) {
+    await setSessionCookies(res, env, audience, base, null);
+    return { ok: true, user };
+  }
+  await revokeSessionById(db, session.id);
+  return { ok: false, reason: 'reused' };
+}
+
+/** Signs this device out: revokes its session (named by either cookie) and clears the cookies. */
+export async function endSession(
+  req: Request,
+  res: Response,
+  env: Env,
+  db: Db,
+  audience: Audience,
+): Promise<void> {
+  const c = COOKIES[audience];
+  const claims =
+    (await verifyToken(env, audience, 'refresh', readCookie(req, c.refresh.name))) ??
+    (await verifyToken(env, audience, 'access', readCookie(req, c.access.name)));
+  if (claims) {
+    await db
+      .update(sessions)
+      .set({ revokedAt: new Date() })
+      .where(
+        and(
+          eq(sessions.id, claims.sessionId),
+          eq(sessions.userId, claims.userId),
+          isNull(sessions.revokedAt),
+        ),
+      );
+  }
+  clearSession(res, env, audience);
+}
+
+/** Revokes every session of a user for one audience (password change, "sign out everywhere"). */
+export async function revokeAllSessions(db: Db, userId: string, audience: Audience): Promise<void> {
+  await db
+    .update(sessions)
+    .set({ revokedAt: new Date() })
+    .where(
+      and(eq(sessions.userId, userId), eq(sessions.audience, audience), isNull(sessions.revokedAt)),
+    );
+}
+
+/** Deletes sessions that ended more than a day ago (run by the server's minute sweep). */
+export async function sweepSessions(db: Db, now: Date): Promise<void> {
+  const cutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  await db
+    .delete(sessions)
+    .where(or(lt(sessions.expiresAt, cutoff), lt(sessions.revokedAt, cutoff)));
+}
+
+/** The session behind an access token is neither revoked nor expired. */
+function activeSession(claims: TokenClaims, audience: Audience) {
+  return and(
+    eq(sessions.id, claims.sessionId),
+    eq(sessions.userId, claims.userId),
+    eq(sessions.audience, audience),
+    isNull(sessions.revokedAt),
+    gt(sessions.expiresAt, new Date()),
+  );
+}
+
 // ---------- request principals ----------
 
 export interface CustomerPrincipal {
   id: string;
-  /** From the access token; account routes compare it with the database. */
+  /** From the access token (already checked against the database). */
   tokenVersion: number;
 }
 
@@ -193,40 +408,71 @@ export function currentAdmin(req: Request): AdminPrincipal {
   return admin;
 }
 
-/** Reads the customer access cookie if present; never rejects. */
-export function optionalCustomer(env: Env): RequestHandler {
+/**
+ * The customer behind the access cookie, if their session, account and token version all still
+ * hold: signing out or changing the password ends access at once, not 15 minutes later.
+ */
+async function customerFrom(
+  req: Request,
+  env: Env,
+  db: Db,
+): Promise<{ principal: CustomerPrincipal | null; signedToken: boolean }> {
+  const claims = await verifyToken(
+    env,
+    'customer',
+    'access',
+    readCookie(req, COOKIES.customer.access.name),
+  );
+  if (!claims) return { principal: null, signedToken: false };
+  const [row] = await db
+    .select({ id: users.id })
+    .from(users)
+    .innerJoin(sessions, activeSession(claims, 'customer'))
+    .where(
+      and(
+        eq(users.id, claims.userId),
+        eq(users.role, 'customer'),
+        eq(users.status, 'active'),
+        eq(users.tokenVersion, claims.tokenVersion),
+      ),
+    )
+    .limit(1);
+  return {
+    principal: row ? { id: row.id, tokenVersion: claims.tokenVersion } : null,
+    signedToken: true,
+  };
+}
+
+/** Reads the customer access cookie if present; never rejects (a stale one means a guest). */
+export function optionalCustomer(env: Env, db: Db): RequestHandler {
   return async (req, _res, next) => {
-    const claims = await verifyToken(
-      env,
-      'customer',
-      'access',
-      readCookie(req, COOKIES.customer.access.name),
-    );
-    if (claims) customers.set(req, { id: claims.userId, tokenVersion: claims.tokenVersion });
+    const { principal } = await customerFrom(req, env, db);
+    if (principal) customers.set(req, principal);
     next();
   };
 }
 
-export function requireCustomer(env: Env): RequestHandler {
+export function requireCustomer(env: Env, db: Db): RequestHandler {
   return async (req, _res, next) => {
-    const claims = await verifyToken(
-      env,
-      'customer',
-      'access',
-      readCookie(req, COOKIES.customer.access.name),
-    );
-    if (!claims) {
-      next(unauthorized());
+    const { principal, signedToken } = await customerFrom(req, env, db);
+    if (!principal) {
+      // A genuine token whose session, account or version no longer holds.
+      next(
+        signedToken
+          ? unauthorized('Your session has ended. Please sign in again.', 'session_expired')
+          : unauthorized(),
+      );
       return;
     }
-    customers.set(req, { id: claims.userId, tokenVersion: claims.tokenVersion });
+    customers.set(req, principal);
     next();
   };
 }
 
 /**
- * Admin guard. The admin is re-read from the database on every request, so a disabled admin, a
- * changed role or a bumped token_version is rejected immediately (section 10).
+ * Admin guard. The admin and their session are re-read from the database on every request, so
+ * a disabled admin, a changed role, a bumped token_version or a signed-out device is rejected
+ * immediately (section 10).
  */
 export function requireAdmin(env: Env, db: Db, permission?: Permission): RequestHandler {
   return async (req, _res, next) => {
@@ -251,6 +497,7 @@ export function requireAdmin(env: Env, db: Db, permission?: Permission): Request
         tokenVersion: users.tokenVersion,
       })
       .from(users)
+      .innerJoin(sessions, activeSession(claims, 'admin'))
       .where(eq(users.id, claims.userId))
       .limit(1);
     if (

@@ -8,14 +8,14 @@ import { Router } from 'express';
 import { users } from '../db/schema';
 import { writeAudit } from '../lib/audit';
 import {
-  COOKIES,
   clearSession,
   currentAdmin,
+  endSession,
   issueSession,
-  readCookie,
+  refreshSession,
   requireAdmin,
+  revokeAllSessions,
   verifyPassword,
-  verifyToken,
 } from '../lib/auth';
 import { parse, unauthorized } from '../lib/http';
 import { limiter } from '../lib/rate-limit';
@@ -51,16 +51,22 @@ const INVALID_LOGIN = 'That email and password don’t match.';
 export function adminAuthRouter(ctx: RouteContext): Router {
   const { db, env } = ctx;
   const r = Router();
-  const authLimit = limiter(ctx.rateLimits.auth);
+  const authLimit = limiter(ctx.rateLimits.auth, { store: { db, name: 'admin-auth' } });
+  // Per email, wrong passwords only: an admin account can't be guessed from many IPs.
+  const emailLimit = limiter(ctx.rateLimits.adminLoginEmail, {
+    store: { db, name: 'admin-login-email' },
+    by: 'email',
+    failuresOnly: true,
+  });
 
-  r.post('/login', authLimit, async (req, res) => {
+  r.post('/login', authLimit, emailLimit, async (req, res) => {
     const input = parse(loginSchema, req.body);
     const [u] = await db.select().from(users).where(eq(users.email, input.email)).limit(1);
     const eligible = u && isStaff(u.role) && u.status === 'active' ? u : null;
     const ok = await verifyPassword(input.password, eligible?.passwordHash ?? null);
     if (!ok || !eligible) throw unauthorized(INVALID_LOGIN, 'invalid_credentials');
     await db.update(users).set({ lastLoginAt: ctx.now() }).where(eq(users.id, eligible.id));
-    await issueSession(res, env, 'admin', eligible);
+    await issueSession(res, env, db, 'admin', eligible);
     await writeAudit(db, {
       actor: eligible,
       action: 'admin.sign_in',
@@ -72,31 +78,20 @@ export function adminAuthRouter(ctx: RouteContext): Router {
   });
 
   r.post('/refresh', async (req, res) => {
-    const claims = await verifyToken(
-      env,
-      'admin',
-      'refresh',
-      readCookie(req, COOKIES.admin.refresh.name),
-    );
-    const [u] = claims
-      ? await db.select().from(users).where(eq(users.id, claims.userId)).limit(1)
-      : [];
-    if (
-      !claims ||
-      !u ||
-      !isStaff(u.role) ||
-      u.status !== 'active' ||
-      u.tokenVersion !== claims.tokenVersion
-    ) {
+    const outcome = await refreshSession(req, res, env, db, 'admin', async (id) => {
+      const [u] = await db.select().from(users).where(eq(users.id, id)).limit(1);
+      return u && isStaff(u.role) && u.status === 'active' ? u : null;
+    });
+    if (!outcome.ok) {
+      if (outcome.reason === 'reused') ctx.logger.warn('admin refresh token reused');
       clearSession(res, env, 'admin');
       throw unauthorized('Your admin session has ended. Please sign in again.', 'session_expired');
     }
-    await issueSession(res, env, 'admin', u);
-    res.json({ admin: publicAdmin(u) });
+    res.json({ admin: publicAdmin(outcome.user) });
   });
 
-  r.post('/logout', (_req, res) => {
-    clearSession(res, env, 'admin');
+  r.post('/logout', async (req, res) => {
+    await endSession(req, res, env, db, 'admin');
     res.json({ ok: true });
   });
 
@@ -107,6 +102,7 @@ export function adminAuthRouter(ctx: RouteContext): Router {
       .update(users)
       .set({ tokenVersion: sql`${users.tokenVersion} + 1` })
       .where(eq(users.id, admin.id));
+    await revokeAllSessions(db, admin.id, 'admin');
     await writeAudit(db, {
       actor: admin,
       action: 'admin.sign_out_everywhere',

@@ -50,6 +50,9 @@ export const RELAXED_LIMITS: RateLimits = {
   quote: { windowMs: 60_000, limit: 10_000 },
   checkout: { windowMs: 60_000, limit: 10_000 },
   reviews: { windowMs: 60_000, limit: 10_000 },
+  loginEmail: { windowMs: 60_000, limit: 10_000 },
+  adminLoginEmail: { windowMs: 60_000, limit: 10_000 },
+  forgotEmail: { windowMs: 60_000, limit: 10_000 },
 };
 
 export interface TestApi {

@@ -1,12 +1,14 @@
 /**
  * Admin orders (/api/admin/orders, orders permission) and the dashboard (/api/admin/dashboard,
- * any admin). Status changes follow section 11.3 exactly; shipping needs a courier and AWB.
+ * any admin; the latest orders, with customer names and phones, only with the orders
+ * permission). Status changes follow section 11.3 exactly; shipping needs a courier and AWB.
  */
 import {
   LOW_STOCK_THRESHOLD,
   ORDER_TRANSITIONS,
   adminOrdersQuerySchema,
   checkTransition,
+  hasPermission,
   idSchema,
   orderNoteSchema,
   orderStatusUpdateSchema,
@@ -81,8 +83,10 @@ const COUNTED: OrderStatus[] = ['confirmed', 'packed', 'shipped', 'delivered'];
 export function adminDashboardRouter(ctx: RouteContext): Router {
   const r = Router();
   r.use(requireAdmin(ctx.env, ctx.db));
-  r.get('/', async (_req, res) => {
+  r.get('/', async (req, res) => {
     const { db } = ctx;
+    // Every admin lands here; customer details are for those who handle orders.
+    const seesOrders = hasPermission(currentAdmin(req), 'orders');
     const since = startOfIstDay(ctx.now());
     const [[today], [toPack], [toShip], [cod], low, latest] = await Promise.all([
       db
@@ -119,7 +123,9 @@ export function adminDashboardRouter(ctx: RouteContext): Router {
         )
         .orderBy(asc(variants.stock), asc(products.name))
         .limit(10),
-      db.select().from(orders).orderBy(desc(orders.createdAt)).limit(8),
+      seesOrders
+        ? db.select().from(orders).orderBy(desc(orders.createdAt)).limit(8)
+        : Promise.resolve(null),
     ]);
     const body: AdminDashboard = {
       today: { orders: today?.n ?? 0, revenue: Number(today?.revenue ?? 0) },
@@ -127,7 +133,7 @@ export function adminDashboardRouter(ctx: RouteContext): Router {
       toShip: toShip?.n ?? 0,
       codToCollect: { orders: cod?.n ?? 0, amount: Number(cod?.amount ?? 0) },
       lowStock: low,
-      latest: await rowsFor(db, latest),
+      latest: latest ? await rowsFor(db, latest) : null,
     };
     res.set('Cache-Control', 'private, no-store');
     res.json(body);

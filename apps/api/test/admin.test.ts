@@ -302,8 +302,19 @@ describe('orders', () => {
   it('counts the dashboard', async () => {
     const d = (await owner.get('/api/admin/dashboard')).body as AdminDashboard;
     expect(d.today.orders).toBeGreaterThan(0);
-    expect(d.latest.length).toBeGreaterThan(0);
+    expect(d.latest?.length).toBeGreaterThan(0);
     expect(d.toPack).toBeGreaterThanOrEqual(0);
+  });
+
+  it('shows customer names and phones on the dashboard only to admins who handle orders', async () => {
+    const { res, email } = await createAdmin(['products']);
+    expect(res.status).toBe(201);
+    const products = await signIn(email);
+    const d = (await products.get('/api/admin/dashboard')).body as AdminDashboard;
+    expect(d.latest).toBeNull();
+    expect(d.today.orders).toBeGreaterThan(0);
+    const id = teamOf(res).admins.find((a) => a.email === email)?.id ?? '';
+    await patch(owner, `/api/admin/team/${id}`, { status: 'disabled' });
   });
 });
 
@@ -437,9 +448,17 @@ describe('media uploads', () => {
       const sig = (await c.post('/api/admin/media/sign', { folder: 'products' }))
         .body as MediaSignature;
       const expected = createHash('sha1')
-        .update(`folder=blushandbae/products&timestamp=${sig.timestamp}shh`)
+        .update(
+          `allowed_formats=jpg,png,webp&folder=blushandbae/products&timestamp=${sig.timestamp}shh`,
+        )
         .digest('hex');
-      expect(sig).toMatchObject({ cloudName: 'bb', apiKey: '123', folder: 'blushandbae/products' });
+      // The formats are signed too, so the browser can't widen them (no SVG).
+      expect(sig).toMatchObject({
+        cloudName: 'bb',
+        apiKey: '123',
+        folder: 'blushandbae/products',
+        allowedFormats: 'jpg,png,webp',
+      });
       expect(sig.signature).toBe(expected);
     } finally {
       await withKeys.close();

@@ -1,6 +1,6 @@
 'use client';
 
-import type { ProductSummary } from '@bb/shared';
+import type { HomeContent, ProductSummary } from '@bb/shared';
 import Link from 'next/link';
 import { useState } from 'react';
 import { StoreProductCard } from '@/components/product/StoreProductCard';
@@ -11,10 +11,12 @@ type TabKey = 'trending' | 'best' | 'gifts';
 
 /** "what everyone's adding": chips with role=tab switching an 8-card grid. */
 export function Trending({
+  content,
   trending,
   bestsellers,
   gifts,
 }: {
+  content: HomeContent['trending'];
   trending: readonly ProductSummary[];
   bestsellers: readonly ProductSummary[];
   gifts: readonly ProductSummary[];
@@ -30,9 +32,9 @@ export function Trending({
     </ul>
   );
   const items = [
-    { value: 'trending' as const, label: 'trending now', content: grid(trending) },
-    { value: 'best' as const, label: 'bestsellers', content: grid(bestsellers) },
-    { value: 'gifts' as const, label: 'gifts she’ll love', content: grid(gifts) },
+    { value: 'trending' as const, label: content.tabs.trending, content: grid(trending) },
+    { value: 'best' as const, label: content.tabs.bestsellers, content: grid(bestsellers) },
+    { value: 'gifts' as const, label: content.tabs.gifts, content: grid(gifts) },
   ].filter(
     (t) =>
       (t.value === 'trending' ? trending : t.value === 'best' ? bestsellers : gifts).length > 0,
@@ -41,7 +43,9 @@ export function Trending({
   return (
     <section aria-labelledby="trending-title" className="reveal page-x pt-10 lg:pt-24">
       <h2 id="trending-title" className="h2 m-0 text-center">
-        what everyone’s <span className="script text-[42px] lg:text-[64px]">adding</span>
+        {content.heading.before ? `${content.heading.before} ` : null}
+        <span className="script text-[42px] lg:text-[64px]">{content.heading.script}</span>
+        {content.heading.after ? ` ${content.heading.after}` : null}
       </h2>
       <div className="mt-3.5 lg:mt-[22px]">
         <Tabs
@@ -53,14 +57,14 @@ export function Trending({
         />
       </div>
       <Link
-        href="/shop"
+        href={content.viewAll.href}
         className={buttonClass({
           variant: 'line',
           fullWidth: true,
           className: 'mt-[22px] lg:hidden',
         })}
       >
-        view all
+        {content.viewAll.label}
       </Link>
     </section>
   );

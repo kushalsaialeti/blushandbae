@@ -16,10 +16,10 @@ import {
   type QuoteProblem,
   type QuoteResponse,
 } from '@bb/shared';
-import { eq, inArray } from 'drizzle-orm';
+import { and, count, eq, gt, inArray, or, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { categories, coupons, products, variants } from '../db/schema';
-import { getCodProfile, hasPlacedOrder } from './customers';
+import { categories, coupons, orders, products, variants } from '../db/schema';
+import { getCodProfile, hasPlacedOrder, hasShopper, ownerOf, type Shopper } from './customers';
 import { resolveBoxes, type ResolvedBox } from './gifting';
 
 export interface ResolvedLine extends QuoteLineView {
@@ -33,6 +33,7 @@ export interface QuoteInputs {
   couponCode?: string | undefined;
   pincode?: string | undefined;
   phone?: string | undefined;
+  email?: string | undefined;
   paymentMethod: PaymentMethod;
   giftWrap: boolean;
   userId: string | null;
@@ -150,13 +151,55 @@ export async function resolveLines(
   return { lines, problems };
 }
 
-export async function findCoupon(db: Db, code: string): Promise<CouponRecord | null> {
+/**
+ * Orders that hold a use of a coupon: confirmed ones (and onwards), plus unpaid online orders
+ * whose payment window is still open. Cancelled and expired orders free their use.
+ */
+function holdsCouponUse(code: string, now: Date): SQL | undefined {
+  return and(
+    eq(orders.couponCode, code),
+    or(
+      inArray(orders.status, ['confirmed', 'packed', 'shipped', 'delivered', 'rto']),
+      and(eq(orders.status, 'pending_payment'), gt(orders.expiresAt, now)),
+    ),
+  );
+}
+
+/**
+ * The coupon as the pricing rules see it for this shopper. `usedCount` also counts unpaid online
+ * orders still holding a use, so the cap can't be passed by orders placed at the same moment
+ * (POST /orders locks the coupon row first).
+ */
+export async function findCoupon(
+  db: Db,
+  code: string,
+  who: Shopper = {},
+  now: Date = new Date(),
+): Promise<CouponRecord | null> {
   const [c] = await db
     .select()
     .from(coupons)
     .where(eq(coupons.code, code.trim().toUpperCase()))
     .limit(1);
   if (!c) return null;
+  const [[pending], [mine]] = await Promise.all([
+    db
+      .select({ n: count() })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.couponCode, c.code),
+          eq(orders.status, 'pending_payment'),
+          gt(orders.expiresAt, now),
+        ),
+      ),
+    c.maxUsesPerCustomer !== null && hasShopper(who)
+      ? db
+          .select({ n: count() })
+          .from(orders)
+          .where(and(holdsCouponUse(c.code, now), ownerOf(who)))
+      : Promise.resolve([{ n: 0 }]),
+  ]);
   return {
     code: c.code,
     type: c.type,
@@ -164,7 +207,9 @@ export async function findCoupon(db: Db, code: string): Promise<CouponRecord | n
     maxDiscount: c.maxDiscount,
     minOrder: c.minOrder,
     maxUses: c.maxUses,
-    usedCount: c.usedCount,
+    usedCount: c.usedCount + (pending?.n ?? 0),
+    maxUsesPerCustomer: c.maxUsesPerCustomer,
+    usesByShopper: mine?.n ?? 0,
     firstOrderOnly: c.firstOrderOnly,
     startsAt: c.startsAt,
     endsAt: c.endsAt,
@@ -179,7 +224,11 @@ export async function quoteBag(
   input: QuoteInputs,
   now: Date,
 ): Promise<QuoteResult> {
-  const who = { userId: input.userId, phone: input.phone ?? null };
+  const who: Shopper = {
+    userId: input.userId,
+    phone: input.phone ?? null,
+    email: input.email ?? null,
+  };
   // Loose lines first, then boxes, sharing one stock tally.
   const claimed = new Map<string, number>();
   const resolved = await resolveLines(db, input.items, claimed);
@@ -188,7 +237,7 @@ export async function quoteBag(
   const boxes = built.boxes;
   const problems = [...resolved.problems, ...built.problems];
   const [couponRecord, customer, placed] = await Promise.all([
-    input.couponCode ? findCoupon(db, input.couponCode) : Promise.resolve(null),
+    input.couponCode ? findCoupon(db, input.couponCode, who, now) : Promise.resolve(null),
     getCodProfile(db, who),
     hasPlacedOrder(db, who),
   ]);

@@ -1,6 +1,6 @@
+import type { HomeContent, StoreContent } from '@bb/shared';
 import Image from 'next/image';
 import { Placeholder, type PlaceholderTone } from '@/components/brand/Placeholder';
-import { storeConfig } from '@/lib/config';
 import { SectionHeading } from './SectionHeading';
 
 const SHAPES: { h: string; r: string; tone: PlaceholderTone }[] = [
@@ -17,19 +17,31 @@ const SHAPES: { h: string; r: string; tone: PlaceholderTone }[] = [
 ];
 
 /**
- * "worn & loved": the Instagram grid. Tiles show the owner's post images once added to the
- * config; until then soft placeholders link to the real profile. The star rating and review
+ * "worn & loved": the Instagram grid. Tiles show the owner's post images once added in the
+ * admin; until then soft placeholders link to the real profile. The star rating and review
  * quote from the canvas appear only when real reviews exist (Phase 6), never invented.
  */
-export function InstagramStrip() {
-  const ig = storeConfig.instagram;
+export function InstagramStrip({
+  content,
+  store,
+}: {
+  content: HomeContent['instagram'];
+  store: StoreContent;
+}) {
+  const ig = { handle: store.instagramHandle, url: store.instagramUrl };
   return (
     <section
       aria-labelledby="ig-title"
       className="reveal page-x grid gap-4 pt-10 lg:grid-cols-[4fr_8fr] lg:gap-12 lg:pt-24"
     >
       <div>
-        <SectionHeading id="ig-title" eyebrow="#blushandbae" before="worn &" script="loved" />
+        <SectionHeading
+          id="ig-title"
+          eyebrow={content.eyebrow}
+          before={content.heading.before}
+          script={content.heading.script}
+          after={content.heading.after}
+        />
         <p className="muted mt-3 mb-0 text-[13px] lg:mt-6">
           tag{' '}
           <a
@@ -46,7 +58,7 @@ export function InstagramStrip() {
       </div>
       <ul className="m-0 grid list-none grid-cols-2 items-start gap-2.5 p-0 lg:grid-cols-3 lg:gap-4">
         {SHAPES.map((s, i) => {
-          const src = storeConfig.instagramTiles[i];
+          const src = content.images[i];
           return (
             <li key={i} className={s.h.includes('hidden') ? 'hidden lg:block' : undefined}>
               <a

@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@bb/shared';
 import { describe, expect, it } from 'vitest';
 import { can } from '@/lib/admin-session';
 import { ADMIN_NAV, needFor } from './AdminShell';
@@ -25,12 +26,7 @@ describe('admin permissions in the UI', () => {
     };
     expect(
       ADMIN_NAV.filter(
-        (n) =>
-          n.need === null ||
-          can(
-            { ...owner, permissions: ['orders', 'products', 'settings', 'coupons', 'customers'] },
-            n.need,
-          ),
+        (n) => n.need === null || can({ ...owner, permissions: [...PERMISSIONS] }, n.need),
       ),
     ).toHaveLength(ADMIN_NAV.length);
     expect(

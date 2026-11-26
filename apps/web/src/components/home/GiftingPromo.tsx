@@ -1,3 +1,4 @@
+import type { HomeContent } from '@bb/shared';
 import Link from 'next/link';
 import { HeartsBand } from '@/components/brand/HeartsBand';
 import { Placeholder, type PlaceholderTone } from '@/components/brand/Placeholder';
@@ -5,22 +6,9 @@ import { buttonClass } from '@/components/ui/Button';
 
 const BOX: (PlaceholderTone | null)[] = ['blush', 't4', 't3', 't2', null, null];
 
-const STEPS = [
-  { title: 'pick a box', sub: 'mini, classic or grand', short: 'pick a box' },
-  {
-    title: 'fill it with her favourites',
-    sub: 'watch it come together, price updates as you go',
-    short: 'fill it',
-  },
-  {
-    title: 'wrap, write, send',
-    sub: 'satin ribbon, handwritten note, prices hidden',
-    short: 'wrap & send',
-  },
-];
-
 /** Gifting Studio promo on blush with hearts: a box where four items fly in, three steps. */
-export function GiftingPromo() {
+export function GiftingPromo({ content }: { content: HomeContent['studio'] }) {
+  const STEPS = content.steps;
   return (
     <HeartsBand aria-labelledby="studio-title" className="reveal mt-0 lg:mt-24">
       <div className="page-x grid items-center gap-4 py-9 lg:grid-cols-2 lg:gap-16 lg:py-[88px]">
@@ -49,16 +37,18 @@ export function GiftingPromo() {
             <span className="absolute -top-2.5 -bottom-2.5 left-1/2 w-3 -translate-x-1/2 rounded-[2px] bg-rosegold lg:-top-4 lg:-bottom-4 lg:w-4" />
           </div>
           <div className="rise d3 absolute right-1 bottom-1.5 -rotate-3 rounded-[10px] bg-paper px-2.5 py-1.5 shadow-[0_10px_24px_-12px_rgba(143,79,85,0.5)] lg:right-[30px] lg:bottom-[50px] lg:rounded-[12px] lg:px-[18px] lg:py-3">
-            <span className="hand text-[18px] text-cocoa-700 lg:text-[26px]">
-              happy 21st, bestie ♡
-            </span>
+            <span className="hand text-[18px] text-cocoa-700 lg:text-[26px]">{content.note}</span>
           </div>
         </div>
 
         <div>
-          <div className="eyebrow text-[11px] lg:text-[12px]">the gifting studio</div>
+          {content.eyebrow ? (
+            <div className="eyebrow text-[11px] lg:text-[12px]">{content.eyebrow}</div>
+          ) : null}
           <h2 id="studio-title" className="h2 lg:text-[58px] lg:leading-[1.02]">
-            build a box she’ll <span className="script text-[44px] lg:text-[72px]">screenshot</span>
+            {content.heading.before ? `${content.heading.before} ` : null}
+            <span className="script text-[44px] lg:text-[72px]">{content.heading.script}</span>
+            {content.heading.after ? ` ${content.heading.after}` : null}
           </h2>
           <ol className="m-0 mt-4 grid list-none grid-cols-3 gap-2 p-0 text-center text-[12px] lg:mt-[30px] lg:flex lg:flex-col lg:gap-[18px] lg:text-left lg:text-[14px]">
             {STEPS.map((s, i) => (
@@ -79,17 +69,19 @@ export function GiftingPromo() {
           </ol>
           <div className="mt-[18px] flex flex-col gap-3 lg:mt-[34px] lg:flex-row">
             <Link
-              href="/gifting/build"
+              href={content.primary.href}
               className={buttonClass({ fullWidth: true, className: 'lg:w-auto' })}
             >
-              start building
+              {content.primary.label}
             </Link>
-            <Link
-              href="/gifting/finder"
-              className={buttonClass({ variant: 'line', className: 'hidden lg:inline-flex' })}
-            >
-              gift finder quiz
-            </Link>
+            {content.secondary ? (
+              <Link
+                href={content.secondary.href}
+                className={buttonClass({ variant: 'line', className: 'hidden lg:inline-flex' })}
+              >
+                {content.secondary.label}
+              </Link>
+            ) : null}
           </div>
         </div>
       </div>

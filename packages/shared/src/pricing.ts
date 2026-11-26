@@ -107,7 +107,12 @@ export interface CouponRecord {
   maxDiscount: Paise | null;
   minOrder: Paise;
   maxUses: number | null;
+  /** Uses taken: confirmed orders plus unpaid online orders still holding one. */
   usedCount: number;
+  /** Uses allowed per shopper; null = no limit. */
+  maxUsesPerCustomer: number | null;
+  /** This shopper's uses so far (by account, email or phone), counted the same way. */
+  usesByShopper: number;
   firstOrderOnly: boolean;
   startsAt: Date | null;
   endsAt: Date | null;
@@ -122,6 +127,7 @@ export const COUPON_REJECTIONS = [
   'used_up',
   'below_minimum',
   'first_order_only',
+  'already_used',
 ] as const;
 export type CouponRejection = (typeof COUPON_REJECTIONS)[number];
 
@@ -175,6 +181,14 @@ export function applyCoupon(
   }
   if (coupon.firstOrderOnly && !ctx.isFirstOrder) {
     return reject('first_order_only', `${display} is for your first order only.`);
+  }
+  if (coupon.maxUsesPerCustomer !== null && coupon.usesByShopper >= coupon.maxUsesPerCustomer) {
+    return reject(
+      'already_used',
+      coupon.maxUsesPerCustomer === 1
+        ? `You've already used ${display}.`
+        : `You've used ${display} the most times it allows.`,
+    );
   }
 
   let discount: Paise;

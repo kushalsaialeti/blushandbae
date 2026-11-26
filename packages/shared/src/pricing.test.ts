@@ -36,6 +36,8 @@ function coupon(overrides: Partial<CouponRecord> = {}): CouponRecord {
     minOrder: 0,
     maxUses: null,
     usedCount: 0,
+    maxUsesPerCustomer: null,
+    usesByShopper: 0,
     firstOrderOnly: false,
     startsAt: null,
     endsAt: null,
@@ -226,6 +228,12 @@ describe('applyCoupon', () => {
     ['expired', coupon({ endsAt: new Date('2026-11-01') }), {}, 'expired'],
     ['expires exactly now', coupon({ endsAt: NOW }), {}, 'expired'],
     ['used up', coupon({ maxUses: 100, usedCount: 100 }), {}, 'used_up'],
+    [
+      'per-customer limit reached',
+      coupon({ maxUsesPerCustomer: 1, usesByShopper: 1 }),
+      {},
+      'already_used',
+    ],
     ['below minimum order', coupon({ minOrder: 1_500_00 }), {}, 'below_minimum'],
     [
       'first order only',

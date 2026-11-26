@@ -2,21 +2,21 @@
  * `pnpm db:reset-owner-password`: sets the super admin's password to SUPER_ADMIN_PASSWORD and
  * signs them out everywhere. For when the owner is locked out. Run with the API stopped.
  */
-import { passwordSchema } from '@bb/shared';
+import { staffPasswordSchema } from '@bb/shared';
 import { eq, sql } from 'drizzle-orm';
 import { hashPassword } from '../lib/auth';
 import { loadEnvOrExit } from '../lib/load-env';
-import { createDatabase } from './client';
+import { createDatabase, databaseOptions } from './client';
 import { users } from './schema';
 
 const env = loadEnvOrExit();
-const parsed = passwordSchema.min(12).safeParse(env.SUPER_ADMIN_PASSWORD);
+const parsed = staffPasswordSchema.safeParse(env.SUPER_ADMIN_PASSWORD);
 if (!parsed.success) {
   console.error('Set SUPER_ADMIN_PASSWORD (12+ characters) in .env first.');
   process.exit(1);
 }
 
-const database = createDatabase(env.DATABASE_URL);
+const database = createDatabase(env.DATABASE_URL, databaseOptions(env));
 try {
   const [owner] = await database.db
     .update(users)

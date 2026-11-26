@@ -3,15 +3,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { storeConfig } from '@/lib/config';
-import {
-  isPolicyPublished,
-  isPolicySlug,
-  POLICY_META,
-  policyFacts,
-  publishedPolicies,
-} from '@/lib/policies';
-import { apiGet } from '@/lib/server';
+import { isPolicySlug, POLICY_META, policyFacts } from '@/lib/policies';
+import { apiGet, getContent, SETTINGS_TAG } from '@/lib/server';
+import { publishedPolicies } from '@/lib/site-content';
 
 export async function generateMetadata(props: PageProps<'/policies/[slug]'>): Promise<Metadata> {
   const { slug } = await props.params;
@@ -28,14 +22,16 @@ export async function generateMetadata(props: PageProps<'/policies/[slug]'>): Pr
  */
 export default async function PolicyPage(props: PageProps<'/policies/[slug]'>) {
   const { slug } = await props.params;
-  if (!isPolicySlug(slug) || !isPolicyPublished(slug)) notFound();
+  const content = await getContent();
+  const published = publishedPolicies(content.pages);
+  if (!isPolicySlug(slug) || !published.includes(slug)) notFound();
   const meta = POLICY_META[slug];
-  const text = storeConfig.policies[slug];
+  const text = content.pages.policies[slug].paragraphs;
   const facts = policyFacts(
     slug,
-    await apiGet<StorefrontSettings>('/catalog/settings', { revalidate: 30, tags: ['settings'] }),
+    await apiGet<StorefrontSettings>('/catalog/settings', { revalidate: 30, tags: [SETTINGS_TAG] }),
   );
-  const others = publishedPolicies().filter((s) => s !== slug);
+  const others = published.filter((s) => s !== slug);
 
   return (
     <>
@@ -62,7 +58,7 @@ export default async function PolicyPage(props: PageProps<'/policies/[slug]'>) {
               </ul>
             </section>
           ) : null}
-          {text?.map((para) => (
+          {text.map((para) => (
             <p key={para} className="m-0">
               {para}
             </p>

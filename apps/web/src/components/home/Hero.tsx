@@ -1,67 +1,85 @@
-import { formatINR, type ProductSummary } from '@bb/shared';
+import {
+  fillTokens,
+  formatINR,
+  type HomeContent,
+  type ProductSummary,
+  type TokenValues,
+} from '@bb/shared';
 import { Gift } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { HeartsBand } from '@/components/brand/HeartsBand';
 import { Placeholder, toneFor } from '@/components/brand/Placeholder';
 import { buttonClass } from '@/components/ui/Button';
-import { storeConfig } from '@/lib/config';
-import { isLive } from '@/lib/routes';
 
 /**
  * Hero on blush with the hearts pattern: staggered headline, the brand illustration floating,
  * two product chips and a handwritten drop note. Mobile stacks the illustration on top.
  */
-export function Hero({ featured }: { featured: readonly ProductSummary[] }) {
-  const trust = [
-    storeConfig.dispatchPromise,
-    storeConfig.store.address ? 'visit our store' : null,
-  ].filter((t): t is string => Boolean(t));
-  const chips = featured.slice(0, 2);
+export function Hero({
+  hero,
+  chips,
+  tokens,
+}: {
+  hero: HomeContent['hero'];
+  /** The two floating product chips (newest, or picked in the admin). */
+  chips: readonly ProductSummary[];
+  tokens: TokenValues;
+}) {
+  const trust = hero.trust;
+  const note = hero.note.enabled ? fillTokens(hero.note.text, tokens) : null;
   return (
     <HeartsBand className="relative overflow-hidden" aria-labelledby="hero-title">
       <div className="page-x grid items-center gap-4 pt-[26px] pb-[30px] lg:min-h-[700px] lg:grid-cols-2 lg:gap-10 lg:pt-14 lg:pb-[72px]">
         <div className="order-2 lg:order-1">
-          <div className="eyebrow rise d1 text-[11px] lg:text-[12px]">♡ for her, always</div>
+          {hero.eyebrow ? (
+            <div className="eyebrow rise d1 text-[11px] lg:text-[12px]">{hero.eyebrow}</div>
+          ) : null}
           <h1
             id="hero-title"
             className="mt-2 mb-0 leading-[0.98] font-light tracking-[0.05em] text-cocoa lg:mt-[22px]"
           >
             <span className="rise d2 block text-[48px] lg:text-[92px]">
-              everything<span className="lg:hidden"> she</span>
+              {hero.lineOne}
+              {hero.lineTwo ? <span className="lg:hidden"> {hero.lineTwo}</span> : null}
             </span>
             <span className="rise d3 block text-[48px] lg:text-[92px]">
-              <span className="hidden lg:inline">she </span>
+              {hero.lineTwo ? <span className="hidden lg:inline">{hero.lineTwo} </span> : null}
               <span className="script text-[72px] leading-[0.9] tracking-normal lg:text-[120px] lg:leading-[0.6]">
-                loves
+                {hero.script}
               </span>
             </span>
-            <span className="rise d4 mt-1 block text-[22px] tracking-[0.1em] text-cocoa-700 lg:mt-3.5 lg:text-[44px]">
-              all in one place
-            </span>
+            {hero.tagline ? (
+              <span className="rise d4 mt-1 block text-[22px] tracking-[0.1em] text-cocoa-700 lg:mt-3.5 lg:text-[44px]">
+                {hero.tagline}
+              </span>
+            ) : null}
           </h1>
-          <p className="muted rise d4 mt-[26px] mb-0 hidden max-w-[470px] text-[18px] leading-[1.65] lg:block">
-            Jewellery, handbags, watches, tumblers and cute gifts, picked for the girls who notice
-            the little things. Packed by hand, with love.
-          </p>
+          {hero.body ? (
+            <p className="muted rise d4 mt-[26px] mb-0 hidden max-w-[470px] text-[18px] leading-[1.65] lg:block">
+              {hero.body}
+            </p>
+          ) : null}
           <div className="rise d5 mt-5 flex gap-2.5 lg:mt-[34px] lg:gap-3">
             <Link
-              href="/shop?sort=newest"
+              href={hero.primary.href}
               className={buttonClass({ className: 'flex-1 px-0 lg:flex-none lg:px-[30px]' })}
             >
-              shop new in
+              {hero.primary.label}
             </Link>
-            {isLive('/gifting/build') ? (
+            {hero.secondary.enabled ? (
               <Link
-                href="/gifting/build"
+                href={hero.secondary.href}
                 className={buttonClass({
                   variant: 'line',
                   className: 'flex-1 px-0 lg:flex-none lg:px-[30px]',
                 })}
               >
                 <Gift aria-hidden size={18} strokeWidth={1.5} className="hidden lg:block" />
-                <span className="lg:hidden">gift box</span>
-                <span className="hidden lg:inline">build a gift box</span>
+                <span className="lg:hidden">
+                  {hero.secondary.shortLabel || hero.secondary.label}
+                </span>
+                <span className="hidden lg:inline">{hero.secondary.label}</span>
               </Link>
             ) : null}
           </div>
@@ -80,8 +98,8 @@ export function Hero({ featured }: { featured: readonly ProductSummary[] }) {
             className="absolute inset-x-5 top-2.5 bottom-0 rounded-full bg-paper/70 lg:inset-x-10 lg:inset-y-[30px]"
           />
           <Image
-            src="/brand/illustration.png"
-            alt="blush & bae illustration: a girl holding pink flowers"
+            src={hero.image}
+            alt={hero.imageAlt}
             width={900}
             height={803}
             priority
@@ -118,11 +136,9 @@ export function Hero({ featured }: { featured: readonly ProductSummary[] }) {
               </span>
             </Link>
           ))}
-          {storeConfig.dropSchedule ? (
+          {note ? (
             <div className="rise d5 absolute top-[30px] right-0 rotate-[4deg] rounded-pill bg-deeprose-band px-3 py-1.5 text-paper lg:top-auto lg:right-auto lg:bottom-[30px] lg:left-[70px] lg:-rotate-3 lg:px-[18px] lg:py-2.5">
-              <span className="hand text-[18px] lg:text-[22px]">
-                new drop {storeConfig.dropSchedule} ♡
-              </span>
+              <span className="hand text-[18px] lg:text-[22px]">{note}</span>
             </div>
           ) : null}
         </div>

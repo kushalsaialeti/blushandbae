@@ -10,6 +10,9 @@ export function randomPhone(): string {
   return `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
 }
 
+/** One email per phone: coupon rules also match earlier orders by email. */
+export const emailFor = (phone: string) => `ananya.${phone}@example.com`;
+
 export async function hook(request: APIRequestContext, path: string, data: object = {}) {
   const res = await request.post(`/api/test-hooks${path}`, { headers: WRITE, data });
   expect(res.status(), `test hook ${path}`).toBeLessThan(300);
@@ -31,7 +34,7 @@ export async function variantsOf(request: APIRequestContext, slug: string): Prom
 
 export function addressFor(phone: string) {
   return {
-    contact: { name: 'ananya rao', phone, email: 'ananya@example.com' },
+    contact: { name: 'ananya rao', phone, email: emailFor(phone) },
     shippingAddress: {
       name: 'ananya rao',
       phone,
@@ -85,7 +88,7 @@ export async function addToBag(page: Page, slug: string, name?: string) {
 export async function fillCheckout(page: Page, phone: string, pincode = '500033') {
   await page.getByLabel('full name', { exact: true }).fill('Ananya Rao');
   await page.getByLabel('mobile number', { exact: true }).fill(phone);
-  await page.getByLabel('email', { exact: true }).fill('ananya@example.com');
+  await page.getByLabel('email', { exact: true }).fill(emailFor(phone));
   await page.getByLabel('pincode', { exact: true }).fill(pincode);
   await page.getByLabel('house, street, area', { exact: true }).fill('12 Rose Lane, Banjara Hills');
   await page.getByLabel('city', { exact: true }).fill('Hyderabad');

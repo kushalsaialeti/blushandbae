@@ -1,12 +1,12 @@
 'use client';
 
 import {
-  FINDER_BUDGET_LABELS,
   FINDER_BUDGETS,
   FINDER_OCCASIONS,
   FINDER_VIBES,
   formatINR,
   type FinderResponse,
+  type GiftingContent,
 } from '@bb/shared';
 import {
   Cake,
@@ -36,6 +36,7 @@ interface Question {
   key: 'occasion' | 'vibe' | 'budget';
   before: string;
   script: string;
+  after: string;
   answers: { value: string; label: string; icon: LucideIcon }[];
 }
 
@@ -56,35 +57,40 @@ const VIBE_ICONS: Record<(typeof FINDER_VIBES)[number], LucideIcon> = {
   'old money': Landmark,
 };
 
-const QUESTIONS: Question[] = [
-  {
-    key: 'occasion',
-    before: 'what’s the',
-    script: 'occasion?',
-    answers: FINDER_OCCASIONS.map((o) => ({ value: o, label: o, icon: OCCASION_ICONS[o] })),
-  },
-  {
-    key: 'vibe',
-    before: 'her vibe',
-    script: 'is…',
-    answers: FINDER_VIBES.map((v) => ({ value: v, label: v, icon: VIBE_ICONS[v] })),
-  },
-  {
-    key: 'budget',
-    before: 'your',
-    script: 'budget?',
-    answers: FINDER_BUDGETS.map((b) => ({
-      value: b,
-      label: FINDER_BUDGET_LABELS[b],
-      icon: IndianRupee,
-    })),
-  },
-];
+/** The three questions; headings and answer labels are edited in the admin (gifting studio). */
+function questionsFor(copy: GiftingContent['finder']): Question[] {
+  return [
+    {
+      key: 'occasion',
+      ...copy.occasion,
+      answers: FINDER_OCCASIONS.map((o) => ({
+        value: o,
+        label: copy.occasions[o],
+        icon: OCCASION_ICONS[o],
+      })),
+    },
+    {
+      key: 'vibe',
+      ...copy.vibe,
+      answers: FINDER_VIBES.map((v) => ({ value: v, label: copy.vibes[v], icon: VIBE_ICONS[v] })),
+    },
+    {
+      key: 'budget',
+      ...copy.budget,
+      answers: FINDER_BUDGETS.map((b) => ({
+        value: b,
+        label: copy.budgets[b],
+        icon: IndianRupee,
+      })),
+    },
+  ];
+}
 
 type Answers = Partial<Record<Question['key'], string>>;
 
 /** Gift finder (section 5.4): occasion → vibe → budget, then picks that fit one box. */
-export function GiftFinder() {
+export function GiftFinder({ copy }: { copy: GiftingContent['finder'] }) {
+  const QUESTIONS = questionsFor(copy);
   const router = useRouter();
   const prefill = useGiftBoxStore((s) => s.prefill);
   const [answers, setAnswers] = useState<Answers>({});
@@ -146,6 +152,7 @@ export function GiftFinder() {
         <div key={question.key} style={{ animation: 'slidein 0.32s var(--ease-out) both' }}>
           <h2 className="h2 mt-7 mb-0">
             {question.before} <ScriptWord>{question.script}</ScriptWord>
+            {question.after ? ` ${question.after}` : null}
           </h2>
           <div
             role="group"
@@ -203,9 +210,7 @@ export function GiftFinder() {
             {[
               answers.occasion,
               answers.vibe,
-              answers.budget
-                ? FINDER_BUDGET_LABELS[answers.budget as keyof typeof FINDER_BUDGET_LABELS]
-                : null,
+              answers.budget ? copy.budgets[answers.budget as keyof typeof copy.budgets] : null,
             ]
               .filter(Boolean)
               .join(' · ')}

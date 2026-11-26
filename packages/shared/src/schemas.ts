@@ -241,6 +241,8 @@ export const quoteRequestSchema = z
     couponCode: couponCodeSchema.optional(),
     pincode: pincodeSchema.optional(),
     phone: phoneSchema.optional(),
+    /** With the phone, matches the shopper's earlier orders for coupon rules. */
+    email: emailSchema.optional(),
     paymentMethod: z.enum(PAYMENT_METHODS).default('online'),
     giftWrap: z.boolean().default(false),
   })
@@ -389,6 +391,8 @@ export const couponFormSchema = z
     maxDiscount: paiseSchema.nullable().default(null),
     minOrder: paiseSchema.default(0),
     maxUses: z.number().int().positive().nullable().default(null),
+    /** Uses per shopper (matched by account, email or phone); null = no limit. */
+    maxUsesPerCustomer: z.number().int().positive().nullable().default(null),
     firstOrderOnly: z.boolean().default(false),
     startsAt: z.coerce.date().nullable().default(null),
     endsAt: z.coerce.date().nullable().default(null),
@@ -403,10 +407,16 @@ export const couponFormSchema = z
     path: ['endsAt'],
   });
 
+/** Admin passwords guard every order and customer: longer than a shopper's. */
+export const staffPasswordSchema = z
+  .string({ message: 'Enter a password.' })
+  .min(12, { message: 'Use at least 12 characters.' })
+  .max(72, { message: 'Use at most 72 characters.' });
+
 export const teamMemberCreateSchema = z.object({
   name: nameSchema,
   email: emailSchema,
-  password: passwordSchema,
+  password: staffPasswordSchema,
   permissions: z.array(z.enum(PERMISSIONS)).min(1, { message: 'Tick at least one area.' }),
 });
 
@@ -418,7 +428,7 @@ export const teamMemberUpdateSchema = z
       .min(1, { message: 'Tick at least one area.' })
       .optional(),
     status: z.enum(['active', 'disabled']).optional(),
-    password: passwordSchema.optional(),
+    password: staffPasswordSchema.optional(),
   })
   .refine(
     (v) =>
@@ -516,6 +526,36 @@ export const productFormSchema = z
     isBoxEligible: z.boolean().default(false),
     giftItemCategory: z.string().trim().max(40).nullable().default(null),
     personalisation: personalisationConfigSchema.nullable().default(null),
+    /** Search-result title and description; empty = the name and description. */
+    seoTitle: z
+      .string()
+      .trim()
+      .max(70, { message: 'Keep it under 70 characters.' })
+      .nullable()
+      .default(null)
+      .transform((v) => (v === '' ? null : v)),
+    seoDescription: z
+      .string()
+      .trim()
+      .max(200, { message: 'Keep it under 200 characters.' })
+      .nullable()
+      .default(null)
+      .transform((v) => (v === '' ? null : v)),
+    /** Ready-made bundle details (Gifting Studio "ready bundles"); null = not a bundle. */
+    bundle: z
+      .object({
+        occasions: z
+          .array(z.string().trim().toLowerCase().min(1).max(40))
+          .min(1, { message: 'Pick at least one occasion.' })
+          .max(10),
+        inside: z
+          .string()
+          .trim()
+          .min(3, { message: 'Say what’s inside.' })
+          .max(300, { message: 'Keep it under 300 characters.' }),
+      })
+      .nullable()
+      .default(null),
     variants: z.array(variantFormSchema).min(1, { message: 'Add at least one variant.' }).max(30),
   })
   .refine((p) => new Set(p.variants.map((v) => v.sku)).size === p.variants.length, {
@@ -555,7 +595,7 @@ export const reviewModerationSchema = z.object({
 });
 
 export const mediaSignSchema = z.object({
-  folder: z.enum(['products', 'categories', 'collections', 'gift-boxes', 'reviews']),
+  folder: z.enum(['products', 'categories', 'collections', 'gift-boxes', 'reviews', 'content']),
 });
 
 // ---------- inferred types ----------

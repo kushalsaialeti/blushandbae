@@ -2,6 +2,7 @@
  * Browser-side API calls (same origin: Next proxies /api to the API, so cookies stay
  * first-party). Writes carry the x-bb-client CSRF header. Errors are typed.
  */
+import { REFRESH_PATH, refreshAreasFor } from './storefront-refresh';
 
 export class ClientApiError extends Error {
   constructor(
@@ -104,6 +105,9 @@ async function request<T>(
   }
   const data: unknown = await res.json().catch(() => null);
   if (!res.ok) throw toError(res.status, data);
+  // An admin save: refresh the storefront's cached pages for that area (best effort).
+  const areas = refreshAreasFor(method, path);
+  if (areas.length) void send('POST', REFRESH_PATH, { areas }, undefined).catch(() => undefined);
   return data as T;
 }
 

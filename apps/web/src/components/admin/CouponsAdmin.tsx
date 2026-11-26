@@ -30,6 +30,7 @@ interface Draft {
   maxDiscount: number | null;
   minOrder: number | null;
   maxUses: string;
+  maxUsesPerCustomer: string;
   firstOrderOnly: boolean;
   startsAt: string;
   endsAt: string;
@@ -45,6 +46,7 @@ const EMPTY: Draft = {
   maxDiscount: null,
   minOrder: 0,
   maxUses: '',
+  maxUsesPerCustomer: '',
   firstOrderOnly: false,
   startsAt: '',
   endsAt: '',
@@ -107,6 +109,7 @@ export function CouponsAdmin() {
       maxDiscount: d.type === 'percent' ? d.maxDiscount : null,
       minOrder: d.minOrder ?? 0,
       maxUses: d.maxUses ? Number(d.maxUses) : null,
+      maxUsesPerCustomer: d.maxUsesPerCustomer ? Number(d.maxUsesPerCustomer) : null,
       firstOrderOnly: d.firstOrderOnly,
       startsAt: d.startsAt ? new Date(d.startsAt) : null,
       endsAt: d.endsAt ? new Date(d.endsAt) : null,
@@ -177,6 +180,7 @@ export function CouponsAdmin() {
                       maxDiscount: c.maxDiscount,
                       minOrder: c.minOrder,
                       maxUses: c.maxUses ? String(c.maxUses) : '',
+                      maxUsesPerCustomer: c.maxUsesPerCustomer ? String(c.maxUsesPerCustomer) : '',
                       firstOrderOnly: c.firstOrderOnly,
                       startsAt: toLocal(c.startsAt),
                       endsAt: toLocal(c.endsAt),
@@ -295,6 +299,17 @@ export function CouponsAdmin() {
               error={errors.maxUses}
               onChange={(e) => {
                 setD({ ...d, maxUses: e.target.value.replace(/\D/g, '') });
+              }}
+            />
+            <Input
+              id="cp-per-customer"
+              label="uses per shopper (empty = no limit)"
+              hint="matched by account, email or mobile number"
+              inputMode="numeric"
+              value={d.maxUsesPerCustomer}
+              error={errors.maxUsesPerCustomer}
+              onChange={(e) => {
+                setD({ ...d, maxUsesPerCustomer: e.target.value.replace(/\D/g, '') });
               }}
             />
             <Input

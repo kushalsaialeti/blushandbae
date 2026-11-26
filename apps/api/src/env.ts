@@ -9,6 +9,31 @@ const secret = (name: string) =>
     .string({ message: `${name} is required.` })
     .min(32, { message: `${name} must be at least 32 characters (use \`openssl rand -hex 32\`).` });
 
+/** Empty or unset → undefined; otherwise a whole number in [min, max]. */
+const optionalInt = (min: number, max: number) =>
+  z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().min(min).max(max).optional(),
+  );
+
+/** True when a postgres:// URL points at this machine. */
+function isLocalDatabase(url: string): boolean {
+  try {
+    return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** The sslmode query parameter of a postgres:// URL, if any. */
+function sslModeOf(url: string): string | null {
+  try {
+    return new URL(url).searchParams.get('sslmode');
+  } catch {
+    return null;
+  }
+}
+
 const optionalString = z
   .string()
   .trim()
@@ -36,6 +61,27 @@ export const envSchema = z
           message: 'DATABASE_URL must be a postgres:// URL or pglite:<folder|memory>.',
         }),
       ),
+    /** PEM of the database's CA certificate (Supabase), so the server is verified. Optional. */
+    DATABASE_CA_CERT: optionalString,
+    /** Connections the API keeps open (Supabase free: keep it small). */
+    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
+    /**
+     * How many proxies sit in front of the API (each adds one X-Forwarded-For entry), so rate
+     * limits see the shopper's real IP. Storefront on Vercel proxying /api to an API host behind
+     * its own load balancer (Render, Railway, Fly): 2. API reached directly: 0. Required in
+     * production; 1 elsewhere.
+     */
+    TRUST_PROXY: optionalInt(0, 5),
+    /**
+     * Shared with the web app: its server-side page renders send it in `x-bb-internal`, so they
+     * don't count against one visitor's rate limit. Optional; set the same value in both apps.
+     */
+    INTERNAL_API_SECRET: optionalString.pipe(
+      z
+        .string()
+        .min(32, { message: 'INTERNAL_API_SECRET must be at least 32 characters.' })
+        .optional(),
+    ),
     WEB_ORIGIN: z.url({ message: 'WEB_ORIGIN must be a URL such as http://localhost:3000.' }),
 
     JWT_ACCESS_SECRET: secret('JWT_ACCESS_SECRET'),
@@ -114,6 +160,53 @@ export const envSchema = z
         path: ['DATABASE_URL'],
         message: 'Production needs a managed Postgres (postgres://…), not the embedded database.',
       });
+    }
+    if (env.NODE_ENV === 'production' && env.TRUST_PROXY === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['TRUST_PROXY'],
+        message:
+          'Set TRUST_PROXY to the number of proxies in front of the API (see .env.example), so rate limits see real visitor IPs.',
+      });
+    }
+    // An encrypted connection whose certificate isn't checked can be intercepted: production
+    // must verify the database server (Supabase: DATABASE_CA_CERT).
+    if (
+      env.NODE_ENV === 'production' &&
+      !env.DATABASE_URL.startsWith('pglite:') &&
+      !isLocalDatabase(env.DATABASE_URL)
+    ) {
+      const mode = sslModeOf(env.DATABASE_URL);
+      if (mode === 'disable') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['DATABASE_URL'],
+          message: 'sslmode=disable is not allowed for a remote database in production.',
+        });
+      } else if (!env.DATABASE_CA_CERT && mode !== 'verify-full' && mode !== 'verify-ca') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['DATABASE_CA_CERT'],
+          message:
+            'Production must verify the database certificate: set DATABASE_CA_CERT (Supabase) or add sslmode=verify-full to DATABASE_URL.',
+        });
+      }
+    }
+    if (env.INTERNAL_API_SECRET) {
+      const tokenSecrets = [
+        env.JWT_ACCESS_SECRET,
+        env.JWT_REFRESH_SECRET,
+        env.ADMIN_JWT_ACCESS_SECRET,
+        env.ADMIN_JWT_REFRESH_SECRET,
+        env.ORDER_TOKEN_SECRET,
+      ];
+      if (tokenSecrets.includes(env.INTERNAL_API_SECRET)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['INTERNAL_API_SECRET'],
+          message: 'INTERNAL_API_SECRET must differ from the token secrets.',
+        });
+      }
     }
     if (env.NODE_ENV === 'production' && env.PAYMENT_PROVIDER === 'mock') {
       ctx.addIssue({

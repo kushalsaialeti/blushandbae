@@ -1,4 +1,4 @@
-import { DEFAULT_CHECKOUT_SETTINGS } from '@bb/shared';
+import { DEFAULT_CHECKOUT_SETTINGS, DEFAULT_CONTENT } from '@bb/shared';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -11,7 +11,7 @@ import { MobileTabBar } from '@/components/layout/MobileTabBar';
 import { NicheTile } from '@/components/product/NicheTile';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { announcementMessages, announcementShort } from '@/lib/announcements';
+import { announcementMessages, announcementShort, publishedPolicies } from '@/lib/site-content';
 import { demoProducts } from './demo-data';
 import { StyleguideChrome } from './StyleguideChrome';
 import {
@@ -107,8 +107,12 @@ export default function StyleguidePage() {
     <StyleguideChrome
       top={
         <AnnouncementBar
-          messages={announcementMessages(settings)}
-          short={announcementShort(settings)}
+          messages={announcementMessages(
+            DEFAULT_CONTENT.announcements,
+            settings,
+            DEFAULT_CONTENT.store,
+          )}
+          short={announcementShort(DEFAULT_CONTENT.announcements, settings, DEFAULT_CONTENT.store)}
         />
       }
     >
@@ -344,7 +348,11 @@ export default function StyleguidePage() {
           </section>
         </div>
       </main>
-      <Footer />
+      <Footer
+        navigation={DEFAULT_CONTENT.navigation}
+        store={DEFAULT_CONTENT.store}
+        published={publishedPolicies(DEFAULT_CONTENT.pages)}
+      />
       <MobileTabBar />
     </StyleguideChrome>
   );

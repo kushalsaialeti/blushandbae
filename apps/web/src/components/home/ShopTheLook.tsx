@@ -1,6 +1,6 @@
 'use client';
 
-import { formatINR, type CollectionDetail } from '@bb/shared';
+import { formatINR, type CollectionDetail, type HomeContent } from '@bb/shared';
 import { Plus } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -10,19 +10,19 @@ import { cn } from '@/lib/cn';
 import { splitScript } from '@/lib/format';
 import { addProductsToBag } from '@/lib/bag-actions';
 
-/** Hotspot positions on the look photo, in the collection's product order. */
-const SPOTS = [
-  { x: '46%', y: '24%' },
-  { x: '30%', y: '62%' },
-  { x: '62%', y: '66%' },
-] as const;
-
 /**
  * "Shop the look": a look photo with numbered pulsing hotspots; each highlights its product row.
- * The pieces come from the "the-brunch-look" collection, so the owner can change them.
+ * The look collection and the hotspot positions are chosen in the admin (website content).
  */
-export function ShopTheLook({ look }: { look: CollectionDetail }) {
+export function ShopTheLook({
+  look,
+  content,
+}: {
+  look: CollectionDetail;
+  content: HomeContent['look'];
+}) {
   const [active, setActive] = useState(0);
+  const SPOTS = content.spots.map((s) => ({ x: `${String(s.x)}%`, y: `${String(s.y)}%` }));
   const items = look.products.slice(0, SPOTS.length);
   if (items.length === 0) return null;
   const addable = items.filter((p) => p.quickAddVariantId !== null);
@@ -47,7 +47,7 @@ export function ShopTheLook({ look }: { look: CollectionDetail }) {
           <Placeholder tone="t2" className="absolute inset-0" label="look photo" />
         )}
         {items.map((p, i) => {
-          const spot = SPOTS[i] ?? SPOTS[0];
+          const spot = SPOTS[i] ?? { x: '50%', y: '50%' };
           const on = active === i;
           return (
             <button
@@ -71,7 +71,7 @@ export function ShopTheLook({ look }: { look: CollectionDetail }) {
       </div>
 
       <div>
-        <div className="eyebrow">shop the look</div>
+        {content.eyebrow ? <div className="eyebrow">{content.eyebrow}</div> : null}
         <h2 id="look-title" className="h2">
           {title.plain}
           <span className="script text-[40px] lg:text-[60px]">{title.script}</span>

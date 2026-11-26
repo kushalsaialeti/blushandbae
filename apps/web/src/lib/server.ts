@@ -2,9 +2,26 @@
  * Server-side fetches to the API (Server Components only). Catalogue reads are cached for
  * 60 s and tagged so the admin can refresh them on save (revalidateTag(tag, 'max'), Phase 7).
  */
-import { DEFAULT_CHECKOUT_SETTINGS, type StorefrontSettings } from '@bb/shared';
+import {
+  DEFAULT_CHECKOUT_SETTINGS,
+  DEFAULT_CONTENT,
+  type SiteContent,
+  type StorefrontSettings,
+} from '@bb/shared';
+import { cache } from 'react';
 
 const API_URL = process.env.API_URL ?? 'http://localhost:4000';
+
+/**
+ * Server-side renders all come from this one machine: the shared secret (same value in both
+ * apps) keeps them from using up a single visitor's rate limit. Never sent to the browser.
+ */
+function apiHeaders(): Record<string, string> {
+  const secret = process.env.INTERNAL_API_SECRET;
+  return secret
+    ? { accept: 'application/json', 'x-bb-internal': secret }
+    : { accept: 'application/json' };
+}
 
 export const CATALOG_TAG = 'catalog';
 
@@ -37,7 +54,7 @@ interface GetOptions {
 /** GET /api{path}. Throws ApiError for non-2xx answers. */
 export async function apiGet<T>(path: string, options: GetOptions = {}): Promise<T> {
   const res = await fetch(`${API_URL}/api${path}`, {
-    headers: { accept: 'application/json' },
+    headers: apiHeaders(),
     next: { revalidate: options.revalidate ?? 60, tags: [CATALOG_TAG, ...(options.tags ?? [])] },
   });
   const body: unknown = await res.json().catch(() => null);
@@ -51,7 +68,7 @@ export async function apiGet<T>(path: string, options: GetOptions = {}): Promise
  */
 export async function apiGetPrivate<T>(path: string): Promise<T | null> {
   const res = await fetch(`${API_URL}/api${path}`, {
-    headers: { accept: 'application/json' },
+    headers: apiHeaders(),
     cache: 'no-store',
   });
   const body: unknown = await res.json().catch(() => null);
@@ -95,10 +112,31 @@ export async function getStorefrontSettings(): Promise<StorefrontSettings> {
   try {
     return await apiGet<StorefrontSettings>('/catalog/settings', {
       revalidate: 30,
-      tags: ['settings'],
+      tags: [SETTINGS_TAG],
     });
   } catch (err: unknown) {
     console.error('storefront settings unavailable, using defaults', err);
     return FALLBACK_SETTINGS;
   }
 }
+
+/** Cache tags the admin refreshes after a save (see app/admin/actions.ts). */
+export const CONTENT_TAG = 'content';
+export const SETTINGS_TAG = 'settings';
+
+/**
+ * Website content edited in the admin. Cached and tagged so a save shows at once; if the API
+ * can't be reached the launch defaults keep the shop readable.
+ */
+export const getContent = cache(async (): Promise<SiteContent> => {
+  try {
+    const { content } = await apiGet<{ content: SiteContent }>('/content', {
+      revalidate: 300,
+      tags: [CONTENT_TAG],
+    });
+    return content;
+  } catch (err: unknown) {
+    console.error('website content unavailable, using defaults', err);
+    return DEFAULT_CONTENT;
+  }
+});

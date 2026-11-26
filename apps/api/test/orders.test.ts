@@ -3,6 +3,7 @@ import type {
   OrderView,
   PaymentResultResponse,
   ProductDetail,
+  QuoteResponse,
 } from '@bb/shared';
 import { count, eq } from 'drizzle-orm';
 import request from 'supertest';
@@ -62,10 +63,11 @@ function orderBody(
 ) {
   phoneSeq += 1;
   const phone = String(phoneSeq);
+  // A new phone and email per order: each one is a different shopper to the coupon rules.
   return {
     items,
     paymentMethod: 'online',
-    contact: { name: 'ananya rao', phone, email: 'ananya@example.com' },
+    contact: { name: 'ananya rao', phone, email: `ananya.${phone}@example.com` },
     shippingAddress: {
       name: 'ananya rao',
       phone,
@@ -468,5 +470,87 @@ describe('e2e test hooks', () => {
     } finally {
       await hooked.close();
     }
+  });
+});
+
+describe('coupon limits', () => {
+  const quoteFor = async (code: string, variantId: string, who: { phone: string; email: string }) =>
+    (
+      await client(api.app).post('/api/checkout/quote', {
+        items: [{ variantId, quantity: 1 }],
+        couponCode: code,
+        paymentMethod: 'online',
+        ...who,
+      })
+    ).body as QuoteResponse;
+
+  it('counts unpaid orders against the cap, and frees the use when one expires', async () => {
+    await api.db.insert(coupons).values({ code: 'CAPONE', type: 'flat', value: 50_00, maxUses: 1 });
+    const v = await variantOf('cherry-bow-keychain');
+    const first = await place(
+      orderBody([{ variantId: v.id, quantity: 1 }], { couponCode: 'CAPONE' }),
+    );
+    expect(first.status).toBe(201);
+    const [row] = await api.db
+      .select()
+      .from(orders)
+      .where(eq(orders.number, first.body.order.number));
+    expect(row?.couponCode).toBe('CAPONE');
+
+    // The unpaid order holds the only use: nobody else can take it meanwhile.
+    const other = { phone: '9300000001', email: 'other.shopper@example.com' };
+    expect((await quoteFor('CAPONE', v.id, other)).coupon).toMatchObject({
+      status: 'rejected',
+      reason: 'used_up',
+    });
+
+    await expireOrders(api.db, new Date(Date.now() + 31 * 60_000));
+    expect((await quoteFor('CAPONE', v.id, other)).coupon).toMatchObject({ status: 'applied' });
+  });
+
+  it('lets only one of two simultaneous orders take the last use', async () => {
+    await api.db
+      .insert(coupons)
+      .values({ code: 'RACEONE', type: 'flat', value: 50_00, maxUses: 1 });
+    const v = await variantOf('cherry-bow-keychain');
+    const priced = await quoteFor('RACEONE', v.id, { phone: '9300000002', email: 'r@example.com' });
+    expect(priced.coupon).toMatchObject({ status: 'applied' });
+    const body = () =>
+      orderBody([{ variantId: v.id, quantity: 1 }], {
+        couponCode: 'RACEONE',
+        expectedTotal: priced.selected.total,
+      });
+    const results = await Promise.all([place(body()), place(body())]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+  });
+
+  it('limits uses per shopper, matched by email even with a new phone number', async () => {
+    await api.db
+      .insert(coupons)
+      .values({ code: 'ONEEACH', type: 'flat', value: 50_00, maxUsesPerCustomer: 1 });
+    const v = await variantOf('cherry-bow-keychain');
+    const first = await place(
+      orderBody([{ variantId: v.id, quantity: 1 }], {
+        couponCode: 'ONEEACH',
+        contact: { name: 'meera', phone: '9300000003', email: 'meera@example.com' },
+      }),
+    );
+    expect(first.status).toBe(201);
+
+    const sameEmail = await quoteFor('ONEEACH', v.id, {
+      phone: '9300000004',
+      email: 'meera@example.com',
+    });
+    expect(sameEmail.coupon).toMatchObject({ status: 'rejected', reason: 'already_used' });
+    const samePhone = await quoteFor('ONEEACH', v.id, {
+      phone: '9300000003',
+      email: 'meera.new@example.com',
+    });
+    expect(samePhone.coupon).toMatchObject({ status: 'rejected', reason: 'already_used' });
+    const someoneElse = await quoteFor('ONEEACH', v.id, {
+      phone: '9300000005',
+      email: 'kavya@example.com',
+    });
+    expect(someoneElse.coupon).toMatchObject({ status: 'applied' });
   });
 });

@@ -1,10 +1,11 @@
+import type { PagesContent, StoreContent } from '@bb/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { buttonClass } from '@/components/ui/Button';
-import { storeConfig, whatsappUrl } from '@/lib/config';
-import { POLICY_META, publishedPolicies } from '@/lib/policies';
-import { liveLinks } from '@/lib/routes';
+import { POLICY_META } from '@/lib/policies';
+import { getContent } from '@/lib/server';
+import { publishedPolicies, telHref, whatsappUrl } from '@/lib/site-content';
 
 export const metadata: Metadata = {
   title: 'contact',
@@ -21,9 +22,8 @@ interface ContactOption {
 }
 
 /** Only channels the owner has set up are listed (rule 8); Instagram is always there. */
-function contactOptions(): ContactOption[] {
-  const c = storeConfig;
-  const wa = whatsappUrl();
+function contactOptions(c: StoreContent): ContactOption[] {
+  const wa = whatsappUrl(c);
   return [
     ...(wa
       ? [
@@ -38,8 +38,8 @@ function contactOptions(): ContactOption[] {
       : []),
     {
       title: 'instagram',
-      detail: `DM us at ${c.instagram.handle}`,
-      href: c.instagram.url,
+      detail: `DM us at ${c.instagramHandle}`,
+      href: c.instagramUrl,
       action: 'open instagram',
       external: true,
     },
@@ -59,7 +59,7 @@ function contactOptions(): ContactOption[] {
           {
             title: 'phone',
             detail: c.supportPhone,
-            href: `tel:${c.supportPhone.replace(/[^\d+]/g, '')}`,
+            href: telHref(c.supportPhone),
             action: 'call us',
             external: false,
           },
@@ -69,18 +69,35 @@ function contactOptions(): ContactOption[] {
 }
 
 /** Contact options, the store (once its address is set) and the help pages. */
-export default function ContactPage() {
-  const { store, legal } = storeConfig;
+export default async function ContactPage() {
+  const content = await getContent();
+  const page: PagesContent['contact'] = content.pages.contact;
+  const c = content.store;
+  const store = { address: c.storeAddress, hours: c.storeHours, mapsUrl: c.mapsUrl };
+  const legal = {
+    businessName: c.businessName,
+    gstin: c.gstin,
+    grievanceOfficer: c.grievanceOfficer,
+  };
   const help = [
-    ...liveLinks([{ label: 'track an order', href: '/track' }]),
-    ...publishedPolicies().map((s) => ({ label: POLICY_META[s].label, href: `/policies/${s}` })),
+    { label: 'track an order', href: '/track' },
+    ...publishedPolicies(content.pages).map((s) => ({
+      label: POLICY_META[s].label,
+      href: `/policies/${s}`,
+    })),
   ];
   const hasLegal = Boolean(legal.businessName ?? legal.gstin ?? legal.grievanceOfficer);
 
   return (
     <>
-      <PageHeader id="contact-title" eyebrow="contact" before="come say" script="hi">
-        Questions about an order, a gift or a custom name? We’d love to help.
+      <PageHeader
+        id="contact-title"
+        eyebrow={page.eyebrow}
+        before={page.heading.before}
+        script={page.heading.script}
+        after={page.heading.after}
+      >
+        {page.intro || null}
       </PageHeader>
 
       <div className="page-x flex flex-col gap-12 py-10 lg:py-16">
@@ -89,7 +106,7 @@ export default function ContactPage() {
             reach us
           </h2>
           <ul className="m-0 mt-4 grid list-none gap-4 p-0 md:grid-cols-2 lg:grid-cols-4">
-            {contactOptions().map((o) => (
+            {contactOptions(c).map((o) => (
               <li
                 key={o.title}
                 className="flex flex-col gap-2 rounded-[20px] border border-line bg-paper p-6"

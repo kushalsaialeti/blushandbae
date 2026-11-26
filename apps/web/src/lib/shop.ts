@@ -142,42 +142,5 @@ export const GENERAL_STYLES = [
   'heart',
 ];
 
-export const CATEGORY_INTROS: Record<string, string> = {
-  jewellery: 'Huggies, hoops, studs and jhumkis, from everyday to festive.',
-  handbags: 'Crochet, pearl and potli bags, for brunch to sangeet.',
-  watches: 'Petite dials in rose gold and blush.',
-  tumblers: 'Her name, her colour, her coffee order.',
-  'bag-charms': 'Little things for her bag and keys.',
-  hair: 'Claw clips, bows and scrunchies in soft shades.',
-  beauty: 'Lip oils and mini perfumes for her bag.',
-  hampers: 'Bouquets, teddies and ready-made boxes, wrapped in blush.',
-};
-
-export interface StylingTip {
-  eyebrow: string;
-  plain: string;
-  script: string;
-  sub: string;
-  href: string;
-  cta: string;
-}
-
-/** The editorial tile inside the grid (PLP.html "styling tip"). */
-export const STYLING_TIPS: Record<string, StylingTip> = {
-  jewellery: {
-    eyebrow: 'styling tip',
-    plain: 'stack a huggie, a stud &',
-    script: 'a cuff',
-    sub: 'the ear party, sorted',
-    href: '/shop/jewellery?style=earrings',
-    cta: 'shop the stack',
-  },
-  hair: {
-    eyebrow: 'styling tip',
-    plain: 'one bow, one clip,',
-    script: 'done',
-    sub: 'a two-minute coquette updo',
-    href: '/shop/hair?style=bows',
-    cta: 'shop bows',
-  },
-};
+/** The editorial tile inside the grid (PLP.html "styling tip"), edited per category in the admin. */
+export type { StylingTip } from '@bb/shared';

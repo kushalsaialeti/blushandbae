@@ -4,9 +4,8 @@ import Link from 'next/link';
 import { HeartsBand } from '@/components/brand/HeartsBand';
 import { NicheTile } from '@/components/product/NicheTile';
 import { ShopListing } from '@/components/shop/ShopListing';
-import { trendingSearches } from '@/lib/navigation';
 import { searchHref } from '@/lib/search';
-import { apiGet } from '@/lib/server';
+import { apiGet, getContent } from '@/lib/server';
 import { readFilters } from '@/lib/shop';
 
 export const metadata: Metadata = { title: 'search', robots: { index: false, follow: true } };
@@ -19,7 +18,11 @@ function first(v: string | string[] | undefined): string {
 export default async function SearchPage(props: PageProps<'/search'>) {
   const sp = await props.searchParams;
   const q = first(sp.q);
-  const { categories } = await apiGet<{ categories: CategorySummary[] }>('/catalog/categories');
+  const [{ categories }, content] = await Promise.all([
+    apiGet<{ categories: CategorySummary[] }>('/catalog/categories'),
+    getContent(),
+  ]);
+  const trendingSearches = content.navigation.trendingSearches;
 
   if (!q) {
     return (
@@ -28,7 +31,7 @@ export default async function SearchPage(props: PageProps<'/search'>) {
           <h1 id="search-title" className="h2 m-0">
             what are you <span className="script text-[42px] lg:text-[64px]">looking for?</span>
           </h1>
-          <Suggestions categories={categories} />
+          <Suggestions categories={categories} trendingSearches={trendingSearches} />
         </div>
       </HeartsBand>
     );
@@ -42,12 +45,18 @@ export default async function SearchPage(props: PageProps<'/search'>) {
       keep={{ q }}
       breadcrumb={[{ label: 'home', href: '/' }, { label: 'search' }]}
       title={`“${q}”`}
-      whenEmpty={<Suggestions categories={categories} />}
+      whenEmpty={<Suggestions categories={categories} trendingSearches={trendingSearches} />}
     />
   );
 }
 
-function Suggestions({ categories }: { categories: CategorySummary[] }) {
+function Suggestions({
+  categories,
+  trendingSearches,
+}: {
+  categories: CategorySummary[];
+  trendingSearches: readonly string[];
+}) {
   return (
     <div>
       <h2 className="eyebrow mt-8 mb-3 font-medium">try</h2>

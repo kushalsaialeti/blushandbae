@@ -92,7 +92,7 @@ async function applyWebhook(tx: Db, body: unknown): Promise<typeof orders.$infer
 
 export function paymentsRouter(ctx: RouteContext): Router {
   const r = Router();
-  const strict = limiter(ctx.rateLimits.checkout);
+  const strict = limiter(ctx.rateLimits.checkout, { store: { db: ctx.db, name: 'payments' } });
 
   const result = (order: typeof orders.$inferSelect): PaymentResultResponse => ({
     order: { number: order.number, status: order.status, paymentStatus: order.paymentStatus },

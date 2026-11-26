@@ -4,11 +4,8 @@ import Link from 'next/link';
 import { Placeholder } from '@/components/brand/Placeholder';
 import { ScriptWord } from '@/components/brand/ScriptWord';
 import { cn } from '@/lib/cn';
-import { megaMenuColumns } from '@/lib/navigation';
-import { isLive } from '@/lib/routes';
-
-/** The gifting studio promo tile appears once the studio exists (Phase 5). */
-const showGiftingTile = isLive('/gifting');
+import { useContent } from '@/components/content/ContentProvider';
+import { liveLinks } from '@/lib/routes';
 
 export interface MegaMenuProps {
   id: string;
@@ -20,6 +17,12 @@ export interface MegaMenuProps {
  * fades in (200 ms); columns rise with a 40 ms stagger. Positioned against the sticky header.
  */
 export function MegaMenu({ id, onNavigate }: MegaMenuProps) {
+  const { navigation, published } = useContent();
+  const megaMenuColumns = navigation.mega
+    .map((c) => ({ ...c, links: liveLinks(c.links, published) }))
+    .filter((c) => c.links.length > 0);
+  const promo = navigation.megaPromo;
+  const showGiftingTile = promo.enabled;
   return (
     <div
       id={id}
@@ -29,9 +32,10 @@ export function MegaMenu({ id, onNavigate }: MegaMenuProps) {
         className={cn(
           'mx-auto grid max-w-[1440px] gap-10 px-12 pt-9 pb-11',
           showGiftingTile
-            ? 'grid-cols-[repeat(4,minmax(0,1fr))_1.5fr]'
-            : 'grid-cols-[repeat(4,minmax(0,1fr))]',
+            ? 'grid-cols-[repeat(var(--cols),minmax(0,1fr))_1.5fr]'
+            : 'grid-cols-[repeat(var(--cols),minmax(0,1fr))]',
         )}
+        style={{ ['--cols' as string]: Math.max(1, megaMenuColumns.length) }}
       >
         {megaMenuColumns.map((col, i) => (
           <div
@@ -42,7 +46,7 @@ export function MegaMenu({ id, onNavigate }: MegaMenuProps) {
             <div className="eyebrow mb-1">{col.title}</div>
             {col.links.map((l) => (
               <Link
-                key={l.href}
+                key={l.href + l.label}
                 href={l.href}
                 onClick={onNavigate}
                 className="w-fit py-0.5 tracking-normal lowercase after:hidden hover:text-rose"
@@ -54,16 +58,18 @@ export function MegaMenu({ id, onNavigate }: MegaMenuProps) {
         ))}
         {showGiftingTile ? (
           <Link
-            href="/gifting"
+            href={promo.link.href}
             onClick={onNavigate}
             className="rise relative block h-[250px] overflow-hidden rounded-[120px_120px_12px_12px] after:hidden"
             style={{ animationDelay: '0.14s', animationDuration: '0.32s' }}
           >
             <Placeholder tone="t3" className="absolute inset-0" />
             <span className="absolute right-6 bottom-[22px] left-6 block">
-              <span className="eyebrow block">gifting studio</span>
+              <span className="eyebrow block">{promo.eyebrow}</span>
               <span className="block text-[26px] font-light tracking-[0.04em] text-ink normal-case">
-                build her a box, <ScriptWord headingSize={26}>your way</ScriptWord>
+                {promo.heading.before}{' '}
+                <ScriptWord headingSize={26}>{promo.heading.script}</ScriptWord>
+                {promo.heading.after ? ` ${promo.heading.after}` : null}
               </span>
             </span>
           </Link>

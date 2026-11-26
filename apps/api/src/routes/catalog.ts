@@ -21,7 +21,7 @@ import type { RouteContext } from './context';
 export function catalogRouter(ctx: RouteContext): Router {
   const { catalog } = ctx;
   const r = Router();
-  r.use(limiter(ctx.rateLimits.catalog));
+  r.use(limiter(ctx.rateLimits.catalog, { internalSecret: ctx.env.INTERNAL_API_SECRET }));
 
   r.get('/categories', publicCache(), async (_req, res) => {
     res.json({ categories: await catalog.categories() });
@@ -80,7 +80,7 @@ export function catalogRouter(ctx: RouteContext): Router {
    * Delivery ETA + COD decision for a pincode (PDP). `value` is the bag value in paise; without
    * it the COD order limits are not checked, only the pincode and the customer's history.
    */
-  r.get('/delivery-check', optionalCustomer(ctx.env), async (req, res) => {
+  r.get('/delivery-check', optionalCustomer(ctx.env, ctx.db), async (req, res) => {
     const { pincode, value } = parse(deliveryCheckQuerySchema, req.query);
     const settings = await ctx.settings.getCheckout();
     const customer = currentCustomer(req);

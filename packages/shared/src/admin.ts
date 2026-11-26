@@ -43,7 +43,8 @@ export interface AdminDashboard {
   toShip: number;
   codToCollect: { orders: number; amount: Paise };
   lowStock: { productId: string; productName: string; variantName: string; stock: number }[];
-  latest: AdminOrderRow[];
+  /** Latest orders with customer names and phones: null without the orders permission. */
+  latest: AdminOrderRow[] | null;
 }
 
 export interface AdminOrderEvent {
@@ -105,6 +106,10 @@ export interface AdminProduct {
   isBoxEligible: boolean;
   giftItemCategory: string | null;
   personalisation: PersonalisationConfig | null;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  /** Ready-bundle details (Gifting Studio); null = not a bundle. */
+  bundle: { occasions: string[]; inside: string } | null;
   variants: AdminVariant[];
 }
 
@@ -138,6 +143,7 @@ export interface AdminCoupon {
   minOrder: Paise;
   maxUses: number | null;
   usedCount: number;
+  maxUsesPerCustomer: number | null;
   firstOrderOnly: boolean;
   startsAt: string | null;
   endsAt: string | null;
@@ -191,4 +197,6 @@ export interface MediaSignature {
   timestamp: number;
   signature: string;
   folder: string;
+  /** Comma-separated formats the signature allows ("jpg,png,webp"). */
+  allowedFormats: string;
 }

@@ -38,11 +38,13 @@ import {
   hashPassword,
   issueSession,
   requireCustomer,
+  revokeAllSessions,
   verifyPassword,
 } from '../lib/auth';
 import { HttpError, notFound, parse, unauthorized } from '../lib/http';
 import { limiter } from '../lib/rate-limit';
 import { orderView } from '../services/orders';
+import { retireResetLinks } from './auth';
 import { createReview } from '../services/reviews';
 import type { RouteContext } from './context';
 
@@ -114,7 +116,7 @@ export function accountRouter(ctx: RouteContext): Router {
   const { db, env } = ctx;
   const r = Router();
 
-  r.use(requireCustomer(env));
+  r.use(requireCustomer(env, db));
   r.use(async (req, _res, next) => {
     const principal = currentCustomer(req);
     const [u] = principal
@@ -365,33 +367,49 @@ export function accountRouter(ctx: RouteContext): Router {
     res.json({ user: publicUser(updated ?? u) });
   });
 
-  r.post('/password', limiter(ctx.rateLimits.auth), async (req, res) => {
-    const u = user(req);
-    const input = parse(changePasswordSchema, req.body);
-    if (!(await verifyPassword(input.currentPassword, u.passwordHash))) {
-      throw new HttpError(400, 'wrong_password', 'Your current password isn’t right.', {
-        currentPassword: ['Your current password isn’t right.'],
-      });
-    }
-    const passwordHash = await hashPassword(input.newPassword);
-    const [updated] = await db
-      .update(users)
-      .set({ passwordHash, tokenVersion: sql`${users.tokenVersion} + 1` })
-      .where(eq(users.id, u.id))
-      .returning();
-    if (!updated) throw unauthorized();
-    // Every other device is signed out; this one gets a fresh session.
-    await issueSession(res, env, 'customer', updated);
-    res.json({ ok: true });
-  });
+  r.post(
+    '/password',
+    limiter(ctx.rateLimits.auth, { store: { db, name: 'password' } }),
+    async (req, res) => {
+      const u = user(req);
+      const input = parse(changePasswordSchema, req.body);
+      if (!(await verifyPassword(input.currentPassword, u.passwordHash))) {
+        throw new HttpError(400, 'wrong_password', 'Your current password isn’t right.', {
+          currentPassword: ['Your current password isn’t right.'],
+        });
+      }
+      const passwordHash = await hashPassword(input.newPassword);
+      const [updated] = await db
+        .update(users)
+        .set({ passwordHash, tokenVersion: sql`${users.tokenVersion} + 1` })
+        .where(eq(users.id, u.id))
+        .returning();
+      if (!updated) throw unauthorized();
+      // Every other device is signed out; this one gets a fresh session.
+      await revokeAllSessions(db, u.id, 'customer');
+      // An old "forgot password" link must not undo the change.
+      await retireResetLinks(db, u.id, ctx.now());
+      await issueSession(res, env, db, 'customer', updated);
+      res.json({ ok: true });
+    },
+  );
 
   // ---------- reviews ----------
 
-  r.post('/reviews', limiter(ctx.rateLimits.reviews), async (req, res) => {
-    const u = user(req);
-    const review = await createReview(db, u.id, parse(reviewSchema, req.body));
-    res.status(201).json({ review, status: 'pending' });
-  });
+  r.post(
+    '/reviews',
+    limiter(ctx.rateLimits.reviews, { store: { db, name: 'reviews' } }),
+    async (req, res) => {
+      const u = user(req);
+      const review = await createReview(
+        db,
+        u.id,
+        parse(reviewSchema, req.body),
+        env.CLOUDINARY_CLOUD_NAME,
+      );
+      res.status(201).json({ review, status: 'pending' });
+    },
+  );
 
   return r;
 }

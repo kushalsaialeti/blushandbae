@@ -39,7 +39,7 @@ const gatewayDown = () =>
 
 export function ordersRouter(ctx: RouteContext): Router {
   const r = Router();
-  const strict = limiter(ctx.rateLimits.checkout);
+  const strict = limiter(ctx.rateLimits.checkout, { store: { db: ctx.db, name: 'orders' } });
 
   const paymentFor = (order: OrderRow, gatewayOrderId: string): PaymentInit => ({
     provider: ctx.payments.name,
@@ -66,7 +66,7 @@ export function ordersRouter(ctx: RouteContext): Router {
     return order;
   }
 
-  r.post('/', strict, optionalCustomer(ctx.env), async (req, res) => {
+  r.post('/', strict, optionalCustomer(ctx.env, ctx.db), async (req, res) => {
     const input = parse(createOrderSchema, req.body);
     const me = currentCustomer(req);
     const settings = await ctx.settings.getCheckout();
@@ -134,14 +134,14 @@ export function ordersRouter(ctx: RouteContext): Router {
     res.json({ order: await orderView(ctx.db, order, false) });
   });
 
-  r.get('/:number', optionalCustomer(ctx.env), async (req, res) => {
+  r.get('/:number', optionalCustomer(ctx.env, ctx.db), async (req, res) => {
     const order = await loadOpenable(req);
     res.set('Cache-Control', 'private, no-store');
     res.json({ order: await orderView(ctx.db, order, true) });
   });
 
   /** Restart the payment of a pending online order (the sheet was closed, or a retry). */
-  r.post('/:number/pay', strict, optionalCustomer(ctx.env), async (req, res) => {
+  r.post('/:number/pay', strict, optionalCustomer(ctx.env, ctx.db), async (req, res) => {
     const order = await loadOpenable(req);
     if (!isPayable(order, ctx.now())) {
       throw new HttpError(

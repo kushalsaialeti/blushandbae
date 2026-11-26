@@ -1,4 +1,4 @@
-import type { CategorySummary } from '@bb/shared';
+import type { CategorySummary, HomeContent } from '@bb/shared';
 import Link from 'next/link';
 import { Ornament } from '@/components/brand/Ornament';
 import { Placeholder, type PlaceholderTone } from '@/components/brand/Placeholder';
@@ -38,15 +38,22 @@ export function CategoryStories({ categories }: { categories: readonly CategoryS
 }
 
 /** "find your little thing": arched niche tiles with piece counts (7 desktop, 6 mobile). */
-export function CategoryNiches({ categories }: { categories: readonly CategorySummary[] }) {
+export function CategoryNiches({
+  content,
+  categories,
+}: {
+  content: HomeContent['categories'];
+  categories: readonly CategorySummary[];
+}) {
+  if (categories.length === 0) return null;
   return (
     <section aria-labelledby="niches-title" className="reveal page-x pt-10 lg:pt-24">
       <SectionHeading
         id="niches-title"
-        eyebrow="shop by category"
-        before="find your"
-        script="little"
-        after="thing"
+        eyebrow={content.eyebrow}
+        before={content.heading.before}
+        script={content.heading.script}
+        after={content.heading.after}
         align="center"
       />
       <Ornament className="mx-auto mt-3.5 hidden max-w-[420px] lg:flex" />

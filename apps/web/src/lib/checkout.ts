@@ -17,6 +17,7 @@ export interface QuoteRequestBody {
   couponCode?: string;
   pincode?: string;
   phone?: string;
+  email?: string;
   paymentMethod: PaymentMethod;
   giftWrap: boolean;
 }

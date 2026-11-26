@@ -4,11 +4,12 @@ import { pincodeSchema, type DeliveryCheckResponse, type Paise } from '@bb/share
 import { Check, MapPin, RotateCcw, X } from 'lucide-react';
 import { useState, type SyntheticEvent } from 'react';
 import { ClientApiError, api } from '@/lib/api';
-import { storeConfig } from '@/lib/config';
+import { useContent } from '@/components/content/ContentProvider';
 import { shortDate } from '@/lib/format';
 
 /** Pincode check: delivery window and live COD eligibility (with its reason) from the API. */
 export function DeliveryCheck({ value }: { value: Paise }) {
+  const { productLines } = useContent();
   const [pin, setPin] = useState('');
   const [result, setResult] = useState<DeliveryCheckResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -99,7 +100,7 @@ export function DeliveryCheck({ value }: { value: Paise }) {
               )}
               {result.cod.message}
             </li>
-            {storeConfig.policyLines.damagedReplacement ? (
+            {productLines.damagedReplacement ? (
               <li>
                 <RotateCcw
                   aria-hidden
@@ -107,7 +108,7 @@ export function DeliveryCheck({ value }: { value: Paise }) {
                   strokeWidth={1.6}
                   className="mr-1 inline align-[-2px]"
                 />
-                {storeConfig.policyLines.damagedReplacement}
+                {productLines.damagedReplacement}
               </li>
             ) : null}
           </ul>

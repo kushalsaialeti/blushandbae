@@ -8,17 +8,32 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Field';
 import { api, ClientApiError } from '@/lib/api';
 
-type Folder = 'products' | 'categories' | 'collections' | 'gift-boxes';
+type Folder = 'products' | 'categories' | 'collections' | 'gift-boxes' | 'content';
+
+/** Cloudinary's free plan stops at 10 MB per image; say so before uploading. */
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 /** Signed upload straight from the browser to Cloudinary; returns the https URL. */
 async function upload(file: File, folder: Folder): Promise<string> {
-  const sig = await api.post<MediaSignature>('/admin/media/sign', { folder });
+  if (!UPLOAD_TYPES.includes(file.type)) {
+    throw new Error(`${file.name} isn’t a JPG, PNG or WebP photo.`);
+  }
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new Error(`${file.name} is over 10 MB. Please make it smaller and try again.`);
+  }
+  // Content editors sign through the content area (they may not manage products).
+  const sig = await api.post<MediaSignature>(
+    folder === 'content' ? '/admin/content/media/sign' : '/admin/media/sign',
+    { folder },
+  );
   const form = new FormData();
   form.append('file', file);
   form.append('api_key', sig.apiKey);
   form.append('timestamp', String(sig.timestamp));
   form.append('signature', sig.signature);
   form.append('folder', sig.folder);
+  form.append('allowed_formats', sig.allowedFormats);
   const res = await fetch(`https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`, {
     method: 'POST',
     body: form,
@@ -139,34 +154,53 @@ export function MediaField({
           ))}
         </ul>
       ) : null}
+      {max > 1 ? (
+        <p className="m-0 mb-2 text-[13px] text-cocoa-700">
+          {value.length} of {max} photos. Pick several files at once if you like.
+        </p>
+      ) : null}
       {!full || max === 1 ? (
         <div className="flex flex-wrap items-end gap-3">
           <label htmlFor={`${id}-file`} className="btn btn-line btn-sm cursor-pointer">
-            {busy ? 'uploading…' : 'upload a photo'}
+            {busy ? 'uploading…' : max === 1 ? 'upload a photo' : 'upload photos'}
             <input
               id={`${id}-file`}
               type="file"
               accept="image/jpeg,image/png,image/webp"
+              multiple={max > 1}
               className="sr-only"
               disabled={busy}
               onChange={(e) => {
-                const file = e.target.files?.[0];
+                const room = max === 1 ? 1 : max - value.length;
+                const files = Array.from(e.target.files ?? []).slice(0, room);
+                const skipped = (e.target.files?.length ?? 0) - files.length;
                 e.target.value = '';
-                if (!file) return;
+                if (!files.length) return;
                 setBusy(true);
                 setError(null);
-                upload(file, folder)
-                  .then(add)
-                  .catch((err: unknown) => {
+                // One at a time, in the order picked; each finished photo is kept even if a later
+                // one fails.
+                void (async () => {
+                  let urls = max === 1 ? [] : [...value];
+                  try {
+                    for (const file of files) {
+                      const url = await upload(file, folder);
+                      urls = max === 1 ? [url] : [...urls, url].slice(0, max);
+                      onChange(urls);
+                    }
+                    if (skipped > 0) {
+                      setError(`Only ${max} photos fit; ${skipped} were left out.`);
+                    }
+                  } catch (err: unknown) {
                     setError(
                       err instanceof ClientApiError || err instanceof Error
                         ? err.message
                         : 'Upload failed.',
                     );
-                  })
-                  .finally(() => {
+                  } finally {
                     setBusy(false);
-                  });
+                  }
+                })();
               }}
             />
           </label>

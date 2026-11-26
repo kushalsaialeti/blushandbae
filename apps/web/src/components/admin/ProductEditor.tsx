@@ -48,6 +48,10 @@ interface Draft {
   isBoxEligible: boolean;
   giftItemCategory: string;
   personalisation: PersonalisationConfig | null;
+  seoTitle: string;
+  seoDescription: string;
+  /** Ready-bundle details: occasions as comma-separated text. */
+  bundle: { occasions: string; inside: string } | null;
   variants: VariantDraft[];
 }
 
@@ -83,6 +87,9 @@ function toDraft(p: AdminProduct | null): Draft {
       isBoxEligible: false,
       giftItemCategory: '',
       personalisation: null,
+      seoTitle: '',
+      seoDescription: '',
+      bundle: null,
       variants: [emptyVariant()],
     };
   }
@@ -100,6 +107,9 @@ function toDraft(p: AdminProduct | null): Draft {
     isBoxEligible: p.isBoxEligible,
     giftItemCategory: p.giftItemCategory ?? '',
     personalisation: p.personalisation,
+    seoTitle: p.seoTitle ?? '',
+    seoDescription: p.seoDescription ?? '',
+    bundle: p.bundle ? { occasions: p.bundle.occasions.join(', '), inside: p.bundle.inside } : null,
     // Switched-off variants stay hidden here; saving without them keeps them off.
     variants: p.variants
       .filter((v) => v.isActive)
@@ -163,6 +173,17 @@ function Editor({
     isBoxEligible: d.isBoxEligible,
     giftItemCategory: d.isBoxEligible && d.giftItemCategory ? d.giftItemCategory : null,
     personalisation: d.personalisation,
+    seoTitle: d.seoTitle.trim() === '' ? null : d.seoTitle.trim(),
+    seoDescription: d.seoDescription.trim() === '' ? null : d.seoDescription.trim(),
+    bundle: d.bundle
+      ? {
+          occasions: d.bundle.occasions
+            .split(',')
+            .map((o) => o.trim().toLowerCase())
+            .filter(Boolean),
+          inside: d.bundle.inside,
+        }
+      : null,
     variants: d.variants.map((v, i) => ({
       ...(v.id ? { id: v.id } : {}),
       name: v.name,
@@ -441,6 +462,79 @@ function Editor({
               </fieldset>
             </div>
           ) : null}
+        </section>
+
+        <section
+          aria-labelledby="bundle-title"
+          className="flex flex-col gap-3 rounded-[18px] border border-line p-4"
+        >
+          <h2 id="bundle-title" className="m-0 text-[16px] font-medium">
+            ready bundle
+          </h2>
+          <Checkbox
+            checked={d.bundle !== null}
+            onCheckedChange={(on) => {
+              set({ bundle: on ? { occasions: '', inside: '' } : null });
+            }}
+            label="show this in the Gifting Studio’s ready bundles"
+          />
+          {d.bundle ? (
+            <div className="grid gap-3 md:grid-cols-2">
+              <Input
+                id="bundle-occasions"
+                label="occasions"
+                hint="comma separated, e.g. birthday, bestie"
+                value={d.bundle.occasions}
+                error={errors['bundle.occasions']}
+                onChange={(e) => {
+                  if (d.bundle) set({ bundle: { ...d.bundle, occasions: e.target.value } });
+                }}
+              />
+              <Input
+                id="bundle-inside"
+                label="what’s inside"
+                hint="e.g. lip oil · mini perfume · scrunchies"
+                value={d.bundle.inside}
+                error={errors['bundle.inside']}
+                onChange={(e) => {
+                  if (d.bundle) set({ bundle: { ...d.bundle, inside: e.target.value } });
+                }}
+              />
+            </div>
+          ) : null}
+        </section>
+
+        <section
+          aria-labelledby="seo-title"
+          className="flex flex-col gap-3 rounded-[18px] border border-line p-4"
+        >
+          <h2 id="seo-title" className="m-0 text-[16px] font-medium">
+            search & sharing
+          </h2>
+          <p className="muted m-0 text-[13px]">
+            Optional. Empty uses the product name and description.
+          </p>
+          <Input
+            id="seo-title-input"
+            label="search title"
+            hint="around 50–60 characters"
+            value={d.seoTitle}
+            error={errors.seoTitle}
+            onChange={(e) => {
+              set({ seoTitle: e.target.value });
+            }}
+          />
+          <Textarea
+            id="seo-description-input"
+            label="search description"
+            hint="around 150 characters"
+            rows={3}
+            value={d.seoDescription}
+            error={errors.seoDescription}
+            onChange={(e) => {
+              set({ seoDescription: e.target.value });
+            }}
+          />
         </section>
 
         <section aria-labelledby="variants-title" className="flex flex-col gap-3">

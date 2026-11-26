@@ -7,7 +7,11 @@ import type { Env } from '../env';
 
 const ISSUER = 'bb-api';
 const AUDIENCE = 'order';
-export const ORDER_TOKEN_TTL_S = 90 * 24 * 60 * 60;
+/**
+ * The link opens the full order (address, items), and links end up in browser history and
+ * screenshots, so it lasts a week. Later: the account's orders, or the track page.
+ */
+export const ORDER_TOKEN_TTL_S = 7 * 24 * 60 * 60;
 
 const key = (env: Pick<Env, 'ORDER_TOKEN_SECRET'>) =>
   new TextEncoder().encode(env.ORDER_TOKEN_SECRET);

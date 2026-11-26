@@ -13,6 +13,7 @@ import { and, count, desc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { orderItems, orders, products, reviews, users, variants } from '../db/schema';
 import { conflict, HttpError, notFound } from '../lib/http';
+import { isOwnImageUrl } from '../lib/media';
 
 /** Reviews show the buyer's first name only (no surnames, no emails). */
 function firstName(name: string | null): string {
@@ -94,9 +95,9 @@ export async function recomputeRating(db: Db, productId: string): Promise<void> 
     .where(eq(products.id, productId));
 }
 
-/** Allowed photo host: our Cloudinary account (uploads are signed by the API, Phase 7). */
-function photosAllowed(photos: readonly string[]): boolean {
-  return photos.every((p) => new URL(p).hostname === 'res.cloudinary.com');
+/** Allowed photos: the shop's own Cloudinary account (uploads are signed by the API). */
+function photosAllowed(photos: readonly string[], cloudName: string | undefined): boolean {
+  return photos.every((p) => isOwnImageUrl(p, cloudName));
 }
 
 /** A review from the signed-in buyer of a delivered order item. New reviews are pending. */
@@ -104,8 +105,9 @@ export async function createReview(
   db: Db,
   userId: string,
   input: ReviewInput,
+  cloudName?: string,
 ): Promise<ReviewView> {
-  if (!photosAllowed(input.photos)) {
+  if (!photosAllowed(input.photos, cloudName)) {
     throw new HttpError(400, 'validation', 'Photos must be uploaded through the site.');
   }
   const [item] = await db

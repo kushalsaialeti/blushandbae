@@ -7,12 +7,12 @@ import { useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent
 import { Wordmark } from '@/components/brand/Wordmark';
 import { HeartIcon } from '@/components/product/WishlistButton';
 import { cn } from '@/lib/cn';
-import { mainNav } from '@/lib/navigation';
+import { useContent } from '@/components/content/ContentProvider';
 import { fetchSuggestions, type SuggestFn } from '@/lib/search';
 import { MegaMenu } from './MegaMenu';
 import { MobileMenu } from './MobileMenu';
 import { SearchPanel } from './SearchPanel';
-import { isLive } from '@/lib/routes';
+import { isLive, liveLinks } from '@/lib/routes';
 
 export interface HeaderProps {
   bagCount: number;
@@ -62,6 +62,8 @@ export function Header({
   onOpenBag,
   suggest = fetchSuggestions,
 }: HeaderProps) {
+  const { navigation, published } = useContent();
+  const mainNav = liveLinks(navigation.main, published);
   const pathname = usePathname();
   const megaId = useId();
   const [megaOpen, setMegaOpen] = useState(false);
@@ -225,7 +227,12 @@ export function Header({
         </div>
       </div>
 
-      <SearchPanel open={searchOpen} onOpenChange={setSearchOpen} suggest={suggest} />
+      <SearchPanel
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        suggest={suggest}
+        trending={navigation.trendingSearches}
+      />
       <MobileMenu open={menuOpen} onOpenChange={setMenuOpen} />
     </header>
   );

@@ -1,11 +1,10 @@
 /**
- * Policy pages (/policies/[slug]). The owner's text comes from config.ts. Shipping and COD also
+ * Policy pages (/policies/[slug]). The owner's text is edited in the admin. Shipping and COD also
  * list the rules checkout actually applies, built from the live checkout settings, so those two
  * pages are always accurate and always exist. A policy with neither has no page (rule 8: the
  * site never shows a guessed policy).
  */
-import { formatINR, type StorefrontSettings } from '@bb/shared';
-import { POLICY_SLUGS, type PolicySlug, storeConfig, type StoreConfig } from './config';
+import { POLICY_SLUGS, formatINR, type PolicySlug, type StorefrontSettings } from '@bb/shared';
 
 export interface PolicyMeta {
   /** Plain name for links and the page title. */
@@ -23,19 +22,8 @@ export const POLICY_META: Record<PolicySlug, PolicyMeta> = {
   terms: { label: 'terms', before: 'terms of', script: 'use' },
 };
 
-/** Policies whose rules come from checkout settings, so they always have content. */
-const SETTINGS_BACKED: readonly PolicySlug[] = ['shipping', 'cod'];
-
 export function isPolicySlug(slug: string): slug is PolicySlug {
   return (POLICY_SLUGS as readonly string[]).includes(slug);
-}
-
-export function isPolicyPublished(slug: PolicySlug, config: StoreConfig = storeConfig): boolean {
-  return SETTINGS_BACKED.includes(slug) || config.policies[slug] !== null;
-}
-
-export function publishedPolicies(config: StoreConfig = storeConfig): PolicySlug[] {
-  return POLICY_SLUGS.filter((s) => isPolicyPublished(s, config));
 }
 
 /** The rules checkout applies today, in plain sentences. Empty for owner-text-only policies. */

@@ -3,6 +3,7 @@ import type { Db } from '../db/client';
 import type { Env } from '../env';
 import type { RateLimits } from '../lib/rate-limit';
 import type { CatalogService } from '../services/catalog';
+import type { ContentService } from '../services/content';
 import type { Notifier } from '../services/notify';
 import type { PaymentProvider } from '../services/payments';
 import type { PincodeLookup } from '../services/pincode';
@@ -17,6 +18,7 @@ export interface RouteContext {
   notifier: Notifier;
   settings: SettingsService;
   catalog: CatalogService;
+  content: ContentService;
   payments: PaymentProvider;
   pincode: PincodeLookup;
   now: () => Date;

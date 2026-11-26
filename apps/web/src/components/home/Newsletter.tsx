@@ -1,6 +1,6 @@
 'use client';
 
-import { formatINR, newsletterSchema, type StorefrontSettings } from '@bb/shared';
+import { formatINR, newsletterSchema, type HomeContent, type StorefrontSettings } from '@bb/shared';
 import { useState, type SyntheticEvent } from 'react';
 import { HeartsBand } from '@/components/brand/HeartsBand';
 import { Checkbox } from '@/components/ui/Checkbox';
@@ -11,7 +11,13 @@ import { ClientApiError, api } from '@/lib/api';
  * "the bae list": WhatsApp number + consent → POST /api/newsletter. The headline offer comes from
  * the live first-order coupon, so the promise matches what checkout honours.
  */
-export function Newsletter({ offer }: { offer: StorefrontSettings['welcomeOffer'] }) {
+export function Newsletter({
+  content,
+  offer,
+}: {
+  content: HomeContent['newsletter'];
+  offer: StorefrontSettings['welcomeOffer'];
+}) {
   const [phone, setPhone] = useState('');
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<{ phone?: string; consent?: string; form?: string }>({});
@@ -50,7 +56,9 @@ export function Newsletter({ offer }: { offer: StorefrontSettings['welcomeOffer'
         className="grid items-center gap-4 rounded-[24px] px-[22px] py-[26px] lg:grid-cols-2 lg:gap-12 lg:rounded-[28px] lg:p-[60px]"
       >
         <div>
-          <div className="eyebrow text-[11px] lg:text-[12px]">the bae list</div>
+          {content.eyebrow ? (
+            <div className="eyebrow text-[11px] lg:text-[12px]">{content.eyebrow}</div>
+          ) : null}
           <h2 id="bae-list-title" className="h2">
             {offer ? (
               <>
@@ -59,19 +67,23 @@ export function Newsletter({ offer }: { offer: StorefrontSettings['welcomeOffer'
               </>
             ) : (
               <>
-                join the <span className="script text-[42px] lg:text-[64px]">bae list</span>
+                {content.heading.before ? `${content.heading.before} ` : null}
+                <span className="script text-[42px] lg:text-[64px]">{content.heading.script}</span>
+                {content.heading.after ? ` ${content.heading.after}` : null}
               </>
             )}
           </h2>
-          <p className="muted mt-3.5 mb-0 hidden text-[15px] leading-[1.6] lg:block">
-            Early access to new drops and restock alerts on WhatsApp. No spam, pinky promise.
-          </p>
+          {content.body ? (
+            <p className="muted mt-3.5 mb-0 hidden text-[15px] leading-[1.6] lg:block">
+              {content.body}
+            </p>
+          ) : null}
         </div>
 
         <div aria-live="polite">
           {state === 'done' ? (
             <div className="rise text-center">
-              <div className="hand text-[30px] text-rose lg:text-[42px]">you’re on the list ♡</div>
+              <div className="hand text-[30px] text-rose lg:text-[42px]">{content.success}</div>
               {offer ? (
                 <p className="m-0 text-[15px]">
                   use code <b className="tracking-[0.1em]">{offer.code}</b> on your first order
