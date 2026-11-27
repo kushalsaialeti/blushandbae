@@ -1,0 +1,64 @@
+# Render Blueprint for @bb/api (Express 5 + Drizzle + Supabase Postgres).
+# Deploy this service first and ensure migrations/seed are applied before building @bb/web on Vercel.
+services:
+  - type: web
+    name: blushandbae-api
+    runtime: node
+    region: singapore
+    plan: free
+    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm --filter @bb/api build
+    startCommand: pnpm --filter @bb/api start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22.18.0
+      - key: LOG_LEVEL
+        value: info
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_CA_CERT
+        sync: false
+      - key: DATABASE_POOL_MAX
+        value: '5'
+      - key: WEB_ORIGIN
+        sync: false
+      - key: TRUST_PROXY
+        value: '2'
+      - key: INTERNAL_API_SECRET
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: ADMIN_JWT_ACCESS_SECRET
+        generateValue: true
+      - key: ADMIN_JWT_REFRESH_SECRET
+        generateValue: true
+      - key: ORDER_TOKEN_SECRET
+        generateValue: true
+      - key: PAYMENT_PROVIDER
+        value: razorpay
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: EMAIL_PROVIDER
+        value: console
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: PINCODE_LOOKUP_URL
+        value: https://api.postalpincode.in/pincode/
+      - key: E2E_TEST_HOOKS
+        value: 'false'
