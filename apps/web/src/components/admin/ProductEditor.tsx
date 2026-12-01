@@ -2,6 +2,7 @@
 
 import {
   GIFT_ITEM_CATEGORIES,
+  MEDIA_LIMITS,
   PERSONALISATION_FONTS,
   PRODUCT_STATUSES,
   productFormSchema,
@@ -17,9 +18,11 @@ import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Input, Textarea } from '@/components/ui/Field';
 import { Select } from '@/components/ui/Select';
+import { toast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
 import { apiErrors, zodErrors, type FieldErrors } from '@/lib/forms';
 import { MediaField } from './MediaField';
+import { RemoveProductDialog } from './RemoveProductDialog';
 import { AdminPage, ErrorNote, Loading, RupeeInput, Table, Td, useAdminData } from './ui';
 
 interface VariantDraft {
@@ -42,6 +45,7 @@ interface Draft {
   categoryId: string;
   tags: string;
   images: string[];
+  videos: string[];
   status: ProductStatus;
   isNew: boolean;
   isFeatured: boolean;
@@ -81,6 +85,7 @@ function toDraft(p: AdminProduct | null): Draft {
       categoryId: '',
       tags: '',
       images: [],
+      videos: [],
       status: 'draft',
       isNew: true,
       isFeatured: false,
@@ -101,6 +106,7 @@ function toDraft(p: AdminProduct | null): Draft {
     categoryId: p.categoryId,
     tags: p.tags.join(', '),
     images: p.images,
+    videos: p.videos,
     status: p.status,
     isNew: p.isNew,
     isFeatured: p.isFeatured,
@@ -148,6 +154,7 @@ function Editor({
   const [message, setMessage] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const set = (patch: Partial<Draft>) => {
     setD((s) => ({ ...s, ...patch }));
     setSaved(null);
@@ -167,6 +174,7 @@ function Editor({
       .map((t) => t.trim().toLowerCase())
       .filter(Boolean),
     images: d.images,
+    videos: d.videos,
     status: d.status,
     isNew: d.isNew,
     isFeatured: d.isFeatured,
@@ -223,23 +231,6 @@ function Editor({
         const { fields, message: m } = apiErrors(err);
         setErrors(fields);
         setMessage(m ?? 'Please fix the highlighted fields.');
-      })
-      .finally(() => {
-        setBusy(false);
-      });
-  };
-
-  const archive = () => {
-    if (!initial) return;
-    setBusy(true);
-    api
-      .delete<{ product: AdminProduct }>(`/admin/products/${initial.id}`)
-      .then(({ product }) => {
-        setD(toDraft(product));
-        setSaved('Archived: it’s no longer in the shop. Orders keep their history.');
-      })
-      .catch((err: unknown) => {
-        setMessage(apiErrors(err).message);
       })
       .finally(() => {
         setBusy(false);
@@ -401,6 +392,18 @@ function Editor({
           }}
         />
         {errors.images ? <p className="field-error">{errors.images}</p> : null}
+
+        <MediaField
+          label="videos (shown after the photos)"
+          folder="products"
+          kind="video"
+          max={MEDIA_LIMITS.productVideos}
+          value={d.videos}
+          onChange={(videos) => {
+            set({ videos });
+          }}
+        />
+        {errors.videos ? <p className="field-error">{errors.videos}</p> : null}
 
         <section
           aria-labelledby="pz-title"
@@ -655,9 +658,16 @@ function Editor({
           <Button type="submit" variant="dark" disabled={busy}>
             {busy ? 'saving…' : initial ? 'save changes' : 'create product'}
           </Button>
-          {initial && d.status !== 'archived' ? (
-            <Button type="button" variant="line" disabled={busy} onClick={archive}>
-              archive
+          {initial ? (
+            <Button
+              type="button"
+              variant="line"
+              disabled={busy}
+              onClick={() => {
+                setRemoving(true);
+              }}
+            >
+              remove
             </Button>
           ) : null}
           <span role="status" className="text-[14px] text-sage">
@@ -665,6 +675,21 @@ function Editor({
           </span>
         </div>
       </form>
+      <RemoveProductDialog
+        product={removing && initial ? { id: initial.id, name: d.name, status: d.status } : null}
+        onClose={() => {
+          setRemoving(false);
+        }}
+        onArchived={(product) => {
+          setRemoving(false);
+          setD(toDraft(product));
+          setSaved('Archived: it’s no longer in the shop. Orders keep their history.');
+        }}
+        onDeleted={() => {
+          toast(`Deleted “${d.name}”.`);
+          router.replace('/admin/products');
+        }}
+      />
     </AdminPage>
   );
 }

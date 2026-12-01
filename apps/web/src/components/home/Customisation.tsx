@@ -1,5 +1,5 @@
 import type { HomeContent, StoreContent } from '@bb/shared';
-import Image from 'next/image';
+import Image from '@/components/ui/Image';
 import Link from 'next/link';
 import { Placeholder } from '@/components/brand/Placeholder';
 import { buttonClass } from '@/components/ui/Button';

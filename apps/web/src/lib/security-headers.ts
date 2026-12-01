@@ -1,6 +1,6 @@
 /**
  * Security headers for every page (section 12): a Content Security Policy that allows only what
- * the shop uses (Razorpay Checkout, Cloudinary uploads and images, and Google Analytics when an ID
+ * the shop uses (Razorpay Checkout, Cloudinary uploads, images and videos, and Google Analytics when an ID
  * is set), plus clickjacking, sniffing, referrer and permission rules.
  *
  * Next.js renders inline bootstrap scripts; allowing them by nonce would make every page dynamic
@@ -38,6 +38,8 @@ export function contentSecurityPolicy({ dev, analytics }: HeaderOptions): string
       'https://cdn.razorpay.com',
       ...ga,
     ],
+    // Product videos stream from Cloudinary.
+    'media-src': ["'self'", 'https://res.cloudinary.com'],
     'font-src': ["'self'", 'data:'],
     'connect-src': [
       "'self'",

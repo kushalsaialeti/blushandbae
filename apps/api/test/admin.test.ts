@@ -375,6 +375,33 @@ describe('products', () => {
     expect(update?.data).toMatchObject({ name: { to: 'Pearl Bow Barrette, Large' } });
   });
 
+  it('deletes a never-ordered product for good, but refuses one that has orders', async () => {
+    const created = await owner.post(
+      '/api/admin/products',
+      form({
+        name: 'Satin Scrunchie Trio',
+        slug: 'satin-scrunchie-trio',
+        variants: [{ name: 'mixed', sku: 'HR-SCR-TRIO', price: 199_00, mrp: 199_00, stock: 5 }],
+      }),
+    );
+    expect(created.status).toBe(201);
+    const p = (created.body as { product: AdminProduct }).product;
+    expect((await del(owner, `/api/admin/products/${p.id}/permanent`)).status).toBe(204);
+    expect((await owner.get(`/api/admin/products/${p.id}`)).status).toBe(404);
+    expect((await del(owner, `/api/admin/products/${p.id}/permanent`)).status).toBe(404);
+    const log = (await owner.get('/api/admin/audit?limit=5')).body as Paged<AuditEntry>;
+    expect(log.items.some((a) => a.action === 'product.delete')).toBe(true);
+
+    await codOrder('cherry-bow-keychain');
+    const { productId } = await variantOf('cherry-bow-keychain');
+    const refused = await del(owner, `/api/admin/products/${productId}/permanent`);
+    expect(refused.status).toBe(409);
+    expect(errorOf(refused).code).toBe('has_orders');
+    expect((await request(api.app).get('/api/catalog/products/cherry-bow-keychain')).status).toBe(
+      200,
+    );
+  });
+
   it('refuses to delete a category that still has products', async () => {
     const res = await del(owner, `/api/admin/categories/${cat.id}`);
     expect(res.status).toBe(409);
@@ -449,7 +476,7 @@ describe('media uploads', () => {
         .body as MediaSignature;
       const expected = createHash('sha1')
         .update(
-          `allowed_formats=jpg,png,webp&folder=blushandbae/products&timestamp=${sig.timestamp}shh`,
+          `allowed_formats=jpg,png,webp,avif,heic,gif&folder=blushandbae/products&timestamp=${sig.timestamp}shh`,
         )
         .digest('hex');
       // The formats are signed too, so the browser can't widen them (no SVG).
@@ -457,9 +484,27 @@ describe('media uploads', () => {
         cloudName: 'bb',
         apiKey: '123',
         folder: 'blushandbae/products',
-        allowedFormats: 'jpg,png,webp',
+        resourceType: 'image',
+        allowedFormats: 'jpg,png,webp,avif,heic,gif',
       });
       expect(sig.signature).toBe(expected);
+
+      // Videos: their own formats, products only.
+      const video = (await c.post('/api/admin/media/sign', { folder: 'products', kind: 'video' }))
+        .body as MediaSignature;
+      expect(video).toMatchObject({ resourceType: 'video', allowedFormats: 'mp4,mov,webm' });
+      expect(video.signature).toBe(
+        createHash('sha1')
+          .update(
+            `allowed_formats=mp4,mov,webm&folder=blushandbae/products&timestamp=${video.timestamp}shh`,
+          )
+          .digest('hex'),
+      );
+      const notProducts = await c.post('/api/admin/media/sign', {
+        folder: 'categories',
+        kind: 'video',
+      });
+      expect(notProducts.status).toBe(400);
     } finally {
       await withKeys.close();
     }

@@ -1,0 +1,1 @@
+ALTER TABLE "products" ADD COLUMN "videos" text[] DEFAULT '{}'::text[] NOT NULL;

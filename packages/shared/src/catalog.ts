@@ -74,6 +74,8 @@ export interface ProductDetail extends ProductSummary {
   category: { slug: string; name: string };
   personalisation: PersonalisationConfig | null;
   isBoxEligible: boolean;
+  /** Cloudinary video links, shown after the photos. */
+  videos: string[];
   seoTitle: string | null;
   seoDescription: string | null;
   variants: VariantDetail[];

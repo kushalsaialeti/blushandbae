@@ -229,6 +229,7 @@ export function ProductView({ product, settings }: ProductViewProps) {
       <Gallery
         name={product.name}
         images={product.images}
+        videos={product.videos}
         activeImage={variant?.imageIndex ?? 0}
         tint={variant?.swatchHex ?? null}
         preview={pz ? { text: name.trim(), font } : null}

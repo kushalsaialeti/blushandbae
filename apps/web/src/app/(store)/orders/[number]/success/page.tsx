@@ -1,6 +1,6 @@
 import { formatINR, MINUS, orderNumberSchema, type OrderView } from '@bb/shared';
 import type { Metadata } from 'next';
-import Image from 'next/image';
+import Image from '@/components/ui/Image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';

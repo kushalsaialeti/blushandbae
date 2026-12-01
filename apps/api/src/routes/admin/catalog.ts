@@ -1,7 +1,8 @@
 /**
  * Admin catalogue (products permission): products with variants, categories, collections, gift
- * box sizes and ribbons, and signed Cloudinary uploads. Products are archived, never deleted
- * (orders reference their variants); removed variants are deactivated for the same reason.
+ * box sizes and ribbons, and signed Cloudinary uploads. Products that were ever ordered are archived,
+ * never deleted (orders reference their variants); removed variants are deactivated for the same
+ * reason. A product nobody has ordered can be deleted for good.
  */
 import { createHash } from 'node:crypto';
 import {
@@ -19,6 +20,7 @@ import {
   type AdminCollection,
   type AdminProduct,
   type AdminProductRow,
+  type MediaKind,
   type MediaSignature,
   type ProductForm,
 } from '@bb/shared';
@@ -46,13 +48,19 @@ import {
   collections,
   giftBoxes,
   giftWraps,
+  orderItems,
   products,
   variants,
 } from '../../db/schema';
 import { searchTextFor } from '../../db/seed-db';
 import { requireAdmin } from '../../lib/auth';
 import { conflict, HttpError, notFound, parse } from '../../lib/http';
-import { ALLOWED_UPLOAD_FORMATS, foreignImageError, isOwnImageUrl } from '../../lib/media';
+import {
+  ALLOWED_UPLOAD_FORMATS,
+  foreignImageError,
+  isOwnImageUrl,
+  isOwnVideoUrl,
+} from '../../lib/media';
 import type { RouteContext } from '../context';
 import { audit, changes, isUniqueViolation } from './audit-helpers';
 
@@ -69,6 +77,7 @@ const PRODUCT_KEYS = [
   'categoryId',
   'tags',
   'images',
+  'videos',
   'status',
   'isNew',
   'isFeatured',
@@ -102,6 +111,7 @@ async function productView(db: Db, id: string): Promise<AdminProduct> {
     categoryId: p.categoryId,
     tags: p.tags,
     images: p.images,
+    videos: p.videos,
     status: p.status,
     isNew: p.isNew,
     isFeatured: p.isFeatured,
@@ -156,6 +166,18 @@ async function saveProduct(
   cloudName: string | undefined,
 ): Promise<string> {
   cloudinaryOnly(input.images, 'images', cloudName);
+  for (const url of input.videos) {
+    if (!isOwnVideoUrl(url, cloudName)) {
+      throw new HttpError(
+        400,
+        'validation',
+        'Videos must be uploaded to the shop’s Cloudinary account.',
+        {
+          videos: ['Videos must be uploaded to the shop’s Cloudinary account.'],
+        },
+      );
+    }
+  }
   const [cat] = await db
     .select({ name: categories.name })
     .from(categories)
@@ -173,6 +195,7 @@ async function saveProduct(
     categoryId: input.categoryId,
     tags: input.tags,
     images: input.images,
+    videos: input.videos,
     status: input.status,
     isNew: input.isNew,
     isFeatured: input.isFeatured,
@@ -266,8 +289,12 @@ export function cloudinarySignature(
     .digest('hex');
 }
 
-/** Signed Cloudinary upload parameters for a folder (products, content, …). */
-export function signMedia(ctx: RouteContext, folder: string): MediaSignature {
+/** Signed Cloudinary upload parameters for a folder (products, content, …) and kind. */
+export function signMedia(
+  ctx: RouteContext,
+  folder: string,
+  kind: MediaKind = 'image',
+): MediaSignature {
   const { env } = ctx;
   const cloudName = env.CLOUDINARY_CLOUD_NAME;
   const apiKey = env.CLOUDINARY_API_KEY;
@@ -286,10 +313,11 @@ export function signMedia(ctx: RouteContext, folder: string): MediaSignature {
     apiKey,
     timestamp,
     folder: fullFolder,
-    allowedFormats: ALLOWED_UPLOAD_FORMATS,
+    resourceType: kind,
+    allowedFormats: ALLOWED_UPLOAD_FORMATS[kind],
     // Everything the browser sends besides the file is signed, so it can't widen the formats.
     signature: cloudinarySignature(
-      { allowed_formats: ALLOWED_UPLOAD_FORMATS, folder: fullFolder, timestamp },
+      { allowed_formats: ALLOWED_UPLOAD_FORMATS[kind], folder: fullFolder, timestamp },
       secret,
     ),
   };
@@ -406,6 +434,38 @@ export function adminCatalogRouter(ctx: RouteContext): Router {
     if (done.length === 0) throw notFound('We couldn’t find that product.');
     await audit(ctx, req, 'product.archive', 'product', id, { name: done[0]?.name });
     res.json({ product: await productView(db, id) });
+  });
+
+  /**
+   * Deletes for good: only when no order ever used one of its options (order lines point at
+   * variants). Wishlists, reviews, bundles and collection slots go with it.
+   */
+  r.delete('/products/:id/permanent', async (req, res) => {
+    const id = parse(idSchema, req.params.id);
+    const name = await db.transaction(async (tx) => {
+      const [p] = await tx
+        .select({ name: products.name })
+        .from(products)
+        .where(eq(products.id, id))
+        .for('update');
+      if (!p) throw notFound('We couldn’t find that product.');
+      const [{ n } = { n: 0 }] = await tx
+        .select({ n: count() })
+        .from(orderItems)
+        .innerJoin(variants, eq(variants.id, orderItems.variantId))
+        .where(eq(variants.productId, id));
+      if (n > 0) {
+        throw conflict(
+          'This product has orders, so it can’t be deleted. Archive it instead: it leaves the shop and its orders keep their history.',
+          'has_orders',
+        );
+      }
+      await tx.delete(variants).where(eq(variants.productId, id));
+      await tx.delete(products).where(eq(products.id, id));
+      return p.name;
+    });
+    await audit(ctx, req, 'product.delete', 'product', id, { name });
+    res.status(204).end();
   });
 
   // ---------- categories ----------
@@ -642,8 +702,12 @@ export function adminCatalogRouter(ctx: RouteContext): Router {
 
   /** Signed upload parameters; the browser uploads straight to Cloudinary. */
   r.post('/media/sign', (req, res) => {
-    const { folder } = parse(mediaSignSchema, req.body);
-    res.json(signMedia(ctx, folder));
+    const { folder, kind } = parse(mediaSignSchema, req.body);
+    // Videos belong to products only (no other screen shows them).
+    if (kind === 'video' && folder !== 'products') {
+      throw new HttpError(400, 'validation', 'Videos can be added to products only.');
+    }
+    res.json(signMedia(ctx, folder, kind));
   });
 
   return r;

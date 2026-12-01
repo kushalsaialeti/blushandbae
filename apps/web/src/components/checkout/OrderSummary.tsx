@@ -2,7 +2,7 @@
 
 import { formatINR, MINUS, type PaymentMethod, type QuoteResponse } from '@bb/shared';
 import { ChevronDown } from 'lucide-react';
-import Image from 'next/image';
+import Image from '@/components/ui/Image';
 import { useState, type ReactNode } from 'react';
 import { Placeholder } from '@/components/brand/Placeholder';
 import { Button } from '@/components/ui/Button';

@@ -215,6 +215,11 @@ export const products = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    /** Cloudinary video links (…/video/upload/…), shown after the photos. */
+    videos: text('videos')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     status: productStatusEnum('status').notNull().default('draft'),
     isNew: boolean('is_new').notNull().default(false),
     isFeatured: boolean('is_featured').notNull().default(false),

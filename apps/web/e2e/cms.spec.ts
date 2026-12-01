@@ -29,7 +29,7 @@ async function ownerApi(baseURL: string | undefined): Promise<APIRequestContext>
 async function signInAdmin(page: Page, email: string, password: string) {
   await page.goto('/admin/login');
   await page.getByLabel('email').fill(email);
-  await page.getByLabel('password').fill(password);
+  await page.getByLabel('password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'sign in' }).click();
   await expect(page).toHaveURL(/\/admin$/);
 }

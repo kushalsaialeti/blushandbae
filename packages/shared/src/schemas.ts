@@ -15,6 +15,7 @@ import {
   PRODUCT_STATUSES,
   REVIEW_STATUSES,
 } from './domain';
+import { isCloudinaryVideoUrl, MEDIA_KINDS, MEDIA_LIMITS } from './media';
 
 // ---------- primitives ----------
 
@@ -84,6 +85,10 @@ const nameSchema = z
   .max(80);
 
 const imageUrlSchema = z.url({ protocol: /^https$/ }).max(500);
+const videoUrlSchema = z
+  .url({ protocol: /^https$/ })
+  .max(500)
+  .refine(isCloudinaryVideoUrl, { message: 'Upload the video, or paste a Cloudinary video link.' });
 
 // ---------- paging & catalogue queries ----------
 
@@ -520,6 +525,8 @@ export const productFormSchema = z
     categoryId: idSchema,
     tags: z.array(z.string().trim().toLowerCase().min(1).max(40)).max(20).default([]),
     images: z.array(imageUrlSchema).max(12).default([]),
+    /** Short product videos, shown after the photos on the product page. */
+    videos: z.array(videoUrlSchema).max(MEDIA_LIMITS.productVideos).default([]),
     status: z.enum(PRODUCT_STATUSES).default('draft'),
     isNew: z.boolean().default(false),
     isFeatured: z.boolean().default(false),
@@ -596,6 +603,7 @@ export const reviewModerationSchema = z.object({
 
 export const mediaSignSchema = z.object({
   folder: z.enum(['products', 'categories', 'collections', 'gift-boxes', 'reviews', 'content']),
+  kind: z.enum(MEDIA_KINDS).default('image'),
 });
 
 // ---------- inferred types ----------

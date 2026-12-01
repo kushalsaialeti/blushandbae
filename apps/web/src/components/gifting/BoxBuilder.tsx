@@ -8,7 +8,7 @@ import {
   type GiftingConfig,
 } from '@bb/shared';
 import { Check, Plus } from 'lucide-react';
-import Image from 'next/image';
+import Image from '@/components/ui/Image';
 import { useRef, useState, type ReactNode } from 'react';
 import { Placeholder, toneFor } from '@/components/brand/Placeholder';
 import { ScriptWord } from '@/components/brand/ScriptWord';

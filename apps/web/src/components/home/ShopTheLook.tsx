@@ -2,7 +2,7 @@
 
 import { formatINR, type CollectionDetail, type HomeContent } from '@bb/shared';
 import { Plus } from 'lucide-react';
-import Image from 'next/image';
+import Image from '@/components/ui/Image';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Placeholder, toneFor } from '@/components/brand/Placeholder';

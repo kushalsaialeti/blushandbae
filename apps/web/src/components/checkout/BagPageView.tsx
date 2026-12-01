@@ -1,7 +1,7 @@
 'use client';
 
 import { formatINR, type StorefrontSettings } from '@bb/shared';
-import Image from 'next/image';
+import Image from '@/components/ui/Image';
 import Link from 'next/link';
 import { Placeholder } from '@/components/brand/Placeholder';
 import { ScriptWord } from '@/components/brand/ScriptWord';

@@ -1,99 +1,197 @@
 'use client';
 
-import type { MediaSignature } from '@bb/shared';
-import { ArrowDown, ArrowUp, X } from 'lucide-react';
-import Image from 'next/image';
-import { useId, useState } from 'react';
+import { isCloudinaryVideoUrl, type MediaKind } from '@bb/shared';
+import { ArrowDown, ArrowUp, ImageUp, Play, X } from 'lucide-react';
+import NextImage from 'next/image';
+import { useEffect, useId, useRef, useState, type DragEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Field';
-import { api, ClientApiError } from '@/lib/api';
+import Image from '@/components/ui/Image';
+import { ClientApiError } from '@/lib/api';
+import { cloudinaryVideoPoster } from '@/lib/cloudinary';
+import { cn } from '@/lib/cn';
+import { acceptAttribute, rejectReason, uploadMedia, type MediaFolder } from '@/lib/media-upload';
 
-type Folder = 'products' | 'categories' | 'collections' | 'gift-boxes' | 'content';
+/** Uploads running at once; the rest wait their turn. */
+const PARALLEL = 3;
 
-/** Cloudinary's free plan stops at 10 MB per image; say so before uploading. */
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-const UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-
-/** Signed upload straight from the browser to Cloudinary; returns the https URL. */
-async function upload(file: File, folder: Folder): Promise<string> {
-  if (!UPLOAD_TYPES.includes(file.type)) {
-    throw new Error(`${file.name} isn’t a JPG, PNG or WebP photo.`);
-  }
-  if (file.size > MAX_UPLOAD_BYTES) {
-    throw new Error(`${file.name} is over 10 MB. Please make it smaller and try again.`);
-  }
-  // Content editors sign through the content area (they may not manage products).
-  const sig = await api.post<MediaSignature>(
-    folder === 'content' ? '/admin/content/media/sign' : '/admin/media/sign',
-    { folder },
-  );
-  const form = new FormData();
-  form.append('file', file);
-  form.append('api_key', sig.apiKey);
-  form.append('timestamp', String(sig.timestamp));
-  form.append('signature', sig.signature);
-  form.append('folder', sig.folder);
-  form.append('allowed_formats', sig.allowedFormats);
-  const res = await fetch(`https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`, {
-    method: 'POST',
-    body: form,
-  });
-  const body: unknown = await res.json().catch(() => null);
-  if (
-    !res.ok ||
-    typeof body !== 'object' ||
-    body === null ||
-    !('secure_url' in body) ||
-    typeof body.secure_url !== 'string'
-  ) {
-    throw new Error('The upload didn’t finish. Please try again.');
-  }
-  return body.secure_url;
-}
-
-/** The storefront optimises images from Cloudinary only (next.config remotePatterns). */
-function isCloudinary(url: string): boolean {
+/** Links the storefront can show: Cloudinary photos, or Cloudinary videos for a video field. */
+function isUsableLink(url: string, kind: MediaKind): boolean {
+  if (kind === 'video') return isCloudinaryVideoUrl(url);
   try {
     const u = new URL(url);
-    return u.protocol === 'https:' && u.hostname === 'res.cloudinary.com';
+    return (
+      u.protocol === 'https:' &&
+      u.hostname === 'res.cloudinary.com' &&
+      u.pathname.includes('/image/upload/')
+    );
   } catch {
     return false;
   }
 }
 
-/** Images with upload, "paste a link", reorder and remove. `max` 1 = a single hero image. */
+interface Job {
+  id: string;
+  name: string;
+  phase: 'waiting' | 'compressing' | 'uploading' | 'failed';
+  fraction: number;
+  error?: string;
+}
+
+const messageOf = (err: unknown) =>
+  err instanceof ClientApiError || err instanceof Error ? err.message : 'Upload failed.';
+
+/**
+ * Photos or videos: drag files onto the box (or pick them), several at once. Photos are
+ * compressed in the browser first; every file shows its own progress, finished ones are added in
+ * the order they were picked, and a failed one doesn't stop the rest. A Cloudinary link can be
+ * pasted instead. `max` 1 = a single hero image.
+ */
 export function MediaField({
   label,
   folder,
   value,
   onChange,
   max = 12,
+  kind = 'image',
 }: {
   label: string;
-  folder: Folder;
+  folder: MediaFolder;
   value: string[];
   onChange: (urls: string[]) => void;
   max?: number;
+  kind?: MediaKind;
 }) {
   const id = useId();
   const [link, setLink] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const full = value.length >= max;
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [over, setOver] = useState(false);
+  const dragDepth = useRef(0);
+  // The newest list, including uploads finished since the parent last re-rendered.
+  const latest = useRef(value);
+  useEffect(() => {
+    latest.current = value;
+  }, [value]);
 
-  const add = (url: string) => {
-    onChange(max === 1 ? [url] : [...value, url].slice(0, max));
+  const noun = kind === 'video' ? 'video' : 'photo';
+  const full = value.length >= max;
+  const single = max === 1;
+
+  const commit = (next: string[]) => {
+    latest.current = next;
+    onChange(next);
   };
   const move = (i: number, d: -1 | 1) => {
     const next = [...value];
-    const j = i + d;
     const a = next[i];
-    const b = next[j];
+    const b = next[i + d];
     if (a === undefined || b === undefined) return;
     next[i] = b;
-    next[j] = a;
-    onChange(next);
+    next[i + d] = a;
+    commit(next);
   };
+  const patchJob = (jobId: string, patch: Partial<Job>) => {
+    setJobs((list) => list.map((j) => (j.id === jobId ? { ...j, ...patch } : j)));
+  };
+
+  const start = (picked: File[]) => {
+    if (!picked.length) return;
+    setError(null);
+    const problems: string[] = [];
+    const usable = picked.filter((f) => {
+      const reason = rejectReason(f, kind);
+      if (reason) problems.push(reason);
+      return !reason;
+    });
+    const room = single ? 1 : Math.max(0, max - latest.current.length);
+    const files = usable.slice(0, room);
+    if (usable.length > files.length) {
+      problems.push(
+        room === 0
+          ? `This holds ${max} ${noun}s; remove one to add another.`
+          : `Only ${max} ${noun}s fit; ${usable.length - files.length} were left out.`,
+      );
+    }
+    if (problems.length) setError(problems.join(' '));
+    if (!files.length) return;
+
+    const batch: Job[] = files.map((f, i) => ({
+      id: `${Date.now()}-${i}-${f.name}`,
+      name: f.name,
+      phase: 'waiting',
+      fraction: 0,
+    }));
+    setJobs((list) => [...list.filter((j) => j.phase !== 'failed'), ...batch]);
+
+    // Results land in pick order: a photo is added once every one before it has finished.
+    const results: (string | null | undefined)[] = files.map(() => undefined);
+    let flushed = 0;
+    const flush = () => {
+      const ready: string[] = [];
+      while (flushed < results.length && results[flushed] !== undefined) {
+        const url = results[flushed];
+        if (url) ready.push(url);
+        flushed += 1;
+      }
+      if (!ready.length) return;
+      commit(single ? ready.slice(-1) : [...latest.current, ...ready].slice(0, max));
+    };
+
+    let nextIndex = 0;
+    const worker = async () => {
+      while (nextIndex < files.length) {
+        const i = nextIndex++;
+        const file = files[i];
+        const job = batch[i];
+        if (!file || !job) continue;
+        try {
+          const url = await uploadMedia(file, kind, folder, (p) => {
+            patchJob(job.id, { phase: p.phase, fraction: p.fraction });
+          });
+          results[i] = url;
+          setJobs((list) => list.filter((j) => j.id !== job.id));
+        } catch (err: unknown) {
+          results[i] = null;
+          patchJob(job.id, { phase: 'failed', error: messageOf(err) });
+        }
+        flush();
+      }
+    };
+    for (let w = 0; w < Math.min(PARALLEL, files.length); w++) void worker();
+  };
+
+  const filesOf = (e: DragEvent) => Array.from(e.dataTransfer.files);
+  const dragHandlers = {
+    onDragEnter: (e: DragEvent) => {
+      if (!e.dataTransfer.types.includes('Files')) return;
+      e.preventDefault();
+      dragDepth.current += 1;
+      setOver(true);
+    },
+    onDragOver: (e: DragEvent) => {
+      if (!e.dataTransfer.types.includes('Files')) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+    },
+    onDragLeave: () => {
+      dragDepth.current = Math.max(0, dragDepth.current - 1);
+      if (dragDepth.current === 0) setOver(false);
+    },
+    onDrop: (e: DragEvent) => {
+      e.preventDefault();
+      dragDepth.current = 0;
+      setOver(false);
+      start(filesOf(e));
+    },
+  };
+
+  const pending = jobs.filter((j) => j.phase !== 'failed').length;
+  const status = pending
+    ? `Uploading ${pending} ${noun}${pending === 1 ? '' : 's'}…`
+    : jobs.length
+      ? `${jobs.length} ${noun}${jobs.length === 1 ? '' : 's'} didn’t upload.`
+      : '';
 
   return (
     <fieldset className="m-0 border-0 p-0">
@@ -103,22 +201,39 @@ export function MediaField({
           {value.map((url, i) => (
             <li key={url} className="relative w-[112px]">
               <span className="relative block aspect-[4/5] overflow-hidden rounded-[12px] bg-blush">
-                <Image
-                  src={url}
-                  alt={`${label} ${i + 1}`}
-                  fill
-                  sizes="112px"
-                  className="object-cover"
-                  unoptimized
-                />
+                {kind === 'video' ? (
+                  <>
+                    <NextImage
+                      src={cloudinaryVideoPoster(url, 240) ?? url}
+                      alt={`${label} ${i + 1}`}
+                      fill
+                      sizes="112px"
+                      className="object-cover"
+                      unoptimized
+                    />
+                    <span className="absolute inset-0 grid place-items-center" aria-hidden>
+                      <span className="grid size-9 place-items-center rounded-pill bg-paper/85 text-ink">
+                        <Play size={16} strokeWidth={1.6} />
+                      </span>
+                    </span>
+                  </>
+                ) : (
+                  <Image
+                    src={url}
+                    alt={`${label} ${i + 1}`}
+                    fill
+                    sizes="112px"
+                    className="object-cover"
+                  />
+                )}
               </span>
               <span className="mt-1 flex justify-between">
-                {max > 1 ? (
+                {!single ? (
                   <>
                     <button
                       type="button"
                       className="ico size-8"
-                      aria-label={`Move image ${i + 1} earlier`}
+                      aria-label={`Move ${noun} ${i + 1} earlier`}
                       disabled={i === 0}
                       onClick={() => {
                         move(i, -1);
@@ -129,7 +244,7 @@ export function MediaField({
                     <button
                       type="button"
                       className="ico size-8"
-                      aria-label={`Move image ${i + 1} later`}
+                      aria-label={`Move ${noun} ${i + 1} later`}
                       disabled={i === value.length - 1}
                       onClick={() => {
                         move(i, 1);
@@ -142,9 +257,9 @@ export function MediaField({
                 <button
                   type="button"
                   className="ico size-8"
-                  aria-label={`Remove image ${i + 1}`}
+                  aria-label={`Remove ${noun} ${i + 1}`}
                   onClick={() => {
-                    onChange(value.filter((_, k) => k !== i));
+                    commit(value.filter((_, k) => k !== i));
                   }}
                 >
                   <X aria-hidden size={14} />
@@ -154,60 +269,97 @@ export function MediaField({
           ))}
         </ul>
       ) : null}
-      {max > 1 ? (
-        <p className="m-0 mb-2 text-[13px] text-cocoa-700">
-          {value.length} of {max} photos. Pick several files at once if you like.
-        </p>
-      ) : null}
-      {!full || max === 1 ? (
-        <div className="flex flex-wrap items-end gap-3">
+
+      {!full || single ? (
+        <div
+          {...dragHandlers}
+          className={cn(
+            'flex flex-col items-center gap-2 rounded-[18px] border-2 border-dashed px-5 py-6 text-center transition-colors duration-150',
+            over ? 'border-rose bg-blush' : 'border-line bg-paper',
+          )}
+        >
+          <ImageUp aria-hidden size={28} strokeWidth={1.6} className="text-cocoa-700" />
+          <p className="m-0 text-[14px] text-ink">
+            {over ? `drop to upload` : `drag ${single ? `a ${noun}` : `${noun}s`} here, or`}
+          </p>
           <label htmlFor={`${id}-file`} className="btn btn-line btn-sm cursor-pointer">
-            {busy ? 'uploading…' : max === 1 ? 'upload a photo' : 'upload photos'}
+            {single ? `choose a ${noun}` : `choose ${noun}s`}
             <input
               id={`${id}-file`}
               type="file"
-              accept="image/jpeg,image/png,image/webp"
-              multiple={max > 1}
+              accept={acceptAttribute(kind)}
+              multiple={!single}
               className="sr-only"
-              disabled={busy}
               onChange={(e) => {
-                const room = max === 1 ? 1 : max - value.length;
-                const files = Array.from(e.target.files ?? []).slice(0, room);
-                const skipped = (e.target.files?.length ?? 0) - files.length;
+                const files = Array.from(e.target.files ?? []);
                 e.target.value = '';
-                if (!files.length) return;
-                setBusy(true);
-                setError(null);
-                // One at a time, in the order picked; each finished photo is kept even if a later
-                // one fails.
-                void (async () => {
-                  let urls = max === 1 ? [] : [...value];
-                  try {
-                    for (const file of files) {
-                      const url = await upload(file, folder);
-                      urls = max === 1 ? [url] : [...urls, url].slice(0, max);
-                      onChange(urls);
-                    }
-                    if (skipped > 0) {
-                      setError(`Only ${max} photos fit; ${skipped} were left out.`);
-                    }
-                  } catch (err: unknown) {
-                    setError(
-                      err instanceof ClientApiError || err instanceof Error
-                        ? err.message
-                        : 'Upload failed.',
-                    );
-                  } finally {
-                    setBusy(false);
-                  }
-                })();
+                start(files);
               }}
             />
           </label>
-          <span className="text-[13px] text-cocoa-700">or</span>
+          <p className="m-0 text-[12px] text-cocoa-700">
+            {kind === 'video'
+              ? 'MP4, MOV or WebM, up to 100 MB each.'
+              : 'JPG, PNG, WebP, AVIF, HEIC or GIF, up to 25 MB each. Big photos are compressed before upload.'}
+            {!single ? ` ${value.length} of ${max} added.` : ''}
+          </p>
+        </div>
+      ) : (
+        <p className="m-0 text-[13px] text-cocoa-700">
+          {value.length} of {max} {noun}s added. Remove one to add another.
+        </p>
+      )}
+
+      {jobs.length ? (
+        <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
+          {jobs.map((j) => (
+            <li key={j.id} className="text-[13px]">
+              <span className="flex justify-between gap-3">
+                <span className="truncate">{j.name}</span>
+                <span className={j.phase === 'failed' ? 'text-rose' : 'text-cocoa-700'}>
+                  {j.phase === 'waiting'
+                    ? 'waiting'
+                    : j.phase === 'compressing'
+                      ? 'compressing'
+                      : j.phase === 'uploading'
+                        ? `${Math.round(j.fraction * 100)}%`
+                        : 'failed'}
+                </span>
+              </span>
+              {j.phase === 'failed' ? (
+                <span className="field-error block">{j.error}</span>
+              ) : (
+                <span
+                  role="progressbar"
+                  aria-label={`${j.name} upload`}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(j.fraction * 100)}
+                  className="mt-1 block h-1 overflow-hidden rounded-pill bg-blush"
+                >
+                  <span
+                    className="block h-full origin-left bg-rose transition-transform duration-200"
+                    style={{ transform: `scaleX(${j.phase === 'uploading' ? j.fraction : 0})` }}
+                  />
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <p className="sr-only" aria-live="polite">
+        {status}
+      </p>
+
+      {!full || single ? (
+        <div className="mt-3 flex flex-wrap items-end gap-3">
           <Input
             id={`${id}-link`}
-            label="Cloudinary image link"
+            label={
+              kind === 'video'
+                ? 'or paste a Cloudinary video link'
+                : 'or paste a Cloudinary image link'
+            }
             wrapperClassName="min-w-[240px] flex-1"
             value={link}
             onChange={(e) => {
@@ -220,12 +372,16 @@ export function MediaField({
             size="sm"
             onClick={() => {
               const url = link.trim();
-              if (!isCloudinary(url)) {
-                setError('Paste a Cloudinary link (https://res.cloudinary.com/…).');
+              if (!isUsableLink(url, kind)) {
+                setError(
+                  kind === 'video'
+                    ? 'Paste a Cloudinary video link (https://res.cloudinary.com/…/video/upload/…).'
+                    : 'Paste a Cloudinary image link (https://res.cloudinary.com/…/image/upload/…).',
+                );
                 return;
               }
               setError(null);
-              add(url);
+              commit(single ? [url] : [...value, url].slice(0, max));
               setLink('');
             }}
           >

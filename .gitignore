@@ -1,6 +1,9 @@
 # dependencies
 node_modules/
 
+# deploy tooling
+.vercel/
+
 # builds
 .next/
 .next-e2e/

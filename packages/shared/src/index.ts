@@ -8,3 +8,4 @@ export * from './gifting';
 export * from './account';
 export * from './admin';
 export * from './content';
+export * from './media';

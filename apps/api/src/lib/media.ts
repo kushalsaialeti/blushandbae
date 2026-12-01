@@ -2,10 +2,14 @@
  * Store images live on the shop's own Cloudinary account. A link to any other account (anyone can
  * open a free one) is refused, so nobody can point the shop at pictures they control.
  */
+import { IMAGE_UPLOAD_FORMATS, type MediaKind, VIDEO_UPLOAD_FORMATS } from '@bb/shared';
 import { HttpError } from './http';
 
-/** Formats a signed upload accepts (no SVG: it can carry scripts). */
-export const ALLOWED_UPLOAD_FORMATS = 'jpg,png,webp';
+/** Formats a signed upload accepts, per kind (no SVG: it can carry scripts). */
+export const ALLOWED_UPLOAD_FORMATS: Record<MediaKind, string> = {
+  image: IMAGE_UPLOAD_FORMATS.join(','),
+  video: VIDEO_UPLOAD_FORMATS.join(','),
+};
 
 const HOST = 'res.cloudinary.com';
 
@@ -40,6 +44,11 @@ export function foreignCloudinaryUrl(value: unknown, cloudName: string | undefin
     return foreignCloudinaryUrl(Object.values(value), cloudName);
   }
   return null;
+}
+
+/** The shop's own Cloudinary video link (…/<cloud name>/video/upload/…). */
+export function isOwnVideoUrl(url: string, cloudName: string | undefined): boolean {
+  return isOwnImageUrl(url, cloudName) && new URL(url).pathname.includes('/video/upload/');
 }
 
 export const foreignImageError = (field: string) =>

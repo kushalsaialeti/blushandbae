@@ -1,5 +1,5 @@
 import type { HomeContent, StoreContent } from '@bb/shared';
-import Image from 'next/image';
+import Image from '@/components/ui/Image';
 import { Placeholder, type PlaceholderTone } from '@/components/brand/Placeholder';
 import { SectionHeading } from './SectionHeading';
 

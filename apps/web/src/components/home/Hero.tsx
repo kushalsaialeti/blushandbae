@@ -6,7 +6,7 @@ import {
   type TokenValues,
 } from '@bb/shared';
 import { Gift } from 'lucide-react';
-import Image from 'next/image';
+import Image from '@/components/ui/Image';
 import Link from 'next/link';
 import { HeartsBand } from '@/components/brand/HeartsBand';
 import { Placeholder, toneFor } from '@/components/brand/Placeholder';
@@ -102,7 +102,7 @@ export function Hero({
             alt={hero.imageAlt}
             width={900}
             height={803}
-            priority
+            preload
             sizes="(min-width: 1024px) 560px, 340px"
             className="float absolute top-2.5 left-1/2 w-[340px] -translate-x-1/2 lg:top-1/2 lg:w-[560px] lg:-translate-y-[45%]"
           />

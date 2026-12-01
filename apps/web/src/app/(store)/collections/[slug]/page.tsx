@@ -1,6 +1,6 @@
 import type { CollectionDetail } from '@bb/shared';
 import type { Metadata } from 'next';
-import Image from 'next/image';
+import Image from '@/components/ui/Image';
 import { notFound } from 'next/navigation';
 import { HeartsBand } from '@/components/brand/HeartsBand';
 import { Ornament } from '@/components/brand/Ornament';
@@ -61,14 +61,7 @@ export default async function CollectionPage(props: PageProps<'/collections/[slu
           </div>
           <div className="relative mx-auto hidden aspect-[3/4] w-full max-w-[360px] overflow-hidden rounded-[999px_999px_14px_14px] lg:block">
             {c.heroImage ? (
-              <Image
-                src={c.heroImage}
-                alt=""
-                fill
-                sizes="360px"
-                className="object-cover"
-                priority
-              />
+              <Image src={c.heroImage} alt="" fill sizes="360px" className="object-cover" preload />
             ) : (
               <Placeholder tone="t3" className="absolute inset-0" />
             )}

@@ -435,6 +435,29 @@ describe('image links', () => {
         ]),
       );
       expect(own.status).toBe(201);
+
+      // Videos: the shop's own account, and a video link (not a photo).
+      const withVideos = (videos: string[], n: number) => ({
+        ...product([]),
+        slug: `pearl-clip-video-${n}`,
+        variants: [{ name: 'ivory', sku: `HR-VID-${n}`, price: 199_00, mrp: 249_00, stock: 3 }],
+        videos,
+      });
+      const photoAsVideo = await c.post(
+        '/api/admin/products',
+        withVideos(['https://res.cloudinary.com/bb/image/upload/v1/a.jpg'], 1),
+      );
+      expect(photoAsVideo.status).toBe(400);
+      const foreignVideo = await c.post(
+        '/api/admin/products',
+        withVideos(['https://res.cloudinary.com/someone-else/video/upload/v1/a.mp4'], 2),
+      );
+      expect(foreignVideo.status).toBe(400);
+      expect(errorOf(foreignVideo).fields).toHaveProperty('videos');
+      const video = 'https://res.cloudinary.com/bb/video/upload/v1/blushandbae/products/a.mp4';
+      const ownVideo = await c.post('/api/admin/products', withVideos([video], 3));
+      expect(ownVideo.status).toBe(201);
+      expect((ownVideo.body as { product: { videos: string[] } }).product.videos).toEqual([video]);
     } finally {
       await withCloud.close();
     }

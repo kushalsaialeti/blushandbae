@@ -1,6 +1,6 @@
 import { DEFAULT_CHECKOUT_SETTINGS, DEFAULT_CONTENT } from '@bb/shared';
 import type { Metadata } from 'next';
-import Image from 'next/image';
+import Image from '@/components/ui/Image';
 import Link from 'next/link';
 import { HeartsBand } from '@/components/brand/HeartsBand';
 import { Ornament } from '@/components/brand/Ornament';

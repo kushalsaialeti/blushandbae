@@ -1,6 +1,7 @@
 'use client';
 
-import { useId, type ComponentPropsWithRef, type ReactNode } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
+import { useId, useState, type ComponentPropsWithRef, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
 interface FieldShellProps {
@@ -49,7 +50,10 @@ export interface InputProps extends Omit<ComponentPropsWithRef<'input'>, 'size'>
   wrapperClassName?: string;
 }
 
-/** 48 px pill input on paper with a line border; label 13 px above; error 12 px rose below. */
+/**
+ * 48 px pill input on paper with a line border; label 13 px above; error 12 px rose below.
+ * Password inputs get an eye button that shows or hides what was typed.
+ */
 export function Input({
   label,
   error,
@@ -58,10 +62,23 @@ export function Input({
   wrapperClassName,
   id,
   className,
+  type,
   ...props
 }: InputProps) {
   const autoId = useId();
   const inputId = id ?? autoId;
+  const [shown, setShown] = useState(false);
+  const isPassword = type === 'password';
+  const input = (
+    <input
+      id={inputId}
+      type={isPassword && shown ? 'text' : type}
+      className={cn('input', isPassword && 'pr-12', className)}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={describedBy(inputId, error, hint)}
+      {...props}
+    />
+  );
   return (
     <FieldShell
       id={inputId}
@@ -71,13 +88,30 @@ export function Input({
       hideLabel={hideLabel}
       className={wrapperClassName}
     >
-      <input
-        id={inputId}
-        className={cn('input', className)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(inputId, error, hint)}
-        {...props}
-      />
+      {isPassword ? (
+        <div className="relative">
+          {input}
+          <button
+            type="button"
+            className="ico absolute top-1/2 right-1 -translate-y-1/2 text-cocoa-700"
+            aria-controls={inputId}
+            aria-pressed={shown}
+            aria-label="Show password"
+            disabled={props.disabled}
+            onClick={() => {
+              setShown((v) => !v);
+            }}
+          >
+            {shown ? (
+              <EyeOff aria-hidden size={20} strokeWidth={1.6} />
+            ) : (
+              <Eye aria-hidden size={20} strokeWidth={1.6} />
+            )}
+          </button>
+        </div>
+      ) : (
+        input
+      )}
     </FieldShell>
   );
 }

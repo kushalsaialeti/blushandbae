@@ -8,7 +8,7 @@ import {
   type GiftItem,
   type GiftWrapOption,
 } from '@bb/shared';
-import Image from 'next/image';
+import Image from '@/components/ui/Image';
 import type { RefObject } from 'react';
 import { Placeholder, toneFor } from '@/components/brand/Placeholder';
 import { Button } from '@/components/ui/Button';

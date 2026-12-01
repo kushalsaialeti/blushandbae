@@ -15,9 +15,12 @@ const config: NextConfig = {
   poweredByHeader: false,
   // @bb/shared ships TypeScript source.
   transpilePackages: ['@bb/shared'],
-  // Product, category and collection photos are uploaded to Cloudinary from the admin (Phase 7).
+  // Product, category and collection photos are uploaded to Cloudinary from the admin (Phase 7)
+  // and resized on Cloudinary's CDN (components/ui/Image). The built-in optimiser handles the
+  // local /brand files, as AVIF where the browser takes it, WebP otherwise.
   // Only the shop's own Cloudinary account once CLOUDINARY_CLOUD_NAME is set (build time).
   images: {
+    formats: ['image/avif', 'image/webp'],
     remotePatterns: [
       {
         protocol: 'https',

@@ -356,6 +356,7 @@ export function createCatalogService(db: Db) {
         category: row.category,
         personalisation: p.personalisation,
         isBoxEligible: p.isBoxEligible,
+        videos: p.videos,
         seoTitle: p.seoTitle,
         seoDescription: p.seoDescription,
         variants: vs.map((v) => ({

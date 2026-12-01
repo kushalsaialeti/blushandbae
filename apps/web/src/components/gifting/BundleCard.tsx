@@ -1,7 +1,7 @@
 'use client';
 
 import { formatINR, type BundleView } from '@bb/shared';
-import Image from 'next/image';
+import Image from '@/components/ui/Image';
 import Link from 'next/link';
 import { Placeholder, toneFor } from '@/components/brand/Placeholder';
 import { Button } from '@/components/ui/Button';
@@ -28,7 +28,7 @@ export function BundleCard({ bundle, priority }: { bundle: BundleView; priority?
             alt=""
             fill
             sizes="(min-width: 1024px) 30vw, 90vw"
-            priority={priority}
+            preload={priority}
             className="object-cover"
           />
         ) : (

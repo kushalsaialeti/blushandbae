@@ -100,6 +100,7 @@ export interface AdminProduct {
   categoryId: string;
   tags: string[];
   images: string[];
+  videos: string[];
   status: ProductStatus;
   isNew: boolean;
   isFeatured: boolean;
@@ -197,6 +198,8 @@ export interface MediaSignature {
   timestamp: number;
   signature: string;
   folder: string;
-  /** Comma-separated formats the signature allows ("jpg,png,webp"). */
+  /** Cloudinary's upload endpoint: image/upload or video/upload. */
+  resourceType: 'image' | 'video';
+  /** Comma-separated formats the signature allows ("jpg,png,webp,…"). */
   allowedFormats: string;
 }

@@ -36,6 +36,13 @@
       "when": 1795653961358,
       "tag": "0004_sessions_rate_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796162421784,
+      "tag": "0005_product_videos",
+      "breakpoints": true
     }
   ]
 }

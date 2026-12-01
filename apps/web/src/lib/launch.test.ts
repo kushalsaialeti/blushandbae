@@ -29,6 +29,7 @@ describe('security headers', () => {
     expect(csp).toContain('frame-src https://api.razorpay.com https://checkout.razorpay.com');
     expect(csp).toContain('img-src');
     expect(csp).toContain('https://res.cloudinary.com');
+    expect(csp).toContain("media-src 'self' https://res.cloudinary.com");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
     expect(csp).not.toContain('unsafe-eval');

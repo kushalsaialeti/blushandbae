@@ -23,7 +23,7 @@ import {
   Sparkles,
   type LucideIcon,
 } from 'lucide-react';
-import Image from 'next/image';
+import Image from '@/components/ui/Image';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Placeholder, toneFor } from '@/components/brand/Placeholder';

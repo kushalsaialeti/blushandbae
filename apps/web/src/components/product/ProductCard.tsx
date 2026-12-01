@@ -1,7 +1,7 @@
 'use client';
 
 import { LOW_STOCK_THRESHOLD, formatINR, percentOff, type Paise } from '@bb/shared';
-import Image from 'next/image';
+import Image from '@/components/ui/Image';
 import Link from 'next/link';
 import { Placeholder, toneFor, type PlaceholderTone } from '@/components/brand/Placeholder';
 import { Badge } from '@/components/ui/Badge';
@@ -77,7 +77,7 @@ export function ProductCard({
       <div className="frame">
         <Link href={href} className="media" tabIndex={-1} aria-hidden>
           {main ? (
-            <Image src={main} alt="" fill sizes={sizes} priority={priority} className="img" />
+            <Image src={main} alt="" fill sizes={sizes} preload={priority} className="img" />
           ) : (
             <Placeholder tone={tone} />
           )}
