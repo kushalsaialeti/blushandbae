@@ -1,4 +1,4 @@
-import { formatINR, type HomeContent, type ProductSummary } from '@bb/shared';
+import { formatINR, type SectionProps, type ProductSummary } from '@bb/shared';
 import Image from '@/components/ui/Image';
 import Link from 'next/link';
 import { Placeholder } from '@/components/brand/Placeholder';
@@ -9,7 +9,7 @@ export function HampersBand({
   content,
   hampers,
 }: {
-  content: HomeContent['hampers'];
+  content: SectionProps<'hampers'>;
   hampers: readonly ProductSummary[];
 }) {
   if (hampers.length === 0) return null;

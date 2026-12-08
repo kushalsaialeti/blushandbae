@@ -50,10 +50,14 @@ export function fieldId(path: Path): string {
   return `content-${path.replace(/[^a-zA-Z0-9]+/g, '-')}`;
 }
 
-interface DraftApi {
+export interface DraftApi {
   get: (path: Path) => unknown;
   set: (path: Path, value: unknown) => void;
   error: (path: Path) => string | undefined;
+  /** The path from the block's root (fields inside a section are scoped to it). */
+  full: (path: Path) => Path;
+  /** Every path with an error, from the block's root. */
+  errorPaths: readonly Path[];
 }
 
 const DraftContext = createContext<DraftApi | null>(null);
@@ -65,16 +69,40 @@ export function DraftProvider({
   children,
 }: {
   value: unknown;
-  onChange: (next: unknown) => void;
+  /** The new draft, and the path of the field that changed. */
+  onChange: (next: unknown, path: Path) => void;
   errors: FieldErrors;
   children: ReactNode;
 }) {
   const api: DraftApi = {
     get: (path) => getPath(value, path),
     set: (path, v) => {
-      onChange(setPath(value, path, v));
+      onChange(setPath(value, path, v), path);
     },
     error: (path) => errors[path],
+    full: (path) => path,
+    errorPaths: Object.keys(errors),
+  };
+  return <DraftContext.Provider value={api}>{children}</DraftContext.Provider>;
+}
+
+/** Joins a prefix and a path ("sections.2.props" + "heading" = "sections.2.props.heading"). */
+export function joinPath(prefix: Path, path: Path): Path {
+  if (!prefix) return path;
+  return path ? `${prefix}.${path}` : prefix;
+}
+
+/** Fields inside use paths relative to `prefix` (one page section's props). */
+export function ScopedDraft({ prefix, children }: { prefix: Path; children: ReactNode }) {
+  const parent = useDraft();
+  const api: DraftApi = {
+    get: (path) => parent.get(joinPath(prefix, path)),
+    set: (path, v) => {
+      parent.set(joinPath(prefix, path), v);
+    },
+    error: (path) => parent.error(joinPath(prefix, path)),
+    full: (path) => parent.full(joinPath(prefix, path)),
+    errorPaths: parent.errorPaths,
   };
   return <DraftContext.Provider value={api}>{children}</DraftContext.Provider>;
 }
@@ -142,7 +170,7 @@ export function TextField({
 }) {
   const d = useDraft();
   const common = {
-    id: fieldId(path),
+    id: fieldId(d.full(path)),
     label,
     hint,
     error: d.error(path),
@@ -279,7 +307,7 @@ export function SelectField({
       : all;
   const error = d.error(path);
   return (
-    <div id={fieldId(path)} tabIndex={-1}>
+    <div id={fieldId(d.full(path))} tabIndex={-1}>
       <Select<string>
         label={label}
         value={current}
@@ -312,7 +340,7 @@ export function ImageField({
   const v = d.get(path);
   const error = d.error(path);
   return (
-    <div id={fieldId(path)} tabIndex={-1} className="flex flex-col gap-1">
+    <div id={fieldId(d.full(path))} tabIndex={-1} className="flex flex-col gap-1">
       <MediaField
         label={label}
         folder="content"
@@ -355,7 +383,7 @@ export function ParagraphsField({
   }
   return (
     <Textarea
-      id={fieldId(path)}
+      id={fieldId(d.full(path))}
       label={label}
       rows={rows}
       hint={hint ?? 'Leave an empty line between paragraphs.'}
@@ -419,7 +447,11 @@ export function ListField({
   };
   const error = d.error(path);
   return (
-    <fieldset id={fieldId(path)} tabIndex={-1} className="m-0 flex flex-col gap-3 border-0 p-0">
+    <fieldset
+      id={fieldId(d.full(path))}
+      tabIndex={-1}
+      className="m-0 flex flex-col gap-3 border-0 p-0"
+    >
       <legend className="field-label p-0">{label}</legend>
       {hint ? <p className="muted m-0 text-[13px]">{hint}</p> : null}
       {error ? (
@@ -516,6 +548,99 @@ export function StringListField({
       itemLabel={(i) => `${itemName} ${String(i + 1)}`}
       newItem={() => ''}
       render={(p, i) => <TextField path={p} label={`${itemName} ${String(i + 1)}`} />}
+    />
+  );
+}
+
+/** A whole number between `min` and `max`. */
+export function NumberField({
+  path,
+  label,
+  min,
+  max,
+  hint,
+}: {
+  path: Path;
+  label: string;
+  min: number;
+  max: number;
+  hint?: ReactNode;
+}) {
+  const d = useDraft();
+  const v = d.get(path);
+  return (
+    <Input
+      id={fieldId(d.full(path))}
+      label={label}
+      hint={hint}
+      type="number"
+      min={min}
+      max={max}
+      inputMode="numeric"
+      value={typeof v === 'number' ? String(v) : ''}
+      error={d.error(path)}
+      onChange={(e) => {
+        const n = Number(e.target.value);
+        if (e.target.value !== '' && Number.isInteger(n)) d.set(path, n);
+      }}
+    />
+  );
+}
+
+/** One video (upload or a Cloudinary video link), stored as null when empty. */
+export function VideoField({ path, label }: { path: Path; label: string }) {
+  const d = useDraft();
+  const v = d.get(path);
+  const error = d.error(path);
+  return (
+    <div id={fieldId(d.full(path))} tabIndex={-1} className="flex flex-col gap-1">
+      <MediaField
+        label={label}
+        folder="content"
+        kind="video"
+        max={1}
+        value={typeof v === 'string' && v ? [v] : []}
+        onChange={(urls) => {
+          d.set(path, urls[0] ?? null);
+        }}
+      />
+      {error ? (
+        <span className="field-error" role="alert">
+          {error}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+const IST_MS = 330 * 60 * 1000;
+
+/** A date and time in India time, stored as an ISO time with +05:30 (empty = null). */
+export function DateTimeField({
+  path,
+  label,
+  hint,
+}: {
+  path: Path;
+  label: string;
+  hint?: ReactNode;
+}) {
+  const d = useDraft();
+  const v = d.get(path);
+  const t = typeof v === 'string' ? Date.parse(v) : NaN;
+  const shown = Number.isNaN(t) ? '' : new Date(t + IST_MS).toISOString().slice(0, 16);
+  return (
+    <Input
+      id={fieldId(d.full(path))}
+      label={label}
+      hint={hint}
+      type="datetime-local"
+      value={shown}
+      error={d.error(path)}
+      onChange={(e) => {
+        const text = e.target.value;
+        d.set(path, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(text) ? `${text}:00+05:30` : null);
+      }}
     />
   );
 }

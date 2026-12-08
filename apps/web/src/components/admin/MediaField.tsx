@@ -11,6 +11,7 @@ import { ClientApiError } from '@/lib/api';
 import { cloudinaryVideoPoster } from '@/lib/cloudinary';
 import { cn } from '@/lib/cn';
 import { acceptAttribute, rejectReason, uploadMedia, type MediaFolder } from '@/lib/media-upload';
+import { MediaPicker } from './media/MediaPicker';
 
 /** Uploads running at once; the rest wait their turn. */
 const PARALLEL = 3;
@@ -54,6 +55,8 @@ export function MediaField({
   onChange,
   max = 12,
   kind = 'image',
+  library = true,
+  allowLinks = true,
 }: {
   label: string;
   folder: MediaFolder;
@@ -61,12 +64,17 @@ export function MediaField({
   onChange: (urls: string[]) => void;
   max?: number;
   kind?: MediaKind;
+  /** Offer "choose from the library" (off on the library page itself). */
+  library?: boolean;
+  /** Offer pasting a Cloudinary link. */
+  allowLinks?: boolean;
 }) {
   const id = useId();
   const [link, setLink] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [over, setOver] = useState(false);
+  const [picking, setPicking] = useState(false);
   const dragDepth = useRef(0);
   // The newest list, including uploads finished since the parent last re-rendered.
   const latest = useRef(value);
@@ -146,7 +154,7 @@ export function MediaField({
         const job = batch[i];
         if (!file || !job) continue;
         try {
-          const url = await uploadMedia(file, kind, folder, (p) => {
+          const { url } = await uploadMedia(file, kind, folder, (p) => {
             patchJob(job.id, { phase: p.phase, fraction: p.fraction });
           });
           results[i] = url;
@@ -282,21 +290,35 @@ export function MediaField({
           <p className="m-0 text-[14px] text-ink">
             {over ? `drop to upload` : `drag ${single ? `a ${noun}` : `${noun}s`} here, or`}
           </p>
-          <label htmlFor={`${id}-file`} className="btn btn-line btn-sm cursor-pointer">
-            {single ? `choose a ${noun}` : `choose ${noun}s`}
-            <input
-              id={`${id}-file`}
-              type="file"
-              accept={acceptAttribute(kind)}
-              multiple={!single}
-              className="sr-only"
-              onChange={(e) => {
-                const files = Array.from(e.target.files ?? []);
-                e.target.value = '';
-                start(files);
-              }}
-            />
-          </label>
+          <div className="flex flex-wrap justify-center gap-2">
+            <label htmlFor={`${id}-file`} className="btn btn-line btn-sm cursor-pointer">
+              {single ? `choose a ${noun}` : `choose ${noun}s`}
+              <input
+                id={`${id}-file`}
+                type="file"
+                accept={acceptAttribute(kind)}
+                multiple={!single}
+                className="sr-only"
+                onChange={(e) => {
+                  const files = Array.from(e.target.files ?? []);
+                  e.target.value = '';
+                  start(files);
+                }}
+              />
+            </label>
+            {library ? (
+              <Button
+                type="button"
+                variant="line"
+                size="sm"
+                onClick={() => {
+                  setPicking(true);
+                }}
+              >
+                choose from the library
+              </Button>
+            ) : null}
+          </div>
           <p className="m-0 text-[12px] text-cocoa-700">
             {kind === 'video'
               ? 'MP4, MOV or WebM, up to 100 MB each.'
@@ -351,7 +373,20 @@ export function MediaField({
         {status}
       </p>
 
-      {!full || single ? (
+      {library ? (
+        <MediaPicker
+          open={picking}
+          onOpenChange={setPicking}
+          kind={kind}
+          max={single ? 1 : Math.max(1, max - value.length)}
+          onPick={(assets) => {
+            const urls = assets.map((a) => a.url).filter((u) => !latest.current.includes(u));
+            commit(single ? urls.slice(0, 1) : [...latest.current, ...urls].slice(0, max));
+          }}
+        />
+      ) : null}
+
+      {allowLinks && (!full || single) ? (
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <Input
             id={`${id}-link`}

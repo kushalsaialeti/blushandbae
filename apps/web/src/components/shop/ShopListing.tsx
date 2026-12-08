@@ -28,6 +28,8 @@ export interface ShopListingProps {
   /** h2 when the page already has its own h1 (the collection hero); one h1 per page. */
   titleAs?: 'h1' | 'h2';
   intro?: string | undefined;
+  /** Links under the title, e.g. a category's sub-categories. */
+  subNav?: ReactNode;
   tip?: StylingTip | null | undefined;
   /** Category whose style tags to offer (all categories when omitted). */
   styleCategory?: string | undefined;
@@ -65,6 +67,7 @@ export async function ShopListing({
   title,
   titleAs: TitleTag = 'h1',
   intro,
+  subNav,
   tip,
   styleCategory,
   keep = {},
@@ -119,6 +122,7 @@ export async function ShopListing({
                 {pieces(total)}
               </span>
             </TitleTag>
+            {subNav}
             {intro ? (
               <p className="muted mt-3 mb-0 hidden max-w-[520px] text-[15px] leading-[1.6] lg:block">
                 {intro}

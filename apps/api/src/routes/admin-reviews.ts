@@ -1,5 +1,5 @@
 /**
- * Review moderation (/api/admin/reviews, products permission). The admin screen arrives in
+ * Review moderation (/api/admin/reviews, reviews permission). The admin screen arrives in
  * Phase 7; approving a review here makes it public and updates the product's rating.
  */
 import { REVIEW_STATUSES, idSchema, pagingSchema, reviewModerationSchema } from '@bb/shared';
@@ -15,7 +15,7 @@ const listQuery = pagingSchema.extend({ status: z.enum(REVIEW_STATUSES).optional
 
 export function adminReviewsRouter(ctx: RouteContext): Router {
   const r = Router();
-  r.use(requireAdmin(ctx.env, ctx.db, 'products'));
+  r.use(requireAdmin(ctx.env, ctx.db, 'reviews'));
 
   r.get('/', async (req, res) => {
     const { status, page, limit } = parse(listQuery, req.query);

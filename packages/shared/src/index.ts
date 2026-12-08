@@ -9,3 +9,6 @@ export * from './account';
 export * from './admin';
 export * from './content';
 export * from './media';
+export * from './catalog-admin';
+export * from './sections';
+export * from './publishing';

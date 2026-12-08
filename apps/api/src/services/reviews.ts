@@ -3,13 +3,14 @@
  * approves. The product's rating is recomputed from approved reviews whenever one changes.
  */
 import type {
+  Testimonial,
   AdminReview,
   ReviewInput,
   ReviewStatus,
   ReviewView,
   ReviewsResponse,
 } from '@bb/shared';
-import { and, count, desc, eq, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { orderItems, orders, products, reviews, users, variants } from '../db/schema';
 import { conflict, HttpError, notFound } from '../lib/http';
@@ -199,4 +200,39 @@ export async function moderateReview(
   if (!after) throw notFound('We couldn’t find that review.');
   if (before.status !== after.status) await recomputeRating(db, after.productId);
   return { before, after };
+}
+
+/** Newest approved reviews with at least `minRating` stars, on products the shop shows. */
+export async function testimonials(
+  db: Db,
+  minRating: number,
+  limit: number,
+): Promise<Testimonial[]> {
+  const rows = await db
+    .select({
+      review: reviews,
+      userName: users.name,
+      productName: products.name,
+      productSlug: products.slug,
+    })
+    .from(reviews)
+    .innerJoin(products, eq(products.id, reviews.productId))
+    .leftJoin(users, eq(users.id, reviews.userId))
+    .where(
+      and(
+        eq(reviews.status, 'approved'),
+        gte(reviews.rating, minRating),
+        eq(products.status, 'active'),
+      ),
+    )
+    .orderBy(desc(reviews.createdAt))
+    .limit(limit);
+  return rows.map((r) => ({
+    id: r.review.id,
+    rating: r.review.rating,
+    title: r.review.title,
+    body: r.review.body,
+    author: firstName(r.userName),
+    product: { name: r.productName, slug: r.productSlug },
+  }));
 }

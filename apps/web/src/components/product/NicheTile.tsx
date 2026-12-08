@@ -1,11 +1,14 @@
 import Image from '@/components/ui/Image';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { Placeholder, type PlaceholderTone } from '@/components/brand/Placeholder';
 import { cn } from '@/lib/cn';
 
 export interface NicheTileProps {
   href: string;
   label: string;
+  /** Decorative icon before the label (category carousels). */
+  icon?: ReactNode;
   /** "n pieces" line; hidden when null. */
   count?: number | null;
   image?: string | null;
@@ -19,6 +22,7 @@ export interface NicheTileProps {
 export function NicheTile({
   href,
   label,
+  icon,
   count,
   image,
   tone = 'blush',
@@ -34,7 +38,16 @@ export function NicheTile({
           <Placeholder tone={tone} />
         )}
       </span>
-      <span className={cn('label block', compact && 'mt-2 text-[13px]')}>{label}</span>
+      <span
+        className={cn(
+          'label block',
+          icon !== undefined && 'inline-flex items-center gap-1.5',
+          compact && 'mt-2 text-[13px]',
+        )}
+      >
+        {icon}
+        {label}
+      </span>
       {count !== null && count !== undefined ? (
         <span className="sub block">
           {count} {count === 1 ? 'piece' : 'pieces'}

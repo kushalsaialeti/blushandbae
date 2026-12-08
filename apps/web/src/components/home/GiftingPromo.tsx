@@ -1,4 +1,4 @@
-import type { HomeContent } from '@bb/shared';
+import type { SectionProps } from '@bb/shared';
 import Link from 'next/link';
 import { HeartsBand } from '@/components/brand/HeartsBand';
 import { Placeholder, type PlaceholderTone } from '@/components/brand/Placeholder';
@@ -7,7 +7,7 @@ import { buttonClass } from '@/components/ui/Button';
 const BOX: (PlaceholderTone | null)[] = ['blush', 't4', 't3', 't2', null, null];
 
 /** Gifting Studio promo on blush with hearts: a box where four items fly in, three steps. */
-export function GiftingPromo({ content }: { content: HomeContent['studio'] }) {
+export function GiftingPromo({ content }: { content: SectionProps<'studio'> }) {
   const STEPS = content.steps;
   return (
     <HeartsBand aria-labelledby="studio-title" className="reveal mt-0 lg:mt-24">

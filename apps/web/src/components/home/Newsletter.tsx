@@ -1,6 +1,11 @@
 'use client';
 
-import { formatINR, newsletterSchema, type HomeContent, type StorefrontSettings } from '@bb/shared';
+import {
+  formatINR,
+  newsletterSchema,
+  type SectionProps,
+  type StorefrontSettings,
+} from '@bb/shared';
 import { useState, type SyntheticEvent } from 'react';
 import { HeartsBand } from '@/components/brand/HeartsBand';
 import { Checkbox } from '@/components/ui/Checkbox';
@@ -15,7 +20,7 @@ export function Newsletter({
   content,
   offer,
 }: {
-  content: HomeContent['newsletter'];
+  content: SectionProps<'newsletter'>;
   offer: StorefrontSettings['welcomeOffer'];
 }) {
   const [phone, setPhone] = useState('');

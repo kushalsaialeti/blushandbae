@@ -1,5 +1,6 @@
 /**
- * Website content managed from the admin (the CMS). Each block is one row in `site_content`,
+ * Website content managed from the admin (the CMS). Each block is one `cms_documents` row: an
+ * editable draft plus numbered, immutable published revisions (`cms_revisions`). Every block is
  * validated by its zod schema here, so the API and the admin forms agree on what is allowed.
  * The defaults are the copy the shop launched with: a block nobody has saved yet shows these.
  *
@@ -7,212 +8,36 @@
  * and the storefront hides it.
  */
 import { z } from 'zod';
+import {
+  contentImageSchema,
+  contentSlugSchema as slugSchema,
+  fact,
+  h,
+  headingSchema,
+  hrefSchema,
+  linkSchema,
+  required,
+  text,
+} from './content-fields';
 import { FINDER_BUDGETS, FINDER_OCCASIONS, FINDER_VIBES } from './gifting';
+import type { ContentReview, ContentSchedule, StorefrontRefreshStatus } from './publishing';
+import { DEFAULT_HOME, homeContentSchema, readHome } from './sections';
 
-// ---------- building blocks ----------
+// ---------- building blocks (content-fields.ts) ----------
 
-const text = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max, { message: `Keep it under ${max} characters.` });
-const required = (max: number, message = 'Fill this in.') => text(max).min(1, { message });
-/** Optional fact: empty text is stored as null. */
-const fact = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max, { message: `Keep it under ${max} characters.` })
-    .nullable()
-    .transform((v) => (v === '' ? null : v));
+export {
+  CONTENT_TONES,
+  contentImageSchema,
+  contentVideoSchema,
+  headingSchema,
+  hrefSchema,
+  linkSchema,
+  type ContentHeading,
+  type ContentLink,
+  type ContentTone,
+} from './content-fields';
 
-/** A page on this site ("/shop/jewellery?style=earrings"), a full https link, mailto: or tel:. */
-export const hrefSchema = z
-  .string()
-  .trim()
-  .min(1, { message: 'Add a link.' })
-  .max(300)
-  .refine(
-    (v) => /^\/(?!\/)/.test(v) || /^https:\/\/[^\s]+$/.test(v) || /^(mailto|tel):\S+$/.test(v),
-    {
-      message: 'Use a page path like /shop, or a full https:// link.',
-    },
-  );
-
-/** Store images come from Cloudinary (the storefront optimises only that host) or /brand/. */
-export const contentImageSchema = z
-  .string()
-  .trim()
-  .max(500)
-  .refine(
-    (v) =>
-      /^https:\/\/res\.cloudinary\.com\/[^\s]+$/.test(v) ||
-      /^\/brand\/[\w./-]+\.(png|jpe?g|webp|avif|svg)$/i.test(v),
-    { message: 'Upload the image, or paste a res.cloudinary.com link.' },
-  );
-
-export const linkSchema = z.object({ label: required(40), href: hrefSchema });
-export type ContentLink = z.infer<typeof linkSchema>;
-
-/** Headings: plain words, the one script word (or short phrase), then optional plain words. */
-export const headingSchema = z.object({
-  before: text(60),
-  script: required(30, 'Add the script word.'),
-  after: text(60),
-});
-export type ContentHeading = z.infer<typeof headingSchema>;
-
-const slugSchema = z
-  .string()
-  .trim()
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, { message: 'Pick one from the list.' });
-
-export const CONTENT_TONES = ['blush', 't2', 't3', 't4', 'dark'] as const;
-export type ContentTone = (typeof CONTENT_TONES)[number];
-
-// ---------- home ----------
-
-export const HOME_SECTION_IDS = [
-  'categories',
-  'newArrivals',
-  'aesthetics',
-  'trending',
-  'hampers',
-  'look',
-  'studio',
-  'customisation',
-  'instagram',
-  'newsletter',
-] as const;
-export type HomeSectionId = (typeof HOME_SECTION_IDS)[number];
-
-export const HOME_SECTION_LABELS: Readonly<Record<HomeSectionId, string>> = {
-  categories: 'shop by category',
-  newArrivals: 'new arrivals rail',
-  aesthetics: 'pick your era (collections)',
-  trending: 'what everyone’s adding (tabs)',
-  hampers: 'hampers band',
-  look: 'shop the look',
-  studio: 'gifting studio promo',
-  customisation: 'make it hers + visit the store',
-  instagram: 'instagram grid',
-  newsletter: 'the bae list (WhatsApp sign-up)',
-};
-
-const spotSchema = z.object({
-  x: z.number().min(5).max(95),
-  y: z.number().min(5).max(95),
-});
-
-export const homeContentSchema = z.object({
-  hero: z.object({
-    eyebrow: text(60),
-    /** "everything" / "she" / script "loves" / tagline "all in one place". */
-    lineOne: required(30),
-    lineTwo: text(30),
-    script: required(20, 'Add the script word.'),
-    tagline: text(60),
-    body: text(400),
-    primary: linkSchema,
-    secondary: linkSchema.extend({ shortLabel: text(24), enabled: z.boolean() }),
-    trust: z.array(required(50)).max(4),
-    /** Product chips floating on the illustration: the newest two, or two picked products. */
-    chips: z.object({
-      mode: z.enum(['newest', 'pick', 'off']),
-      slugs: z.array(slugSchema).max(2),
-    }),
-    note: z.object({ enabled: z.boolean(), text: text(80) }),
-    image: contentImageSchema,
-    imageAlt: required(160, 'Describe the image for screen readers.'),
-  }),
-  sections: z
-    .array(z.object({ id: z.enum(HOME_SECTION_IDS), visible: z.boolean() }))
-    .refine(
-      (list) =>
-        list.length === HOME_SECTION_IDS.length &&
-        HOME_SECTION_IDS.every((id) => list.some((s) => s.id === id)),
-      { message: 'Every section must be listed exactly once.' },
-    ),
-  categories: z.object({
-    eyebrow: text(40),
-    heading: headingSchema,
-    /** Empty = the first seven categories in their admin order. */
-    slugs: z.array(slugSchema).max(7),
-  }),
-  newArrivals: z.object({
-    eyebrow: text(40),
-    heading: headingSchema,
-    /** null = the newest products; a slug = that collection's products. */
-    collectionSlug: slugSchema.nullable(),
-    viewAll: linkSchema,
-  }),
-  aesthetics: z.object({
-    eyebrow: text(40),
-    heading: headingSchema,
-    intro: text(200),
-    tiles: z
-      .array(
-        z.object({
-          collectionSlug: slugSchema,
-          plain: required(30),
-          script: text(20),
-          tone: z.enum(CONTENT_TONES),
-          image: contentImageSchema.nullable(),
-        }),
-      )
-      .min(1, { message: 'Add at least one tile.' })
-      .max(4),
-  }),
-  trending: z.object({
-    heading: headingSchema,
-    tabs: z.object({ trending: required(30), bestsellers: required(30), gifts: required(30) }),
-    viewAll: linkSchema,
-  }),
-  hampers: z.object({
-    eyebrow: text(40),
-    heading: headingSchema,
-    body: text(300),
-    primary: linkSchema,
-    secondary: linkSchema.nullable(),
-  }),
-  look: z.object({
-    eyebrow: text(40),
-    collectionSlug: slugSchema,
-    spots: z.array(spotSchema).length(3),
-  }),
-  studio: z.object({
-    eyebrow: text(40),
-    heading: headingSchema,
-    steps: z.array(z.object({ title: required(50), sub: text(80), short: required(20) })).length(3),
-    note: text(40),
-    primary: linkSchema,
-    secondary: linkSchema.nullable(),
-  }),
-  customisation: z.object({
-    eyebrow: text(40),
-    heading: headingSchema,
-    body: text(200),
-    cta: linkSchema,
-    sampleName: text(16),
-    image: contentImageSchema.nullable(),
-    storeEyebrow: text(30),
-    storeHeading: headingSchema,
-    storeImage: contentImageSchema.nullable(),
-  }),
-  instagram: z.object({
-    eyebrow: text(40),
-    heading: headingSchema,
-    images: z.array(contentImageSchema).max(6),
-  }),
-  newsletter: z.object({
-    eyebrow: text(40),
-    /** Used when there's no first-order offer; with one, the heading names the discount. */
-    heading: headingSchema,
-    body: text(200),
-    success: required(60),
-  }),
-});
-export type HomeContent = z.infer<typeof homeContentSchema>;
+// ---------- home (sections.ts) ----------
 
 // ---------- announcement bar ----------
 
@@ -410,136 +235,75 @@ export const CONTENT_LABELS: Readonly<Record<ContentKey, string>> = {
   seo: 'search & sharing',
 };
 
-/** A saved version of a block, newest first in the admin. */
-export interface ContentVersion {
-  id: string;
+/** The stored shape of every block today; kept with each draft and revision (2: home sections). */
+export const CONTENT_SCHEMA_VERSION = 2;
+
+/** Where a published revision came from. */
+export const REVISION_SOURCES = ['publish', 'migration', 'schedule'] as const;
+export type RevisionSource = (typeof REVISION_SOURCES)[number];
+
+export interface ContentAuthorship {
+  at: string;
+  by: string | null;
+}
+
+/** One block as the admin sees it: the working draft beside what the shop shows. */
+export interface AdminContentBlock<K extends ContentKey = ContentKey> {
+  /** The working copy the editor shows (the live content until someone saves a draft). */
+  draft: SiteContent[K];
+  /** What the shop shows: the published revision, or the launch text. */
+  live: SiteContent[K];
+  /** Send it back with every write; a mismatch means someone else saved in between. 0 = never saved. */
+  draftRev: number;
+  /** The draft differs from what the shop shows. */
+  hasUnpublishedChanges: boolean;
+  draftSaved: ContentAuthorship | null;
+  published: (ContentAuthorship & { revision: number }) | null;
+  /** A review request on the draft, or its answer (null when none is open). */
+  review: ContentReview | null;
+  /** Waiting publishes (soonest first) and ones that failed and still need a look. */
+  schedules: ContentSchedule[];
+  /** The storefront refresh after the last publish (null before any). */
+  refresh: StorefrontRefreshStatus | null;
+}
+export type AdminContentBlocks = { [K in ContentKey]: AdminContentBlock<K> };
+
+/** A published revision in a block's history, newest first. */
+export interface ContentRevisionSummary {
+  number: number;
   createdAt: string;
   actorEmail: string | null;
+  summary: string;
+  source: RevisionSource;
+  /** The revision the shop shows now. */
+  live: boolean;
 }
-export interface ContentBlockMeta {
-  updatedAt: string | null;
-  updatedBy: string | null;
+
+/** PUT /admin/content/:key/draft */
+export const contentDraftSchema = z.object({
+  draftRev: z.number().int().min(0),
+  data: z.unknown(),
+});
+
+/** POST /admin/content/:key/publish. The key makes a repeated request harmless. */
+export const contentPublishSchema = z.object({
+  draftRev: z.number().int().min(1),
+  summary: text(200).default(''),
+  idempotencyKey: z.uuid({ message: 'Invalid request id.' }),
+});
+
+/** Discard and restore only need to know which draft they replace. */
+export const contentDraftRevSchema = z.object({ draftRev: z.number().int().min(0) });
+
+/** Two block values are the same content (schema output keeps a stable key order). */
+export function sameContent(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 // ---------- defaults (the launch copy) ----------
 
-const h = (before: string, script: string, after = ''): ContentHeading => ({
-  before,
-  script,
-  after,
-});
-
 export const DEFAULT_CONTENT: SiteContent = {
-  home: {
-    hero: {
-      eyebrow: '♡ for her, always',
-      lineOne: 'everything',
-      lineTwo: 'she',
-      script: 'loves',
-      tagline: 'all in one place',
-      body: 'Jewellery, handbags, watches, tumblers and cute gifts, picked for the girls who notice the little things. Packed by hand, with love.',
-      primary: { label: 'shop new in', href: '/shop?sort=newest' },
-      secondary: {
-        label: 'build a gift box',
-        shortLabel: 'gift box',
-        href: '/gifting/build',
-        enabled: true,
-      },
-      trust: [],
-      chips: { mode: 'newest', slugs: [] },
-      note: { enabled: true, text: 'new drop {dropSchedule} ♡' },
-      image: '/brand/illustration.png',
-      imageAlt: 'blush & bae illustration: a girl holding pink flowers',
-    },
-    sections: HOME_SECTION_IDS.map((id) => ({ id, visible: true })),
-    categories: {
-      eyebrow: 'shop by category',
-      heading: h('find your', 'little', 'thing'),
-      slugs: [],
-    },
-    newArrivals: {
-      eyebrow: 'just landed',
-      heading: h('new', 'arrivals'),
-      collectionSlug: null,
-      viewAll: { label: 'view all', href: '/shop?sort=newest' },
-    },
-    aesthetics: {
-      eyebrow: 'curated aesthetics',
-      heading: h('pick your', 'era'),
-      intro: 'Four moods, styled head to toe. Shop the whole vibe or one piece at a time.',
-      tiles: [
-        {
-          collectionSlug: 'coquette-edit',
-          plain: 'coquette',
-          script: '',
-          tone: 'blush',
-          image: null,
-        },
-        { collectionSlug: 'clean-girl', plain: 'clean girl', script: '', tone: 't4', image: null },
-        { collectionSlug: 'old-money', plain: 'old money', script: '', tone: 'dark', image: null },
-        { collectionSlug: 'desi-glam', plain: 'desi', script: 'glam', tone: 't3', image: null },
-      ],
-    },
-    trending: {
-      heading: h('what everyone’s', 'adding'),
-      tabs: { trending: 'trending now', bestsellers: 'bestsellers', gifts: 'gifts she’ll love' },
-      viewAll: { label: 'view all', href: '/shop' },
-    },
-    hampers: {
-      eyebrow: 'hampers & bouquets',
-      heading: h('chocolate bouquets, teddy hampers &', 'little surprises'),
-      body: 'Ready-made gifts wrapped in our blush boxes and satin ribbons.',
-      primary: { label: 'shop hampers', href: '/shop/hampers' },
-      secondary: { label: 'build your own', href: '/gifting/build' },
-    },
-    look: {
-      eyebrow: 'shop the look',
-      collectionSlug: 'the-brunch-look',
-      spots: [
-        { x: 46, y: 24 },
-        { x: 30, y: 62 },
-        { x: 62, y: 66 },
-      ],
-    },
-    studio: {
-      eyebrow: 'the gifting studio',
-      heading: h('build a box she’ll', 'screenshot'),
-      steps: [
-        { title: 'pick a box', sub: 'mini, classic or grand', short: 'pick a box' },
-        {
-          title: 'fill it with her favourites',
-          sub: 'watch it come together, price updates as you go',
-          short: 'fill it',
-        },
-        {
-          title: 'wrap, write, send',
-          sub: 'satin ribbon, handwritten note, prices hidden',
-          short: 'wrap & send',
-        },
-      ],
-      note: 'happy 21st, bestie ♡',
-      primary: { label: 'start building', href: '/gifting/build' },
-      secondary: { label: 'gift finder quiz', href: '/gifting/finder' },
-    },
-    customisation: {
-      eyebrow: 'customisation ✨',
-      heading: h('make it', 'hers'),
-      body: 'Her name on a tumbler, an initial charm. Preview it live before you order.',
-      cta: { label: 'personalise a gift', href: '/shop?style=personalised' },
-      sampleName: 'ananya',
-      image: null,
-      storeEyebrow: 'visit us',
-      storeHeading: h('come say', 'hi'),
-      storeImage: null,
-    },
-    instagram: { eyebrow: '#blushandbae', heading: h('worn &', 'loved'), images: [] },
-    newsletter: {
-      eyebrow: 'the bae list',
-      heading: h('join the', 'bae list'),
-      body: 'Early access to new drops and restock alerts on WhatsApp. No spam, pinky promise.',
-      success: 'you’re on the list ♡',
-    },
-  },
+  home: DEFAULT_HOME,
   announcements: {
     messages: [
       { text: '♡ free shipping above {freeShipping}', href: null, enabled: true },
@@ -783,6 +547,7 @@ export const DEFAULT_CONTENT: SiteContent = {
  */
 export function readContentBlock<K extends ContentKey>(key: K, stored: unknown): SiteContent[K] {
   if (stored === undefined || stored === null) return DEFAULT_CONTENT[key];
+  if (key === 'home') return (readHome(stored) ?? DEFAULT_CONTENT.home) as SiteContent[K];
   const parsed = CONTENT_SCHEMAS[key].safeParse(stored);
   return parsed.success ? (parsed.data as SiteContent[K]) : DEFAULT_CONTENT[key];
 }

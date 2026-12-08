@@ -14,9 +14,19 @@ import { eq } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
 import { seedProducts } from '../db/seed-data';
-import { orders, settings, siteContent, siteContentVersions, users, variants } from '../db/schema';
+import {
+  cmsDocuments,
+  cmsRevisions,
+  cmsSchedules,
+  mediaAssets,
+  orders,
+  settings,
+  users,
+  variants,
+} from '../db/schema';
 import { hashPassword } from '../lib/auth';
 import { notFound, parse } from '../lib/http';
+import { sweepContent } from '../services/content-sweep';
 import { cancelPending, findOrderByNumber } from '../services/orders';
 import { outbox } from '../services/notify';
 import { hmacHex, mockSecrets } from '../services/payments';
@@ -44,8 +54,12 @@ export function testHooksRouter(ctx: RouteContext): Router {
    * (The e2e database is kept between runs, so earlier runs' orders would otherwise drain stock.)
    */
   const resetContent = async () => {
-    await ctx.db.delete(siteContent);
-    await ctx.db.delete(siteContentVersions);
+    // e2e only: the app itself never deletes revisions.
+    await ctx.db.delete(cmsSchedules);
+    await ctx.db.update(cmsDocuments).set({ publishedRevisionId: null });
+    await ctx.db.delete(cmsRevisions);
+    await ctx.db.delete(cmsDocuments);
+    await ctx.db.delete(mediaAssets);
     ctx.content.clearCache();
   };
 
@@ -78,7 +92,7 @@ export function testHooksRouter(ctx: RouteContext): Router {
         role: 'super_admin',
       });
     }
-    // A team member with the products permission, for moderating reviews in e2e.
+    // A team member with the reviews permission, for moderating reviews in e2e.
     const passwordHash = await hashPassword(E2E_ADMIN.password);
     await ctx.db
       .insert(users)
@@ -87,11 +101,11 @@ export function testHooksRouter(ctx: RouteContext): Router {
         name: 'e2e team',
         passwordHash,
         role: 'admin',
-        permissions: ['products'],
+        permissions: ['reviews'],
       })
       .onConflictDoUpdate({
         target: users.email,
-        set: { passwordHash, role: 'admin', status: 'active', permissions: ['products'] },
+        set: { passwordHash, role: 'admin', status: 'active', permissions: ['reviews'] },
       });
     res.json({ ok: true });
   });
@@ -107,6 +121,16 @@ export function testHooksRouter(ctx: RouteContext): Router {
   r.post('/content/reset', async (_req, res) => {
     await resetContent();
     res.json({ ok: true });
+  });
+
+  /** Makes every waiting scheduled publish due now and runs the sweep (no minute-long waits). */
+  r.post('/content/run-schedules', async (_req, res) => {
+    await ctx.db
+      .update(cmsSchedules)
+      .set({ runAt: new Date(ctx.now().getTime() - 1000) })
+      .where(eq(cmsSchedules.status, 'pending'));
+    const result = await sweepContent(ctx.content, ctx.db, ctx.logger);
+    res.json({ published: result.published.length, failed: result.failed.length });
   });
 
   r.post('/settings/reset', async (_req, res) => {

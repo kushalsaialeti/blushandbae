@@ -11,11 +11,20 @@ import {
   ORDER_STATUSES,
   PAYMENT_METHODS,
   PERMISSIONS,
+  PERMISSION_LABELS,
   PERSONALISATION_FONTS,
   PRODUCT_STATUSES,
   REVIEW_STATUSES,
+  missingBasePermission,
 } from './domain';
-import { isCloudinaryVideoUrl, MEDIA_KINDS, MEDIA_LIMITS } from './media';
+import {
+  CATEGORY_ICONS,
+  COLLECTION_KINDS,
+  collectionRulesSchema,
+  productRelationsSchema,
+  productSpecSchema,
+} from './catalog-admin';
+import { isCloudinaryVideoUrl, MEDIA_FOLDERS, MEDIA_KINDS, MEDIA_LIMITS } from './media';
 
 // ---------- primitives ----------
 
@@ -418,20 +427,30 @@ export const staffPasswordSchema = z
   .min(12, { message: 'Use at least 12 characters.' })
   .max(72, { message: 'Use at most 72 characters.' });
 
+const permissionsSchema = z
+  .array(z.enum(PERMISSIONS))
+  .min(1, { message: 'Tick at least one area.' })
+  .superRefine((list, ctx) => {
+    const gap = missingBasePermission(list);
+    if (gap) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `“${PERMISSION_LABELS[gap.permission]}” also needs “${PERMISSION_LABELS[gap.needs]}”.`,
+      });
+    }
+  });
+
 export const teamMemberCreateSchema = z.object({
   name: nameSchema,
   email: emailSchema,
   password: staffPasswordSchema,
-  permissions: z.array(z.enum(PERMISSIONS)).min(1, { message: 'Tick at least one area.' }),
+  permissions: permissionsSchema,
 });
 
 export const teamMemberUpdateSchema = z
   .object({
     name: nameSchema.optional(),
-    permissions: z
-      .array(z.enum(PERMISSIONS))
-      .min(1, { message: 'Tick at least one area.' })
-      .optional(),
+    permissions: permissionsSchema.optional(),
     status: z.enum(['active', 'disabled']).optional(),
     password: staffPasswordSchema.optional(),
   })
@@ -470,17 +489,39 @@ export const categoryFormSchema = z.object({
   sort: z.number().int().min(0).default(0),
   isVisible: z.boolean().default(true),
   heroImage: imageUrlSchema.nullable().default(null),
+  /** A top-level category to sit under (one level of sub-categories). */
+  parentId: idSchema.nullable().default(null),
+  icon: z.enum(CATEGORY_ICONS).nullable().default(null),
+  /** For search results and link previews of the category page. */
+  description: z.string().trim().max(300, { message: 'Keep it under 300 characters.' }).default(''),
 });
 
-export const collectionFormSchema = z.object({
-  title: nameSchema,
-  slug: slugSchema,
-  story: z.string().trim().max(2000).default(''),
-  heroImage: imageUrlSchema.nullable().default(null),
-  sort: z.number().int().min(0).default(0),
-  isVisible: z.boolean().default(true),
-  productIds: z.array(idSchema).max(200).default([]),
-});
+const isoTime = z.iso.datetime({ offset: true, message: 'Pick a date and time.' }).nullable();
+
+export const collectionFormSchema = z
+  .object({
+    title: nameSchema,
+    slug: slugSchema,
+    story: z.string().trim().max(2000).default(''),
+    heroImage: imageUrlSchema.nullable().default(null),
+    sort: z.number().int().min(0).default(0),
+    isVisible: z.boolean().default(true),
+    /** manual = the pieces picked below, in order; rule = every product matching the rules. */
+    kind: z.enum(COLLECTION_KINDS).default('manual'),
+    productIds: z.array(idSchema).max(200).default([]),
+    rules: collectionRulesSchema.nullable().default(null),
+    /** Shown only between these times (either can be empty). */
+    startsAt: isoTime.default(null),
+    endsAt: isoTime.default(null),
+  })
+  .refine((c) => c.kind !== 'rule' || c.rules !== null, {
+    message: 'Add the rules for this collection.',
+    path: ['rules'],
+  })
+  .refine(
+    (c) => c.startsAt === null || c.endsAt === null || new Date(c.endsAt) > new Date(c.startsAt),
+    { message: 'The end must be after the start.', path: ['endsAt'] },
+  );
 
 export const variantFormSchema = z
   .object({
@@ -521,7 +562,24 @@ export const productFormSchema = z
     name: nameSchema.max(120),
     slug: slugSchema,
     description: z.string().trim().max(4000).default(''),
+    /** One or two lines under the name on the product page. */
+    shortDescription: z
+      .string()
+      .trim()
+      .max(240, { message: 'Keep it under 240 characters.' })
+      .default(''),
     details: z.string().trim().max(4000).default(''),
+    /** Only if the product is made by another brand; empty = ours. */
+    brand: z
+      .string()
+      .trim()
+      .max(60)
+      .nullable()
+      .default(null)
+      .transform((v) => (v === '' ? null : v)),
+    /** Label/value details (material, size, care…), shown as a list on the product page. */
+    specs: z.array(productSpecSchema).max(20, { message: 'Use at most 20 details.' }).default([]),
+    relations: productRelationsSchema,
     categoryId: idSchema,
     tags: z.array(z.string().trim().toLowerCase().min(1).max(40)).max(20).default([]),
     images: z.array(imageUrlSchema).max(12).default([]),
@@ -602,13 +660,69 @@ export const reviewModerationSchema = z.object({
 });
 
 export const mediaSignSchema = z.object({
-  folder: z.enum(['products', 'categories', 'collections', 'gift-boxes', 'reviews', 'content']),
+  folder: z.enum(MEDIA_FOLDERS),
   kind: z.enum(MEDIA_KINDS).default('image'),
 });
+
+/** After an upload: the browser names the file; the API looks it up on Cloudinary itself. */
+export const mediaRegisterSchema = z.object({
+  publicId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(300)
+    .regex(/^blushandbae\/[\w-]+\/[^\s#?]+$/, { message: 'That isn’t one of the shop’s uploads.' }),
+  kind: z.enum(MEDIA_KINDS).default('image'),
+  name: z.string().trim().max(200).default(''),
+});
+
+const mediaTagSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1)
+  .max(40, { message: 'Keep tags under 40 characters.' });
+
+export const focalPointSchema = z.object({
+  x: z.number().int().min(0).max(100),
+  y: z.number().int().min(0).max(100),
+});
+
+export const mediaUpdateSchema = z
+  .object({
+    name: z.string().trim().max(200),
+    alt: z.string().trim().max(300, { message: 'Keep the description under 300 characters.' }),
+    tags: z
+      .array(mediaTagSchema)
+      .max(20, { message: 'Use at most 20 tags.' })
+      .transform((t) => [...new Set(t)]),
+    focal: focalPointSchema.nullable(),
+  })
+  .partial()
+  .strict();
+
+export const MEDIA_USAGE_FILTERS = ['all', 'used', 'unused'] as const;
+
+export const mediaQuerySchema = pagingSchema.extend({
+  limit: z.coerce.number().int().min(1).max(60).default(40),
+  q: z.string().trim().max(80).optional(),
+  folder: z.enum(MEDIA_FOLDERS).optional(),
+  kind: z.enum(MEDIA_KINDS).optional(),
+  tag: z.string().trim().toLowerCase().max(40).optional(),
+  usage: z.enum(MEDIA_USAGE_FILTERS).default('all'),
+  deleted: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+});
+
+export const mediaReplaceSchema = z.object({ withId: idSchema });
 
 // ---------- inferred types ----------
 
 export type CatalogQuery = z.infer<typeof catalogQuerySchema>;
+export type MediaQuery = z.infer<typeof mediaQuerySchema>;
+export type MediaUpdate = z.infer<typeof mediaUpdateSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type AddressInput = z.infer<typeof addressSchema>;
@@ -623,3 +737,9 @@ export type CouponForm = z.infer<typeof couponFormSchema>;
 export type TeamMemberCreateInput = z.infer<typeof teamMemberCreateSchema>;
 export type ProductForm = z.infer<typeof productFormSchema>;
 export type OrderStatusUpdateInput = z.infer<typeof orderStatusUpdateSchema>;
+
+/** GET /catalog/testimonials: approved reviews for a testimonials section. */
+export const testimonialsQuerySchema = z.object({
+  minRating: z.coerce.number().int().min(4).max(5).default(4),
+  limit: z.coerce.number().int().min(1).max(9).default(6),
+});

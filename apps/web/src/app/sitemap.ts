@@ -1,4 +1,10 @@
-import type { CategorySummary, CollectionSummary, Paged, ProductSummary } from '@bb/shared';
+import {
+  mediaBaseUrl,
+  type CategorySummary,
+  type CollectionSummary,
+  type Paged,
+  type ProductSummary,
+} from '@bb/shared';
 import type { MetadataRoute } from 'next';
 import { apiGet, getContent } from '@/lib/server';
 import { publishedPolicies } from '@/lib/site-content';
@@ -51,7 +57,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...collections.map((c) => ({ url: absoluteUrl(`/collections/${c.slug}`) })),
       ...products.map((p) => ({
         url: absoluteUrl(`/products/${p.slug}`),
-        ...(p.images[0] ? { images: [p.images[0]] } : {}),
+        ...(p.images[0] ? { images: [mediaBaseUrl(p.images[0])] } : {}),
       })),
     );
   } catch (err: unknown) {

@@ -1,6 +1,6 @@
 'use client';
 
-import { formatINR, type CollectionDetail, type HomeContent } from '@bb/shared';
+import { formatINR, type CollectionDetail, type SectionProps } from '@bb/shared';
 import { Plus } from 'lucide-react';
 import Image from '@/components/ui/Image';
 import Link from 'next/link';
@@ -19,7 +19,7 @@ export function ShopTheLook({
   content,
 }: {
   look: CollectionDetail;
-  content: HomeContent['look'];
+  content: SectionProps<'look'>;
 }) {
   const [active, setActive] = useState(0);
   const SPOTS = content.spots.map((s) => ({ x: `${String(s.x)}%`, y: `${String(s.y)}%` }));

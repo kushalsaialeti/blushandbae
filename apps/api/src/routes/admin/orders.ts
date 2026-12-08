@@ -1,11 +1,15 @@
 /**
  * Admin orders (/api/admin/orders, orders permission) and the dashboard (/api/admin/dashboard,
- * any admin; the latest orders, with customer names and phones, only with the orders
- * permission). Status changes follow section 11.3 exactly; shipping needs a courier and AWB.
+ * any admin). Each dashboard panel is filled only for admins who can open that area: latest
+ * orders (names, phones) need orders, catalogue health needs products, pending reviews need
+ * reviews and recent content changes need content. Status changes follow section 11.3 exactly;
+ * shipping needs a courier and AWB.
  */
 import {
+  CONTENT_KEYS,
   LOW_STOCK_THRESHOLD,
   ORDER_TRANSITIONS,
+  PRODUCT_ATTENTION,
   adminOrdersQuerySchema,
   checkTransition,
   hasPermission,
@@ -14,6 +18,7 @@ import {
   orderStatusUpdateSchema,
   restocksOn,
   type AdminDashboard,
+  type AdminDashboardContentBlock,
   type AdminOrderDetail,
   type AdminOrderRow,
   type OrderStatus,
@@ -34,12 +39,21 @@ import {
 } from 'drizzle-orm';
 import { Router } from 'express';
 import type { Db } from '../../db/client';
-import { orderEvents, orderItems, orders, products, users, variants } from '../../db/schema';
+import {
+  orderEvents,
+  orderItems,
+  orders,
+  products,
+  reviews,
+  users,
+  variants,
+} from '../../db/schema';
 import { currentAdmin, requireAdmin } from '../../lib/auth';
 import { HttpError, notFound, parse } from '../../lib/http';
 import { addEvent, orderView, restock } from '../../services/orders';
 import type { RouteContext } from '../context';
 import { audit } from './audit-helpers';
+import { attentionCondition } from './catalog';
 
 type OrderRow = typeof orders.$inferSelect;
 
@@ -80,53 +94,108 @@ function startOfIstDay(now: Date): Date {
 
 const COUNTED: OrderStatus[] = ['confirmed', 'packed', 'shipped', 'delivered'];
 
+async function catalogHealth(db: Db): Promise<NonNullable<AdminDashboard['catalog']>> {
+  const [byStatus, ...attention] = await Promise.all([
+    db.select({ status: products.status, n: count() }).from(products).groupBy(products.status),
+    ...PRODUCT_ATTENTION.map((a) =>
+      db
+        .select({ n: count() })
+        .from(products)
+        .where(attentionCondition(a))
+        .then(([row]) => row?.n ?? 0),
+    ),
+  ]);
+  const n = (s: string) => byStatus.find((r) => r.status === s)?.n ?? 0;
+  return {
+    active: n('active'),
+    draft: n('draft'),
+    archived: n('archived'),
+    attention: Object.fromEntries(
+      PRODUCT_ATTENTION.map((a, i) => [a, attention[i] ?? 0]),
+    ) as NonNullable<AdminDashboard['catalog']>['attention'],
+  };
+}
+
+async function contentChanges(ctx: RouteContext): Promise<AdminDashboardContentBlock[]> {
+  const blocks = await ctx.content.getAdmin();
+  return CONTENT_KEYS.map((key) => {
+    const b = blocks[key];
+    // The newer of the last draft save and the last publish.
+    const latest =
+      b.draftSaved && (!b.published || b.draftSaved.at > b.published.at)
+        ? b.draftSaved
+        : b.published;
+    return {
+      key,
+      updatedAt: latest?.at ?? null,
+      updatedBy: latest?.by ?? null,
+      hasUnpublishedChanges: b.hasUnpublishedChanges,
+      inReview: b.review?.state === 'in_review',
+      nextScheduledAt: b.schedules.find((s) => s.status === 'pending')?.runAt ?? null,
+      scheduleFailed: b.schedules.some((s) => s.status === 'failed'),
+      refreshFailed: b.refresh?.state === 'failed',
+    };
+  }).sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
+}
+
 export function adminDashboardRouter(ctx: RouteContext): Router {
   const r = Router();
   r.use(requireAdmin(ctx.env, ctx.db));
   r.get('/', async (req, res) => {
     const { db } = ctx;
-    // Every admin lands here; customer details are for those who handle orders.
-    const seesOrders = hasPermission(currentAdmin(req), 'orders');
+    // Every admin lands here; each panel only for those who can open that area.
+    const admin = currentAdmin(req);
+    const seesOrders = hasPermission(admin, 'orders');
     const since = startOfIstDay(ctx.now());
-    const [[today], [toPack], [toShip], [cod], low, latest] = await Promise.all([
-      db
-        .select({ n: count(), revenue: sum(orders.total) })
-        .from(orders)
-        .where(and(gte(orders.createdAt, since), inArray(orders.status, COUNTED))),
-      db.select({ n: count() }).from(orders).where(eq(orders.status, 'confirmed')),
-      db.select({ n: count() }).from(orders).where(eq(orders.status, 'packed')),
-      db
-        .select({ n: count(), amount: sum(orders.total) })
-        .from(orders)
-        .where(
-          and(
-            eq(orders.paymentMethod, 'cod'),
-            eq(orders.paymentStatus, 'pending'),
-            inArray(orders.status, ['confirmed', 'packed', 'shipped', 'delivered']),
+    const [[today], [toPack], [toShip], [cod], low, latest, catalog, pending, content] =
+      await Promise.all([
+        db
+          .select({ n: count(), revenue: sum(orders.total) })
+          .from(orders)
+          .where(and(gte(orders.createdAt, since), inArray(orders.status, COUNTED))),
+        db.select({ n: count() }).from(orders).where(eq(orders.status, 'confirmed')),
+        db.select({ n: count() }).from(orders).where(eq(orders.status, 'packed')),
+        db
+          .select({ n: count(), amount: sum(orders.total) })
+          .from(orders)
+          .where(
+            and(
+              eq(orders.paymentMethod, 'cod'),
+              eq(orders.paymentStatus, 'pending'),
+              inArray(orders.status, ['confirmed', 'packed', 'shipped', 'delivered']),
+            ),
           ),
-        ),
-      db
-        .select({
-          productId: products.id,
-          productName: products.name,
-          variantName: variants.name,
-          stock: variants.stock,
-        })
-        .from(variants)
-        .innerJoin(products, eq(products.id, variants.productId))
-        .where(
-          and(
-            eq(variants.isActive, true),
-            eq(products.status, 'active'),
-            lte(variants.stock, LOW_STOCK_THRESHOLD),
-          ),
-        )
-        .orderBy(asc(variants.stock), asc(products.name))
-        .limit(10),
-      seesOrders
-        ? db.select().from(orders).orderBy(desc(orders.createdAt)).limit(8)
-        : Promise.resolve(null),
-    ]);
+        db
+          .select({
+            productId: products.id,
+            productName: products.name,
+            variantName: variants.name,
+            stock: variants.stock,
+          })
+          .from(variants)
+          .innerJoin(products, eq(products.id, variants.productId))
+          .where(
+            and(
+              eq(variants.isActive, true),
+              eq(products.status, 'active'),
+              lte(variants.stock, LOW_STOCK_THRESHOLD),
+            ),
+          )
+          .orderBy(asc(variants.stock), asc(products.name))
+          .limit(10),
+        seesOrders
+          ? db.select().from(orders).orderBy(desc(orders.createdAt)).limit(8)
+          : Promise.resolve(null),
+        hasPermission(admin, 'products') ? catalogHealth(db) : Promise.resolve(null),
+        hasPermission(admin, 'reviews')
+          ? db
+              .select({ n: count() })
+              .from(reviews)
+              .where(eq(reviews.status, 'pending'))
+              .then(([row]) => row?.n ?? 0)
+          : Promise.resolve(null),
+        hasPermission(admin, 'content') ? contentChanges(ctx) : Promise.resolve(null),
+      ]);
     const body: AdminDashboard = {
       today: { orders: today?.n ?? 0, revenue: Number(today?.revenue ?? 0) },
       toPack: toPack?.n ?? 0,
@@ -134,6 +203,9 @@ export function adminDashboardRouter(ctx: RouteContext): Router {
       codToCollect: { orders: cod?.n ?? 0, amount: Number(cod?.amount ?? 0) },
       lowStock: low,
       latest: latest ? await rowsFor(db, latest) : null,
+      catalog,
+      pendingReviews: pending,
+      content,
     };
     res.set('Cache-Control', 'private, no-store');
     res.json(body);

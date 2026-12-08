@@ -2,7 +2,8 @@ import type { Db } from '../db/client';
 import { auditLogs } from '../db/schema';
 
 export interface AuditEntry {
-  actor: { id: string; email: string };
+  /** A scheduled publish is recorded under the admin who scheduled it (id null if they left). */
+  actor: { id: string | null; email: string };
   action: string;
   entity: string;
   entityId?: string | null;

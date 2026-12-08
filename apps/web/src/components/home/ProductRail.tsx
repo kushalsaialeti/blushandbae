@@ -14,7 +14,8 @@ export interface ProductRailProps {
   script: string;
   after?: string;
   products: readonly ProductSummary[];
-  viewAllHref: string;
+  /** null = no "view all" link. */
+  viewAllHref: string | null;
   viewAllLabel?: string;
 }
 
@@ -50,9 +51,11 @@ export function ProductRail({
           after={after}
           aside={
             <>
-              <Link href={viewAllHref} className="text-[13px] underline lg:hidden">
-                {viewAllLabel}
-              </Link>
+              {viewAllHref ? (
+                <Link href={viewAllHref} className="text-[13px] underline lg:hidden">
+                  {viewAllLabel}
+                </Link>
+              ) : null}
               <div className="hidden gap-2 lg:flex">
                 <button
                   type="button"

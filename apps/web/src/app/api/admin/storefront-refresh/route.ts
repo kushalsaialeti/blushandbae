@@ -1,12 +1,12 @@
 /**
- * POST /api/admin/storefront-refresh { areas: [...] }: clears the storefront's cached pages for
+ * POST /api/admin/storefront-refresh { areas: [...], tags?: [...] }: clears the storefront's cached pages for
  * those areas right after an admin save. Served by Next.js itself (filesystem routes run before
  * the /api proxy), and only for a signed-in admin: the admin cookie is checked with the API.
  */
 import { revalidateTag } from 'next/cache';
 import { type NextRequest, NextResponse } from 'next/server';
 import { CATALOG_TAG, CONTENT_TAG, SETTINGS_TAG } from '@/lib/server';
-import { REFRESH_AREAS, type RefreshArea } from '@/lib/storefront-refresh';
+import { REFRESH_AREAS, refreshTagsOf, type RefreshArea } from '@/lib/storefront-refresh';
 
 const API_URL = process.env.API_URL ?? 'http://localhost:4000';
 const TAGS: Record<RefreshArea, string> = {
@@ -47,8 +47,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       { status: 401 },
     );
   }
-  const areas = areasOf(await req.json().catch(() => null));
+  const body: unknown = await req.json().catch(() => null);
+  const areas = areasOf(body);
+  const tags = refreshTagsOf(body);
   // Expire now: the next visitor gets fresh pages, not the stale copy.
   for (const area of areas) revalidateTag(TAGS[area], { expire: 0 });
-  return NextResponse.json({ refreshed: areas }, { headers: { 'cache-control': 'no-store' } });
+  for (const tag of tags) revalidateTag(tag, { expire: 0 });
+  return NextResponse.json(
+    { refreshed: areas, tags },
+    { headers: { 'cache-control': 'no-store' } },
+  );
 }

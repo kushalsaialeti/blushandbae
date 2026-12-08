@@ -1,4 +1,4 @@
-import type { CollectionSummary, HomeContent } from '@bb/shared';
+import type { CollectionSummary, SectionProps } from '@bb/shared';
 import Image from '@/components/ui/Image';
 import Link from 'next/link';
 import { Placeholder } from '@/components/brand/Placeholder';
@@ -19,7 +19,7 @@ export function CuratedAesthetics({
   content,
   collections,
 }: {
-  content: HomeContent['aesthetics'];
+  content: SectionProps<'aesthetics'>;
   collections: readonly CollectionSummary[];
 }) {
   const bySlug = new Map(collections.map((c) => [c.slug, c]));

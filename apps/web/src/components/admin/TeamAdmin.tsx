@@ -3,6 +3,9 @@
 import {
   PERMISSIONS,
   PERMISSION_LABELS,
+  PERMISSION_REQUIRES,
+  ROLE_PRESETS,
+  presetFor,
   staffPasswordSchema,
   teamMemberCreateSchema,
   type Permission,
@@ -12,6 +15,7 @@ import {
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
+import { Chip } from '@/components/ui/Chip';
 import { Input } from '@/components/ui/Field';
 import { Dialog } from '@/components/ui/Overlay';
 import { api } from '@/lib/api';
@@ -24,6 +28,34 @@ type Mode =
   | { kind: 'access'; member: TeamMember; permissions: Permission[] }
   | { kind: 'password'; member: TeamMember; password: string };
 
+/**
+ * Ticks a permission, keeping dependent ones consistent: publishing or archiving products ticks
+ * the product editor too, and unticking the editor unticks them.
+ */
+export function togglePermission(
+  value: readonly Permission[],
+  p: Permission,
+  on: boolean,
+): Permission[] {
+  const next = new Set(value);
+  if (on) {
+    next.add(p);
+    const base = PERMISSION_REQUIRES[p];
+    if (base) next.add(base);
+  } else {
+    next.delete(p);
+    for (const [dep, base] of Object.entries(PERMISSION_REQUIRES)) {
+      if (base === p) next.delete(dep as Permission);
+    }
+  }
+  return PERMISSIONS.filter((x) => next.has(x));
+}
+
+/** "catalogue manager", or the permission labels when no preset matches. */
+export function accessSummary(list: readonly Permission[]): string {
+  return presetFor(list)?.label ?? list.map((p) => PERMISSION_LABELS[p]).join(', ');
+}
+
 function PermissionBoxes({
   value,
   onChange,
@@ -31,22 +63,44 @@ function PermissionBoxes({
   value: Permission[];
   onChange: (v: Permission[]) => void;
 }) {
+  const preset = presetFor(value);
   return (
-    <fieldset className="m-0 border-0 p-0">
-      <legend className="field-label p-0">can open</legend>
-      <div className="flex flex-col gap-2">
-        {PERMISSIONS.map((p) => (
-          <Checkbox
-            key={p}
-            checked={value.includes(p)}
-            onCheckedChange={(on) => {
-              onChange(on ? [...value, p] : value.filter((x) => x !== p));
-            }}
-            label={PERMISSION_LABELS[p]}
-          />
-        ))}
-      </div>
-    </fieldset>
+    <>
+      <fieldset className="m-0 border-0 p-0">
+        <legend className="field-label p-0">start from a role</legend>
+        <div className="flex flex-wrap gap-2">
+          {ROLE_PRESETS.map((r) => (
+            <Chip
+              key={r.id}
+              on={preset?.id === r.id}
+              onClick={() => {
+                onChange([...r.permissions]);
+              }}
+            >
+              {r.label}
+            </Chip>
+          ))}
+        </div>
+        <p className="muted m-0 mt-2 text-[13px]">
+          {preset ? preset.description : 'Custom access: fine-tune the boxes below.'}
+        </p>
+      </fieldset>
+      <fieldset className="m-0 border-0 p-0">
+        <legend className="field-label p-0">can do</legend>
+        <div className="flex flex-col gap-2">
+          {PERMISSIONS.map((p) => (
+            <Checkbox
+              key={p}
+              checked={value.includes(p)}
+              onCheckedChange={(on) => {
+                onChange(togglePermission(value, p, on));
+              }}
+              label={PERMISSION_LABELS[p]}
+            />
+          ))}
+        </div>
+      </fieldset>
+    </>
   );
 }
 
@@ -155,14 +209,14 @@ export function TeamAdmin() {
           {data.admins.length === 0 ? (
             <Empty>No admins yet.</Empty>
           ) : (
-            <Table label="Admins" head={['admin', 'can open', 'status', 'last sign-in', '']}>
+            <Table label="Admins" head={['admin', 'access', 'status', 'last sign-in', '']}>
               {data.admins.map((m) => (
                 <tr key={m.id}>
                   <Td>
                     {m.name}
                     <span className="block text-[12px] text-cocoa-700">{m.email}</span>
                   </Td>
-                  <Td>{m.permissions.map((p) => PERMISSION_LABELS[p]).join(', ')}</Td>
+                  <Td>{accessSummary(m.permissions)}</Td>
                   <Td>
                     <StatusPill tone={m.status === 'active' ? 'good' : 'bad'}>
                       {m.status}

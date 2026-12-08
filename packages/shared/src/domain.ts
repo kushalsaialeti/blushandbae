@@ -16,22 +16,113 @@ export type UserStatus = (typeof USER_STATUSES)[number];
 
 export const PERMISSIONS = [
   'orders',
-  'products',
-  'content',
-  'settings',
-  'coupons',
   'customers',
+  'products',
+  'products.publish',
+  'products.archive',
+  'reviews',
+  'content',
+  'content.publish',
+  'coupons',
+  'settings',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 export const PERMISSION_LABELS: Readonly<Record<Permission, string>> = {
   orders: 'Orders',
-  products: 'Products & categories',
-  content: 'Website content (home page, menus, pages)',
-  settings: 'COD & checkout rules',
-  coupons: 'Coupons',
   customers: 'Customers',
+  products: 'Products & categories (add and edit)',
+  'products.publish': 'Make products live in the shop',
+  'products.archive': 'Archive, restore or delete products',
+  reviews: 'Review moderation',
+  content: 'Website content: edit drafts (home page, menus, pages)',
+  'content.publish': 'Publish website content to the shop',
+  coupons: 'Coupons',
+  settings: 'COD & checkout rules',
 };
+
+/**
+ * Permissions that only make sense together with another one (publishing a product needs the
+ * product editor). The API refuses a team member saved without the base permission.
+ */
+export const PERMISSION_REQUIRES: Readonly<Partial<Record<Permission, Permission>>> = {
+  'products.publish': 'products',
+  'products.archive': 'products',
+  'content.publish': 'content',
+};
+
+/** The first permission in `list` whose base permission is missing, if any. */
+export function missingBasePermission(
+  list: readonly Permission[],
+): { permission: Permission; needs: Permission } | null {
+  for (const p of list) {
+    const needs = PERMISSION_REQUIRES[p];
+    if (needs && !list.includes(needs)) return { permission: p, needs };
+  }
+  return null;
+}
+
+/**
+ * Role presets: shortcuts that tick a set of permissions when adding or editing a team member.
+ * Only the permissions are stored, so a member can be fine-tuned after picking a preset.
+ */
+export const ROLE_PRESETS = [
+  {
+    id: 'store-manager',
+    label: 'store manager',
+    description: 'Everything except the team and the audit log.',
+    permissions: [...PERMISSIONS],
+  },
+  {
+    id: 'order-manager',
+    label: 'order manager',
+    description: 'Packs, ships and cancels orders; sees customers.',
+    permissions: ['orders', 'customers'],
+  },
+  {
+    id: 'catalogue-manager',
+    label: 'catalogue manager',
+    description: 'Adds, edits, publishes and archives products; moderates reviews.',
+    permissions: ['products', 'products.publish', 'products.archive', 'reviews'],
+  },
+  {
+    id: 'catalogue-editor',
+    label: 'catalogue editor',
+    description: 'Adds and edits products as drafts; someone else makes them live.',
+    permissions: ['products'],
+  },
+  {
+    id: 'content-manager',
+    label: 'content manager',
+    description: 'Edits and publishes the home page, menus, pages and policies.',
+    permissions: ['content', 'content.publish'],
+  },
+  {
+    id: 'content-editor',
+    label: 'content editor',
+    description: 'Drafts website changes; someone else publishes them.',
+    permissions: ['content'],
+  },
+  {
+    id: 'marketing',
+    label: 'marketing',
+    description: 'Coupons, and edits and publishes website content.',
+    permissions: ['coupons', 'content', 'content.publish'],
+  },
+] as const satisfies readonly {
+  id: string;
+  label: string;
+  description: string;
+  permissions: readonly Permission[];
+}[];
+export type RolePreset = (typeof ROLE_PRESETS)[number];
+
+/** The preset whose permissions match `list` exactly (order ignored), if any. */
+export function presetFor(list: readonly Permission[]): RolePreset | null {
+  const key = (l: readonly Permission[]) => [...new Set(l)].sort().join(',');
+  const k = key(list);
+  return ROLE_PRESETS.find((r) => key(r.permissions) === k) ?? null;
+}
 
 /** The super admin can have at most this many active admins at once. */
 export const MAX_ACTIVE_ADMINS = 3;
@@ -180,3 +271,18 @@ export type CouponType = (typeof COUPON_TYPES)[number];
 
 export const COD_PINCODE_MODES = ['all', 'allow', 'block'] as const;
 export type CodPincodeMode = (typeof COD_PINCODE_MODES)[number];
+
+/**
+ * The extra permissions a product status change needs, beyond `products`: making a product live
+ * needs `products.publish`; archiving it, or bringing it back from the archive, needs
+ * `products.archive`. `from` is null for a new product.
+ */
+export function productStatusPermissions(
+  from: ProductStatus | null,
+  to: ProductStatus,
+): Permission[] {
+  const needed: Permission[] = [];
+  if (to === 'active' && from !== 'active') needed.push('products.publish');
+  if ((to === 'archived') !== (from === 'archived')) needed.push('products.archive');
+  return needed;
+}

@@ -6,6 +6,7 @@ import type {
   ProductDetail,
   ReviewsResponse,
   SavedAddress,
+  Permission,
 } from '@bb/shared';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
@@ -244,7 +245,7 @@ describe('profile and password', () => {
 });
 
 describe('reviews', () => {
-  async function adminAgent(permissions?: ('orders' | 'products')[]) {
+  async function adminAgent(permissions?: Permission[]) {
     const c = client(api.app);
     if (permissions) {
       const email = `admin${Date.now()}${Math.random().toString(36).slice(2, 6)}@example.com`;
@@ -294,9 +295,13 @@ describe('reviews', () => {
       .body as ReviewsResponse;
     expect(publicBefore.reviews).toEqual([]);
 
-    // An admin without the products permission can't moderate.
+    // Moderation needs the reviews permission: orders or products alone isn't enough.
     const ordersOnly = await adminAgent(['orders']);
     expect((await ordersOnly.get('/api/admin/reviews')).status).toBe(403);
+    const productsOnly = await adminAgent(['products']);
+    expect((await productsOnly.get('/api/admin/reviews')).status).toBe(403);
+    const moderator = await adminAgent(['reviews']);
+    expect((await moderator.get('/api/admin/reviews')).status).toBe(200);
 
     const owner = await adminAgent();
     const queue = (await owner.get('/api/admin/reviews?status=pending')).body as {

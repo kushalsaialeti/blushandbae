@@ -26,7 +26,9 @@ describe('security headers', () => {
   it('allow Razorpay and Cloudinary, refuse framing and plugins, and drop eval in production', () => {
     const csp = contentSecurityPolicy({ dev: false, analytics: false });
     expect(csp).toContain('https://checkout.razorpay.com');
-    expect(csp).toContain('frame-src https://api.razorpay.com https://checkout.razorpay.com');
+    expect(csp).toContain(
+      "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com",
+    );
     expect(csp).toContain('img-src');
     expect(csp).toContain('https://res.cloudinary.com');
     expect(csp).toContain("media-src 'self' https://res.cloudinary.com");

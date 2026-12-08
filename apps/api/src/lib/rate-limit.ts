@@ -29,6 +29,8 @@ export interface RateLimits {
   adminLoginEmail: LimitConfig;
   /** Per email: "forgot password" requests (also stops reset-email flooding). */
   forgotEmail: LimitConfig;
+  /** Per IP: registering uploads in the media library (each one asks Cloudinary). */
+  media: LimitConfig;
 }
 
 export const DEFAULT_RATE_LIMITS: RateLimits = {
@@ -40,6 +42,7 @@ export const DEFAULT_RATE_LIMITS: RateLimits = {
   loginEmail: { windowMs: 15 * 60 * 1000, limit: 10 },
   adminLoginEmail: { windowMs: 15 * 60 * 1000, limit: 5 },
   forgotEmail: { windowMs: 60 * 60 * 1000, limit: 3 },
+  media: { windowMs: 60 * 60 * 1000, limit: 300 },
 };
 
 /**

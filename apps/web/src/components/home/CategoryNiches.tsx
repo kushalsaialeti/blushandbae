@@ -1,4 +1,4 @@
-import type { CategorySummary, HomeContent } from '@bb/shared';
+import type { CategorySummary, SectionProps } from '@bb/shared';
 import Link from 'next/link';
 import { Ornament } from '@/components/brand/Ornament';
 import { Placeholder, type PlaceholderTone } from '@/components/brand/Placeholder';
@@ -42,7 +42,7 @@ export function CategoryNiches({
   content,
   categories,
 }: {
-  content: HomeContent['categories'];
+  content: SectionProps<'categories'>;
   categories: readonly CategorySummary[];
 }) {
   if (categories.length === 0) return null;

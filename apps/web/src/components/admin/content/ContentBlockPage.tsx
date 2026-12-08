@@ -12,10 +12,10 @@ import {
   StoreEditor,
 } from './BlockEditors';
 import { ContentEditor } from './ContentEditor';
-import { HomeEditor } from './HomeEditor';
+import { PageBuilder } from './PageBuilder';
 
 const EDITORS: Record<ContentKey, () => ReactNode> = {
-  home: () => <HomeEditor />,
+  home: () => <PageBuilder />,
   announcements: () => <AnnouncementsEditor />,
   navigation: () => <NavigationEditor />,
   store: () => <StoreEditor />,

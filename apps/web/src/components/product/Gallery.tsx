@@ -24,6 +24,8 @@ export const FONT_FAMILY: Record<PersonalisationFont, string> = {
 export interface GalleryProps {
   name: string;
   images: readonly string[];
+  /** Each photo's description from the media library ('' = none: the name is used). */
+  alts?: readonly string[];
   /** Cloudinary videos, shown after the photos. */
   videos?: readonly string[];
   /** Index of the selected variant's image (switches the main photo). */
@@ -44,6 +46,7 @@ export interface GalleryProps {
 export function Gallery({
   name,
   images,
+  alts = [],
   videos = [],
   activeImage,
   tint,
@@ -135,10 +138,17 @@ export function Gallery({
       );
     }
     const src = images[i];
+    const described = alts[i];
     return src ? (
       <Image
         src={src}
-        alt={i === 0 ? name : `${name}, photo ${i + 1}`}
+        alt={
+          described !== undefined && described !== ''
+            ? described
+            : i === 0
+              ? name
+              : `${name}, photo ${i + 1}`
+        }
         fill
         preload={eager}
         sizes="(min-width: 1024px) 480px, 100vw"

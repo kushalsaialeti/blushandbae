@@ -1,6 +1,6 @@
 'use client';
 
-import type { HomeContent, ProductSummary } from '@bb/shared';
+import type { SectionProps, ProductSummary } from '@bb/shared';
 import Link from 'next/link';
 import { useState } from 'react';
 import { StoreProductCard } from '@/components/product/StoreProductCard';
@@ -16,7 +16,7 @@ export function Trending({
   bestsellers,
   gifts,
 }: {
-  content: HomeContent['trending'];
+  content: SectionProps<'trending'>;
   trending: readonly ProductSummary[];
   bestsellers: readonly ProductSummary[];
   gifts: readonly ProductSummary[];

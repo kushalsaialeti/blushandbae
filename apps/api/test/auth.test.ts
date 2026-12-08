@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@bb/shared';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -172,14 +173,8 @@ describe('admin auth', () => {
     });
     expect(res.status).toBe(200);
     expect(adminOf(res)).toMatchObject({ email: TEST_OWNER.email, role: 'super_admin' });
-    expect(adminOf(res).permissions).toEqual([
-      'orders',
-      'products',
-      'content',
-      'settings',
-      'coupons',
-      'customers',
-    ]);
+    // The owner has every permission.
+    expect(adminOf(res).permissions).toEqual([...PERMISSIONS]);
     const cookies = cookiesOf(res);
     expect(cookies.get('bb_admin_at')).toMatch(/Path=\/api\/admin;/);
     expect(cookies.get('bb_admin_rt')).toMatch(/Path=\/api\/admin\/auth/);

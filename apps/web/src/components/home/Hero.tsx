@@ -1,7 +1,7 @@
 import {
   fillTokens,
   formatINR,
-  type HomeContent,
+  type SectionProps,
   type ProductSummary,
   type TokenValues,
 } from '@bb/shared';
@@ -21,7 +21,7 @@ export function Hero({
   chips,
   tokens,
 }: {
-  hero: HomeContent['hero'];
+  hero: SectionProps<'hero'>;
   /** The two floating product chips (newest, or picked in the admin). */
   chips: readonly ProductSummary[];
   tokens: TokenValues;

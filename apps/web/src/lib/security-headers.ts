@@ -10,9 +10,11 @@
 export interface HeaderOptions {
   dev: boolean;
   analytics: boolean;
+  /** 'self' only for the draft preview, which the page builder shows in a frame. */
+  framing?: 'none' | 'self';
 }
 
-export function contentSecurityPolicy({ dev, analytics }: HeaderOptions): string {
+export function contentSecurityPolicy({ dev, analytics, framing = 'none' }: HeaderOptions): string {
   const ga = analytics
     ? [
         'https://www.googletagmanager.com',
@@ -49,11 +51,12 @@ export function contentSecurityPolicy({ dev, analytics }: HeaderOptions): string
       'https://api.cloudinary.com',
       ...ga,
     ],
-    'frame-src': ['https://api.razorpay.com', 'https://checkout.razorpay.com'],
+    // 'self' for the page builder's preview frame (only /api/admin/preview/* agrees to be framed).
+    'frame-src': ["'self'", 'https://api.razorpay.com', 'https://checkout.razorpay.com'],
     'object-src': ["'none'"],
     'base-uri': ["'self'"],
     'form-action': ["'self'"],
-    'frame-ancestors': ["'none'"],
+    'frame-ancestors': [framing === 'self' ? "'self'" : "'none'"],
   };
   const csp = Object.entries(directives).map(([k, v]) => `${k} ${v.join(' ')}`);
   if (!dev) csp.push('upgrade-insecure-requests');
@@ -64,7 +67,7 @@ export function securityHeaders(options: HeaderOptions): { key: string; value: s
   return [
     { key: 'Content-Security-Policy', value: contentSecurityPolicy(options) },
     { key: 'X-Content-Type-Options', value: 'nosniff' },
-    { key: 'X-Frame-Options', value: 'DENY' },
+    { key: 'X-Frame-Options', value: options.framing === 'self' ? 'SAMEORIGIN' : 'DENY' },
     { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
     {
       key: 'Permissions-Policy',
@@ -73,5 +76,19 @@ export function securityHeaders(options: HeaderOptions): { key: string; value: s
     ...(options.dev
       ? []
       : [{ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' }]),
+  ];
+}
+
+/**
+ * Extra headers for the draft preview (/api/admin/preview/*): the builder may frame it (same origin only), and a draft is
+ * never indexed or stored by a cache.
+ */
+export function previewHeaders(options: HeaderOptions): { key: string; value: string }[] {
+  return [
+    ...securityHeaders({ ...options, framing: 'self' }).filter(
+      (h) => h.key === 'Content-Security-Policy' || h.key === 'X-Frame-Options',
+    ),
+    { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+    { key: 'Cache-Control', value: 'private, no-store' },
   ];
 }

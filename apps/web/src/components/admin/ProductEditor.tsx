@@ -6,9 +6,12 @@ import {
   PERSONALISATION_FONTS,
   PRODUCT_STATUSES,
   productFormSchema,
+  productStatusPermissions,
   type AdminCategory,
   type AdminProduct,
+  type Completeness,
   type PersonalisationConfig,
+  type ProductRelationKind,
   type ProductStatus,
 } from '@bb/shared';
 import Link from 'next/link';
@@ -20,8 +23,16 @@ import { Input, Textarea } from '@/components/ui/Field';
 import { Select } from '@/components/ui/Select';
 import { toast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
+import { can, useAdminSession } from '@/lib/admin-session';
 import { apiErrors, zodErrors, type FieldErrors } from '@/lib/forms';
 import { MediaField } from './MediaField';
+import {
+  CompletenessPanel,
+  newSpec,
+  RelationsField,
+  SpecsField,
+  type SpecDraft,
+} from './product-fields';
 import { RemoveProductDialog } from './RemoveProductDialog';
 import { AdminPage, ErrorNote, Loading, RupeeInput, Table, Td, useAdminData } from './ui';
 
@@ -54,6 +65,11 @@ interface Draft {
   personalisation: PersonalisationConfig | null;
   seoTitle: string;
   seoDescription: string;
+  shortDescription: string;
+  brand: string;
+  specs: SpecDraft[];
+  relations: Record<ProductRelationKind, string[]>;
+  relationNames: Record<string, string>;
   /** Ready-bundle details: occasions as comma-separated text. */
   bundle: { occasions: string; inside: string } | null;
   variants: VariantDraft[];
@@ -94,6 +110,11 @@ function toDraft(p: AdminProduct | null): Draft {
       personalisation: null,
       seoTitle: '',
       seoDescription: '',
+      shortDescription: '',
+      brand: '',
+      specs: [],
+      relations: { related: [], complete_set: [] },
+      relationNames: {},
       bundle: null,
       variants: [emptyVariant()],
     };
@@ -115,6 +136,11 @@ function toDraft(p: AdminProduct | null): Draft {
     personalisation: p.personalisation,
     seoTitle: p.seoTitle ?? '',
     seoDescription: p.seoDescription ?? '',
+    shortDescription: p.shortDescription,
+    brand: p.brand ?? '',
+    specs: p.specs.map((x) => newSpec(x.label, x.value)),
+    relations: p.relations,
+    relationNames: p.relationNames,
     bundle: p.bundle ? { occasions: p.bundle.occasions.join(', '), inside: p.bundle.inside } : null,
     // Switched-off variants stay hidden here; saving without them keeps them off.
     variants: p.variants
@@ -149,12 +175,22 @@ function Editor({
   categories: AdminCategory[];
 }) {
   const router = useRouter();
+  const admin = useAdminSession((s) => s.admin);
   const [d, setD] = useState<Draft>(() => toDraft(initial));
+  /** The status as last saved: what a status change is measured from. */
+  const [storedStatus, setStoredStatus] = useState<ProductStatus | null>(initial?.status ?? null);
+  const statusAllowed = (to: ProductStatus) =>
+    productStatusPermissions(storedStatus, to).every((p) => can(admin, p));
+  const canRemove = can(admin, 'products.archive');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [duplicating, setDuplicating] = useState(false);
+  const [completeness, setCompleteness] = useState<Completeness | null>(
+    initial?.completeness ?? null,
+  );
   const set = (patch: Partial<Draft>) => {
     setD((s) => ({ ...s, ...patch }));
     setSaved(null);
@@ -183,6 +219,10 @@ function Editor({
     personalisation: d.personalisation,
     seoTitle: d.seoTitle.trim() === '' ? null : d.seoTitle.trim(),
     seoDescription: d.seoDescription.trim() === '' ? null : d.seoDescription.trim(),
+    shortDescription: d.shortDescription,
+    brand: d.brand,
+    specs: d.specs.map(({ label, value }) => ({ label, value })),
+    relations: d.relations,
     bundle: d.bundle
       ? {
           occasions: d.bundle.occasions
@@ -225,6 +265,8 @@ function Editor({
           return;
         }
         setD(toDraft(product));
+        setStoredStatus(product.status);
+        setCompleteness(product.completeness);
         setSaved('Saved. The shop shows changes within a minute.');
       })
       .catch((err: unknown) => {
@@ -234,6 +276,24 @@ function Editor({
       })
       .finally(() => {
         setBusy(false);
+      });
+  };
+
+  const duplicate = () => {
+    if (!initial) return;
+    setDuplicating(true);
+    setMessage(null);
+    api
+      .post<{ product: AdminProduct }>(`/admin/products/${initial.id}/duplicate`)
+      .then(({ product }) => {
+        toast(`Copied as a draft: “${product.name}”. Its options have no stock yet.`);
+        router.push(`/admin/products/${product.id}`);
+      })
+      .catch((err: unknown) => {
+        setMessage(apiErrors(err).message ?? 'We couldn’t copy it. Please try again.');
+      })
+      .finally(() => {
+        setDuplicating(false);
       });
   };
 
@@ -256,6 +316,11 @@ function Editor({
               view in shop<span className="sr-only"> (opens in a new tab)</span>
             </Link>
           ) : null}
+          {initial ? (
+            <Button variant="line" size="sm" disabled={duplicating} onClick={duplicate}>
+              {duplicating ? 'copying…' : 'duplicate'}
+            </Button>
+          ) : null}
         </>
       }
     >
@@ -268,6 +333,7 @@ function Editor({
         }}
       >
         <ErrorNote message={message} />
+        {completeness ? <CompletenessPanel completeness={completeness} /> : null}
         <section className="grid gap-4 md:grid-cols-2" aria-label="Details">
           <Input
             id="p-name"
@@ -310,7 +376,32 @@ function Editor({
             onValueChange={(v) => {
               set({ status: v });
             }}
-            options={PRODUCT_STATUSES.map((s) => ({ value: s, label: s }))}
+            options={PRODUCT_STATUSES.map((s) => {
+              const ok = statusAllowed(s);
+              return { value: s, label: ok ? s : `${s} (ask the owner)`, disabled: !ok };
+            })}
+          />
+          <Input
+            id="p-brand"
+            label="brand"
+            hint="Optional. Leave empty if it’s your own make."
+            value={d.brand}
+            maxLength={60}
+            error={errors.brand}
+            onChange={(e) => {
+              set({ brand: e.target.value });
+            }}
+          />
+          <Input
+            id="p-short"
+            label="short description"
+            hint="One line under the name on the product page (up to 240 characters)."
+            maxLength={240}
+            value={d.shortDescription}
+            error={errors.shortDescription}
+            onChange={(e) => {
+              set({ shortDescription: e.target.value });
+            }}
           />
           <Textarea
             id="p-desc"
@@ -507,6 +598,24 @@ function Editor({
           ) : null}
         </section>
 
+        <SpecsField
+          specs={d.specs}
+          errors={errors}
+          onChange={(specs) => {
+            set({ specs });
+          }}
+        />
+
+        <RelationsField
+          value={d.relations}
+          names={d.relationNames}
+          selfId={initial?.id ?? null}
+          errors={errors}
+          onChange={(relations, relationNames) => {
+            set({ relations, relationNames });
+          }}
+        />
+
         <section
           aria-labelledby="seo-title"
           className="flex flex-col gap-3 rounded-[18px] border border-line p-4"
@@ -658,7 +767,7 @@ function Editor({
           <Button type="submit" variant="dark" disabled={busy}>
             {busy ? 'saving…' : initial ? 'save changes' : 'create product'}
           </Button>
-          {initial ? (
+          {initial && canRemove ? (
             <Button
               type="button"
               variant="line"
@@ -683,6 +792,7 @@ function Editor({
         onArchived={(product) => {
           setRemoving(false);
           setD(toDraft(product));
+          setStoredStatus(product.status);
           setSaved('Archived: it’s no longer in the shop. Orders keep their history.');
         }}
         onDeleted={() => {

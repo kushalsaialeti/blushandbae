@@ -1,4 +1,4 @@
-import type { ProductDetail } from '@bb/shared';
+import { mediaBaseUrl, type ProductDetail } from '@bb/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -10,10 +10,26 @@ import { breadcrumbLd, JsonLd } from '@/components/seo/JsonLd';
 import { apiGetOrNull, getStorefrontSettings } from '@/lib/server';
 import { absoluteUrl } from '@/lib/site';
 
-async function load(slug: string) {
-  return apiGetOrNull<{ product: ProductDetail }>(`/catalog/products/${encodeURIComponent(slug)}`, {
-    tags: [`product:${slug}`],
-  });
+/** Fields added in Phase 4: a response cached before then lacks them. */
+type CachedDetail = Omit<ProductDetail, 'shortDescription' | 'brand' | 'specs' | 'imageAlts'> &
+  Partial<Pick<ProductDetail, 'shortDescription' | 'brand' | 'specs' | 'imageAlts'>>;
+
+async function load(slug: string): Promise<{ product: ProductDetail } | null> {
+  const data = await apiGetOrNull<{ product: CachedDetail }>(
+    `/catalog/products/${encodeURIComponent(slug)}`,
+    { tags: [`product:${slug}`] },
+  );
+  if (!data) return null;
+  const p = data.product;
+  return {
+    product: {
+      ...p,
+      shortDescription: p.shortDescription ?? '',
+      brand: p.brand ?? null,
+      specs: p.specs ?? [],
+      imageAlts: p.imageAlts ?? [],
+    },
+  };
 }
 
 export async function generateMetadata(props: PageProps<'/products/[slug]'>): Promise<Metadata> {
@@ -21,7 +37,9 @@ export async function generateMetadata(props: PageProps<'/products/[slug]'>): Pr
   const data = await load(slug);
   if (!data) return {};
   const p = data.product;
-  const image = p.images[0];
+  const first = p.images[0];
+  // Share previews and search engines get the plain link (no #fp= focal point).
+  const image = first ? mediaBaseUrl(first) : undefined;
   return {
     // The admin's search title is used as written (no " · blush & bae" suffix added).
     title: p.seoTitle ? { absolute: p.seoTitle } : p.name.toLowerCase(),
@@ -44,7 +62,7 @@ function productLd(p: ProductDetail): Record<string, unknown> {
     '@type': 'Product',
     name: p.name,
     description: p.description || undefined,
-    image: p.images.length ? p.images : undefined,
+    image: p.images.length ? p.images.map(mediaBaseUrl) : undefined,
     url,
     category: p.category.name,
     brand: { '@type': 'Brand', name: 'blush & bae' },

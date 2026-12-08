@@ -1,3 +1,4 @@
+import { mediaBaseUrl } from '@bb/shared';
 import { ImageResponse } from 'next/og';
 import { getContent } from '@/lib/server';
 
@@ -16,7 +17,7 @@ export default async function OpengraphImage() {
       <div style={{ width: '100%', height: '100%', display: 'flex' }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- rendered to a PNG, not a page */}
         <img
-          src={seo.shareImage}
+          src={mediaBaseUrl(seo.shareImage)}
           alt=""
           width={size.width}
           height={size.height}

@@ -181,6 +181,17 @@ describe('admin forms', () => {
     );
   });
 
+  it('refuses publish or archive without the products permission', () => {
+    const base = { name: 'Asha', email: 'asha@example.com', password: 'long-enough-12' };
+    const lone = teamMemberCreateSchema.safeParse({ ...base, permissions: ['products.publish'] });
+    expect(lone.success).toBe(false);
+    expect(lone.error?.issues[0]?.message).toContain('also needs');
+    expect(
+      teamMemberCreateSchema.safeParse({ ...base, permissions: ['products', 'products.publish'] })
+        .success,
+    ).toBe(true);
+  });
+
   it('needs at least 12 characters for an admin password (shoppers need 8)', () => {
     const base = { name: 'Asha', email: 'asha@example.com', permissions: ['orders'] };
     expect(teamMemberCreateSchema.safeParse({ ...base, password: 'elevenchars' }).success).toBe(

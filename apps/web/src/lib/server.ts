@@ -3,6 +3,7 @@
  * 60 s and tagged so the admin can refresh them on save (revalidateTag(tag, 'max'), Phase 7).
  */
 import {
+  CONTENT_STOREFRONT_CACHE_S,
   DEFAULT_CHECKOUT_SETTINGS,
   DEFAULT_CONTENT,
   type SiteContent,
@@ -24,6 +25,8 @@ function apiHeaders(): Record<string, string> {
 }
 
 export const CATALOG_TAG = 'catalog';
+/** One collection's page (its landing sections and products). */
+export const collectionTag = (slug: string) => `collection:${slug}`;
 
 export class ApiError extends Error {
   constructor(
@@ -131,7 +134,8 @@ export const SETTINGS_TAG = 'settings';
 export const getContent = cache(async (): Promise<SiteContent> => {
   try {
     const { content } = await apiGet<{ content: SiteContent }>('/content', {
-      revalidate: 300,
+      // Short, so a scheduled publish shows within a minute even if no refresh reached us.
+      revalidate: CONTENT_STOREFRONT_CACHE_S,
       tags: [CONTENT_TAG],
     });
     return content;

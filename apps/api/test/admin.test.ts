@@ -489,7 +489,7 @@ describe('media uploads', () => {
       });
       expect(sig.signature).toBe(expected);
 
-      // Videos: their own formats, products only.
+      // Videos: their own formats, products and website content only.
       const video = (await c.post('/api/admin/media/sign', { folder: 'products', kind: 'video' }))
         .body as MediaSignature;
       expect(video).toMatchObject({ resourceType: 'video', allowedFormats: 'mp4,mov,webm' });

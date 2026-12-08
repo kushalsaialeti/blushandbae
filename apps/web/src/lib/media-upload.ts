@@ -1,18 +1,21 @@
 /**
- * Admin uploads: check the file, compress photos in the browser, then send it straight to
- * Cloudinary with a signature from the API (the API never sees the bytes).
+ * Admin uploads: check the file, compress photos in the browser, send it straight to Cloudinary
+ * with a signature from the API (the API never sees the bytes), then add it to the media library
+ * (the API checks with Cloudinary that the file is really there).
  */
 import {
   MEDIA_ACCEPT,
   MEDIA_EXTENSIONS,
   MEDIA_LIMITS,
+  type AdminMediaAsset,
+  type MediaFolder,
   type MediaKind,
   type MediaSignature,
 } from '@bb/shared';
-import { api } from './api';
+import { api, ClientApiError } from './api';
 import { compressImage } from './compress-image';
 
-export type MediaFolder = 'products' | 'categories' | 'collections' | 'gift-boxes' | 'content';
+export type { MediaFolder };
 
 const MB = 1024 * 1024;
 const mb = (bytes: number) => `${Math.round(bytes / MB)} MB`;
@@ -39,9 +42,21 @@ export function rejectReason(file: Pick<File, 'name' | 'type' | 'size'>, kind: M
   return null;
 }
 
-/** The `accept` attribute for a file input. */
+/**
+ * The `accept` attribute for a file input. `image/*` first, so phones offer the camera as well as
+ * the gallery; anything we can't use is turned away by rejectReason.
+ */
 export function acceptAttribute(kind: MediaKind): string {
-  return [...MEDIA_ACCEPT[kind], ...MEDIA_EXTENSIONS[kind].map((e) => `.${e}`)].join(',');
+  return [
+    ...(kind === 'image' ? ['image/*'] : []),
+    ...MEDIA_ACCEPT[kind],
+    ...MEDIA_EXTENSIONS[kind].map((e) => `.${e}`),
+  ].join(',');
+}
+
+interface Uploaded {
+  url: string;
+  publicId: string;
 }
 
 export interface UploadProgress {
@@ -54,7 +69,7 @@ function send(
   file: File,
   sig: MediaSignature,
   onProgress: (fraction: number) => void,
-): Promise<string> {
+): Promise<Uploaded> {
   const form = new FormData();
   form.append('file', file);
   form.append('api_key', sig.apiKey);
@@ -81,9 +96,11 @@ function send(
         typeof body === 'object' &&
         body !== null &&
         'secure_url' in body &&
-        typeof body.secure_url === 'string'
+        typeof body.secure_url === 'string' &&
+        'public_id' in body &&
+        typeof body.public_id === 'string'
       ) {
-        resolve(body.secure_url);
+        resolve({ url: body.secure_url, publicId: body.public_id });
         return;
       }
       const detail =
@@ -102,13 +119,20 @@ function send(
   });
 }
 
-/** Compresses (photos), uploads and returns the Cloudinary https link. */
+export interface UploadResult {
+  url: string;
+  /** The library entry, or null if it couldn't be added (the upload itself still worked). */
+  asset: AdminMediaAsset | null;
+  libraryError: string | null;
+}
+
+/** Compresses (photos), uploads, adds the file to the media library and returns its link. */
 export async function uploadMedia(
   file: File,
   kind: MediaKind,
   folder: MediaFolder,
   onProgress: (p: UploadProgress) => void,
-): Promise<string> {
+): Promise<UploadResult> {
   const reason = rejectReason(file, kind);
   if (reason) throw new Error(reason);
   let ready = file;
@@ -122,12 +146,23 @@ export async function uploadMedia(
     }
   }
   onProgress({ phase: 'uploading', fraction: 0 });
-  // Content editors sign through the content area (they may not manage products).
-  const sig = await api.post<MediaSignature>(
-    folder === 'content' ? '/admin/content/media/sign' : '/admin/media/sign',
-    { folder, kind },
-  );
-  return send(ready, sig, (fraction) => {
+  const sig = await api.post<MediaSignature>('/admin/media/sign', { folder, kind });
+  const sent = await send(ready, sig, (fraction) => {
     onProgress({ phase: 'uploading', fraction });
   });
+  try {
+    const r = await api.post<{ asset: AdminMediaAsset }>('/admin/media', {
+      publicId: sent.publicId,
+      kind,
+      name: file.name.slice(0, 200),
+    });
+    return { url: sent.url, asset: r.asset, libraryError: null };
+  } catch (err: unknown) {
+    // The photo is uploaded and usable; the library picks it up once it's used.
+    return {
+      url: sent.url,
+      asset: null,
+      libraryError: err instanceof ClientApiError ? err.message : 'It wasn’t added to the library.',
+    };
+  }
 }

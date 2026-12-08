@@ -12,6 +12,9 @@ export const E2E_WEB_PORT = 3100;
 const webOrigin = `http://localhost:${E2E_WEB_PORT}`;
 const apiOrigin = `http://localhost:${E2E_API_PORT}`;
 
+/** Shared by both e2e servers: the API tells the storefront to refresh after a publish. */
+const internalSecret = 'e2e-internal-secret-000000000000000000000';
+
 const inherited = Object.fromEntries(
   Object.entries(process.env).filter((e): e is [string, string] => e[1] !== undefined),
 );
@@ -37,11 +40,13 @@ const apiEnv: Record<string, string> = {
   SUPER_ADMIN_PASSWORD: '',
   EMAIL_PROVIDER: 'console',
   LOG_LEVEL: 'warn',
+  INTERNAL_API_SECRET: internalSecret,
 };
 
 const webEnv: Record<string, string> = {
   ...inherited,
   API_URL: apiOrigin,
+  INTERNAL_API_SECRET: internalSecret,
   // Locally a second `next dev` needs its own folder; CI serves the normal production build.
   ...(isCI ? {} : { NEXT_DIST_DIR: '.next-e2e' }),
 };
@@ -64,19 +69,19 @@ export default defineConfig({
     {
       name: 'desktop',
       dependencies: ['setup'],
-      testIgnore: /(cod-rules|admin|cms)\.spec\.ts/,
+      testIgnore: /(cod-rules|admin|admin-shell|cms|media|catalogue|preview)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     {
       name: 'mobile',
       dependencies: ['setup'],
-      testIgnore: /(cod-rules|admin|cms)\.spec\.ts/,
+      testIgnore: /(cod-rules|admin|admin-shell|cms|media|catalogue|preview)\.spec\.ts/,
       use: { ...devices['Pixel 7'] },
     },
     {
       // Changes store-wide settings and the admin team, so it runs alone, after everything else.
       name: 'serial',
-      testMatch: /(cod-rules|admin|cms)\.spec\.ts/,
+      testMatch: /(cod-rules|admin|admin-shell|cms|media|catalogue|preview)\.spec\.ts/,
       dependencies: ['desktop', 'mobile'],
       fullyParallel: false,
       workers: 1,

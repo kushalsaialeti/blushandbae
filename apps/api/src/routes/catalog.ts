@@ -7,6 +7,7 @@ import {
   searchSuggestQuerySchema,
   shippingFor,
   slugSchema,
+  testimonialsQuerySchema,
   type DeliveryCheckResponse,
 } from '@bb/shared';
 import { Router } from 'express';
@@ -15,6 +16,7 @@ import { notFound, parse, publicCache } from '../lib/http';
 import { limiter } from '../lib/rate-limit';
 import { getCodProfile } from '../services/customers';
 import { deliveryWindow } from '../services/delivery';
+import { testimonials } from '../services/reviews';
 import { storefrontSettings } from '../services/storefront';
 import type { RouteContext } from './context';
 
@@ -40,6 +42,11 @@ export function catalogRouter(ctx: RouteContext): Router {
 
   r.get('/settings', publicCache(30), async (_req, res) => {
     res.json(await storefrontSettings(ctx.db, ctx.settings, ctx.now()));
+  });
+
+  r.get('/testimonials', publicCache(), async (req, res) => {
+    const q = parse(testimonialsQuerySchema, req.query);
+    res.json({ testimonials: await testimonials(ctx.db, q.minRating, q.limit) });
   });
 
   r.get('/home', publicCache(), async (_req, res) => {

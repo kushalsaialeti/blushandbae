@@ -4,11 +4,16 @@ import {
   ORDER_STATUSES,
   ORDER_TRANSITIONS,
   PERMISSIONS,
+  PERMISSION_LABELS,
+  ROLE_PRESETS,
   canTransition,
   checkTransition,
   formatOrderNumber,
   hasPermission,
   isTerminalStatus,
+  missingBasePermission,
+  presetFor,
+  productStatusPermissions,
   restocksOn,
   type OrderStatus,
   type StaffPrincipal,
@@ -86,6 +91,48 @@ describe('permissions', () => {
     expect(
       hasPermission({ role: 'customer', status: 'active', permissions: ['orders'] }, 'orders'),
     ).toBe(false);
+  });
+});
+
+describe('finer permissions and presets', () => {
+  it('labels every permission', () => {
+    for (const p of PERMISSIONS) expect(PERMISSION_LABELS[p].length).toBeGreaterThan(0);
+  });
+
+  it('needs products before products.publish or products.archive', () => {
+    expect(missingBasePermission(['products.publish'])).toEqual({
+      permission: 'products.publish',
+      needs: 'products',
+    });
+    expect(missingBasePermission(['products', 'products.archive'])).toBeNull();
+    expect(missingBasePermission(['orders'])).toBeNull();
+  });
+
+  it('has valid, distinct presets and recognises them in any order', () => {
+    const keys = new Set<string>();
+    for (const r of ROLE_PRESETS) {
+      expect(missingBasePermission(r.permissions)).toBeNull();
+      const key = [...r.permissions].sort().join(',');
+      expect(keys.has(key), r.id).toBe(false);
+      keys.add(key);
+      expect(presetFor([...r.permissions].reverse())?.id).toBe(r.id);
+    }
+    expect(presetFor(['orders', 'coupons'])).toBeNull();
+  });
+
+  it('works out what a product status change needs', () => {
+    expect(productStatusPermissions(null, 'draft')).toEqual([]);
+    expect(productStatusPermissions(null, 'active')).toEqual(['products.publish']);
+    expect(productStatusPermissions(null, 'archived')).toEqual(['products.archive']);
+    expect(productStatusPermissions('draft', 'active')).toEqual(['products.publish']);
+    expect(productStatusPermissions('active', 'active')).toEqual([]);
+    expect(productStatusPermissions('active', 'draft')).toEqual([]);
+    expect(productStatusPermissions('active', 'archived')).toEqual(['products.archive']);
+    expect(productStatusPermissions('archived', 'draft')).toEqual(['products.archive']);
+    expect(productStatusPermissions('archived', 'active')).toEqual([
+      'products.publish',
+      'products.archive',
+    ]);
   });
 });
 

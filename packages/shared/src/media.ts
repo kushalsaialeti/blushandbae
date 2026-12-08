@@ -57,3 +57,78 @@ export function isCloudinaryVideoUrl(url: string): boolean {
     return false;
   }
 }
+
+// ---------- media library ----------
+
+/** Where an upload is filed (a Cloudinary folder under blushandbae/). */
+export const MEDIA_FOLDERS = [
+  'products',
+  'categories',
+  'collections',
+  'gift-boxes',
+  'content',
+  'library',
+] as const;
+export type MediaFolder = (typeof MEDIA_FOLDERS)[number];
+
+export const MEDIA_FOLDER_LABELS: Readonly<Record<MediaFolder, string>> = {
+  products: 'products',
+  categories: 'categories',
+  collections: 'collections',
+  'gift-boxes': 'gift boxes',
+  content: 'website content',
+  library: 'library',
+};
+
+/** The permission an upload into each folder needs ('library': products or content). */
+export const MEDIA_FOLDER_NEEDS: Readonly<Record<MediaFolder, 'products' | 'content' | null>> = {
+  products: 'products',
+  categories: 'products',
+  collections: 'products',
+  'gift-boxes': 'products',
+  content: 'content',
+  library: null,
+};
+
+export const isMediaFolder = (v: string): v is MediaFolder =>
+  (MEDIA_FOLDERS as readonly string[]).includes(v);
+
+/**
+ * The part of a photo kept in view when it's cropped (object-fit: cover), as percentages from
+ * the left and top. It travels with the link as `#fp=x,y`, so every place that shows the photo
+ * crops it the same way without looking anything up.
+ */
+export interface FocalPoint {
+  x: number;
+  y: number;
+}
+
+const FOCAL = /#fp=(\d{1,3}),(\d{1,3})$/;
+
+/** The link without its `#…` part: the same file whatever its focal point. */
+export function mediaBaseUrl(url: string): string {
+  const i = url.indexOf('#');
+  return i === -1 ? url : url.slice(0, i);
+}
+
+export function focalPointOf(url: string): FocalPoint | null {
+  const m = FOCAL.exec(url);
+  if (!m) return null;
+  const x = Number(m[1]);
+  const y = Number(m[2]);
+  return x <= 100 && y <= 100 ? { x, y } : null;
+}
+
+/** The link with this focal point (none, or the centre, = the plain link). */
+export function withFocalPoint(url: string, focal: FocalPoint | null): string {
+  const base = mediaBaseUrl(url);
+  if (!focal || (focal.x === 50 && focal.y === 50)) return base;
+  const clamp = (n: number) => Math.min(100, Math.max(0, Math.round(n)));
+  return `${base}#fp=${String(clamp(focal.x))},${String(clamp(focal.y))}`;
+}
+
+/** CSS object-position for a link (undefined when it has no focal point). */
+export function focalPosition(url: string): string | undefined {
+  const f = focalPointOf(url);
+  return f ? `${String(f.x)}% ${String(f.y)}%` : undefined;
+}

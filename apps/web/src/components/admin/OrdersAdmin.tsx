@@ -50,7 +50,7 @@ export function OrdersAdmin() {
 
   return (
     <AdminPage title="orders">
-      <div className="grid gap-3 md:grid-cols-[2fr_1fr_1fr_1fr] md:items-end">
+      <div className="grid gap-3 md:grid-cols-2 md:items-end xl:grid-cols-[2fr_1fr_1fr_1fr]">
         <form
           role="search"
           onSubmit={(e) => {

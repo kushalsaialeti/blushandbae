@@ -2,6 +2,8 @@
  * Catalogue response shapes shared by the API (producer) and the web app (consumer).
  * All money is integer paise.
  */
+import type { SectionInstance } from './sections';
+import type { CategoryIcon, ProductSpec } from './catalog-admin';
 import type { CodReason } from './pricing';
 import type { Paise } from './money';
 import type { PersonalisationFont } from './domain';
@@ -17,8 +19,12 @@ export interface CategorySummary {
   slug: string;
   name: string;
   heroImage: string | null;
-  /** Active products in the category. */
+  /** Active products in the category (and its sub-categories, for a top-level one). */
   productCount: number;
+  /** The top-level category this one sits under; null = top level. */
+  parentId: string | null;
+  icon: CategoryIcon | null;
+  description: string;
 }
 
 export interface CollectionSummary {
@@ -70,7 +76,13 @@ export interface VariantDetail {
 
 export interface ProductDetail extends ProductSummary {
   description: string;
+  shortDescription: string;
   details: string;
+  /** Set only for products made by another brand. */
+  brand: string | null;
+  specs: ProductSpec[];
+  /** Each photo's description from the media library ('' = none), in photo order. */
+  imageAlts: string[];
   category: { slug: string; name: string };
   personalisation: PersonalisationConfig | null;
   isBoxEligible: boolean;
@@ -93,6 +105,8 @@ export interface Paged<T> {
 
 export interface CollectionDetail extends CollectionSummary {
   products: ProductSummary[];
+  /** Sections between the heading and the products (visible ones only). */
+  landing: SectionInstance[];
 }
 
 export interface HomeData {
@@ -176,4 +190,14 @@ export interface StorefrontSettings {
   onlinePaymentsEnabled: boolean;
   /** The active first-order coupon (e.g. HELLOBAE), if there is one. */
   welcomeOffer: { code: string; discount: Paise } | null;
+}
+
+/** An approved review shown as a testimonial on a page section (first name only). */
+export interface Testimonial {
+  id: string;
+  rating: number;
+  title: string;
+  body: string;
+  author: string;
+  product: { name: string; slug: string };
 }

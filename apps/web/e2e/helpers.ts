@@ -102,7 +102,7 @@ export async function openSummary(page: Page) {
   if (await toggle.isVisible()) await toggle.click();
 }
 
-/** A team member with the products permission, created by the /reset test hook. */
+/** A team member with the reviews permission, created by the /reset test hook. */
 export const E2E_ADMIN = { email: 'team@e2e.test', password: 'e2e-team-password-123' };
 
 export function uniqueEmail(tag: string): string {

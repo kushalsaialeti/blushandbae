@@ -1,4 +1,4 @@
-import type { HomeContent, StoreContent } from '@bb/shared';
+import type { SectionProps, StoreContent } from '@bb/shared';
 import Image from '@/components/ui/Image';
 import { Placeholder, type PlaceholderTone } from '@/components/brand/Placeholder';
 import { SectionHeading } from './SectionHeading';
@@ -25,7 +25,7 @@ export function InstagramStrip({
   content,
   store,
 }: {
-  content: HomeContent['instagram'];
+  content: SectionProps<'instagram'>;
   store: StoreContent;
 }) {
   const ig = { handle: store.instagramHandle, url: store.instagramUrl };

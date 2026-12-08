@@ -1,5 +1,5 @@
 import type { NextConfig } from 'next';
-import { securityHeaders } from './src/lib/security-headers';
+import { previewHeaders, securityHeaders } from './src/lib/security-headers';
 
 // Rewrites are baked in at build time, so a deployed build must know the real API URL.
 if (process.env.VERCEL && !process.env.API_URL) {
@@ -29,16 +29,17 @@ const config: NextConfig = {
       },
     ],
   },
-  headers: () =>
-    Promise.resolve([
-      {
-        source: '/:path*',
-        headers: securityHeaders({
-          dev: process.env.NODE_ENV !== 'production',
-          analytics: Boolean(process.env.NEXT_PUBLIC_GA_ID),
-        }),
-      },
-    ]),
+  headers: () => {
+    const options = {
+      dev: process.env.NODE_ENV !== 'production',
+      analytics: Boolean(process.env.NEXT_PUBLIC_GA_ID),
+    };
+    return Promise.resolve([
+      { source: '/:path*', headers: securityHeaders(options) },
+      // Later rules win for the same header: only the draft preview may be framed (same origin).
+      { source: '/api/admin/preview/:path*', headers: previewHeaders(options) },
+    ]);
+  },
   // The browser talks only to Next.js; /api/* is proxied so auth cookies stay first-party.
   rewrites: () => Promise.resolve([{ source: '/api/:path*', destination: `${apiUrl}/api/:path*` }]),
 };

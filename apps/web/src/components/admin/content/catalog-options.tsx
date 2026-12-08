@@ -68,7 +68,11 @@ export function ProductSlugsField({
 
   const error = d.error(path);
   return (
-    <fieldset id={fieldId(path)} tabIndex={-1} className="m-0 flex flex-col gap-2 border-0 p-0">
+    <fieldset
+      id={fieldId(d.full(path))}
+      tabIndex={-1}
+      className="m-0 flex flex-col gap-2 border-0 p-0"
+    >
       <legend className="field-label p-0">{label}</legend>
       {slugs.length ? (
         <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
@@ -102,7 +106,7 @@ export function ProductSlugsField({
       {slugs.length < max ? (
         <>
           <Input
-            id={`${fieldId(path)}-search`}
+            id={`${fieldId(d.full(path))}-search`}
             label="find a product"
             value={q}
             onChange={(e) => {

@@ -12,9 +12,11 @@ import type {
   OrderConfirmationMessage,
   PasswordResetMessage,
 } from '../src/services/notify';
+import type { MediaLookup } from '../src/services/media';
 import type { PaymentProvider } from '../src/services/payments';
 import type { PincodeLookup } from '../src/services/pincode';
 import { createSettingsService, type SettingsService } from '../src/services/settings';
+import type { StorefrontRefresher } from '../src/services/storefront-refresh';
 import { settings as settingsTable } from '../src/db/schema';
 import { DEFAULT_CHECKOUT_SETTINGS, type CheckoutSettings } from '@bb/shared';
 import { eq } from 'drizzle-orm';
@@ -53,6 +55,7 @@ export const RELAXED_LIMITS: RateLimits = {
   loginEmail: { windowMs: 60_000, limit: 10_000 },
   adminLoginEmail: { windowMs: 60_000, limit: 10_000 },
   forgotEmail: { windowMs: 60_000, limit: 10_000 },
+  media: { windowMs: 60_000, limit: 10_000 },
 };
 
 export interface TestApi {
@@ -78,6 +81,9 @@ export async function createTestApi(
     pincode?: PincodeLookup;
     now?: () => Date;
     env?: Record<string, string | undefined>;
+    mediaLookup?: MediaLookup;
+    /** Default: a storefront that always refreshes (no network in tests). */
+    storefront?: StorefrontRefresher;
   } = {},
 ): Promise<TestApi> {
   const env = testEnv(options.env);
@@ -109,6 +115,8 @@ export async function createTestApi(
     ...(options.payments ? { payments: options.payments } : {}),
     ...(options.pincode ? { pincode: options.pincode } : {}),
     ...(options.now ? { now: options.now } : {}),
+    ...(options.mediaLookup ? { mediaLookup: options.mediaLookup } : {}),
+    storefront: options.storefront ?? { refreshContent: () => Promise.resolve({ ok: true }) },
   });
   const setCheckout = async (patch: Partial<CheckoutSettings>) => {
     await database.db

@@ -4,6 +4,7 @@ import type { Env } from '../env';
 import type { RateLimits } from '../lib/rate-limit';
 import type { CatalogService } from '../services/catalog';
 import type { ContentService } from '../services/content';
+import type { MediaLookup } from '../services/media';
 import type { Notifier } from '../services/notify';
 import type { PaymentProvider } from '../services/payments';
 import type { PincodeLookup } from '../services/pincode';
@@ -19,6 +20,8 @@ export interface RouteContext {
   settings: SettingsService;
   catalog: CatalogService;
   content: ContentService;
+  /** Looks an upload up on Cloudinary (tests pass a fake). */
+  mediaLookup: MediaLookup;
   payments: PaymentProvider;
   pincode: PincodeLookup;
   now: () => Date;

@@ -4,7 +4,10 @@ import { sweepSessions } from './lib/auth';
 import { loadEnvOrExit } from './lib/load-env';
 import { createLogger } from './lib/logger';
 import { E2E_RATE_LIMITS, sweepRateLimits } from './lib/rate-limit';
+import { createContentService } from './services/content';
+import { sweepContent } from './services/content-sweep';
 import { expireOrders } from './services/orders';
+import { createStorefrontRefresher } from './services/storefront-refresh';
 
 async function main(): Promise<void> {
   const env = loadEnvOrExit();
@@ -21,10 +24,15 @@ async function main(): Promise<void> {
   // deploy step (`pnpm db:migrate`), never implicitly.
   if (database.kind === 'pglite') await database.migrate();
 
+  // Shared with the scheduled-publish sweep below (one cache, one refresher).
+  const content = createContentService(database.db, {
+    refresher: createStorefrontRefresher(env),
+  });
   const app = createApp({
     env,
     logger,
     db: database.db,
+    content,
     ...(env.E2E_TEST_HOOKS ? { rateLimits: E2E_RATE_LIMITS } : {}),
   });
   const server = app.listen(env.PORT, () => {
@@ -47,6 +55,18 @@ async function main(): Promise<void> {
   }, 60_000);
   sweeper.unref();
 
+  // Content studio: every 60 s (and once at start, e.g. after a sleeping host wakes up), publish
+  // what's scheduled and retry storefront refreshes that failed. Due rows are claimed with
+  // SKIP LOCKED, so several API instances never publish one twice.
+  const runSchedules = () => {
+    sweepContent(content, database.db, logger).catch((err: unknown) => {
+      logger.error({ err }, 'scheduled content sweep failed');
+    });
+  };
+  runSchedules();
+  const scheduler = setInterval(runSchedules, 60_000);
+  scheduler.unref();
+
   // Every 10 minutes: drop ended sessions and rate-limit windows.
   const housekeeping = setInterval(() => {
     const now = new Date();
@@ -61,6 +81,7 @@ async function main(): Promise<void> {
   const shutdown = (signal: string): void => {
     logger.info({ signal }, 'shutting down');
     clearInterval(sweeper);
+    clearInterval(scheduler);
     clearInterval(housekeeping);
     server.close(() => {
       void database.close().finally(() => process.exit(0));

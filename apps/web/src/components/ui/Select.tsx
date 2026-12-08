@@ -8,6 +8,8 @@ import { cn } from '@/lib/cn';
 export interface SelectOption<V extends string> {
   value: V;
   label: string;
+  /** Shown but not pickable (e.g. a status this admin isn't allowed to set). */
+  disabled?: boolean;
 }
 
 export interface SelectProps<V extends string> {
@@ -76,7 +78,8 @@ export function Select<V extends string>({
                 <RadixSelect.Item
                   key={o.value}
                   value={o.value}
-                  className="flex cursor-pointer items-center justify-between gap-3 rounded-[10px] px-3 py-2.5 text-[14px] text-ink outline-none select-none data-[highlighted]:bg-blush data-[state=checked]:bg-blush"
+                  disabled={o.disabled ?? false}
+                  className="flex cursor-pointer items-center justify-between gap-3 rounded-[10px] px-3 py-2.5 text-[14px] text-ink outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:text-cocoa-700 data-[highlighted]:bg-blush data-[state=checked]:bg-blush"
                 >
                   <RadixSelect.ItemText>{o.label}</RadixSelect.ItemText>
                   <RadixSelect.ItemIndicator>

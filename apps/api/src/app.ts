@@ -16,6 +16,7 @@ import { adminAuthRouter } from './routes/admin-auth';
 import { adminReviewsRouter } from './routes/admin-reviews';
 import { adminCatalogRouter } from './routes/admin/catalog';
 import { adminContentRouter } from './routes/admin/content';
+import { adminMediaRouter } from './routes/admin/media';
 import {
   adminAuditRouter,
   adminCouponsRouter,
@@ -40,7 +41,10 @@ import { createNotifier, type Notifier } from './services/notify';
 import { createPaymentProvider, type PaymentProvider } from './services/payments';
 import { createPincodeLookup, type PincodeLookup } from './services/pincode';
 import { createContentService, type ContentService } from './services/content';
+import { createCloudinaryLookup, type MediaLookup } from './services/media';
 import { createSettingsService, type SettingsService } from './services/settings';
+import { createStorefrontRefresher, type StorefrontRefresher } from './services/storefront-refresh';
+import { internalRouter } from './routes/internal';
 
 export type { ApiErrorBody } from './lib/http';
 
@@ -52,6 +56,9 @@ export interface AppDeps {
   notifier?: Notifier;
   settings?: SettingsService;
   content?: ContentService;
+  mediaLookup?: MediaLookup;
+  /** Tells the storefront to drop its cached content after a publish (tests pass a fake). */
+  storefront?: StorefrontRefresher;
   payments?: PaymentProvider;
   pincode?: PincodeLookup;
   now?: () => Date;
@@ -61,6 +68,7 @@ export interface AppDeps {
 const CSRF_EXEMPT = ['/api/payments/webhook'];
 
 export function createApp(deps: AppDeps): Express {
+  const now = deps.now ?? (() => new Date());
   const ctx: RouteContext = {
     env: deps.env,
     logger: deps.logger,
@@ -68,11 +76,17 @@ export function createApp(deps: AppDeps): Express {
     rateLimits: deps.rateLimits ?? DEFAULT_RATE_LIMITS,
     notifier: deps.notifier ?? createNotifier(deps.env, deps.logger),
     settings: deps.settings ?? createSettingsService(deps.db),
-    catalog: createCatalogService(deps.db),
-    content: deps.content ?? createContentService(deps.db),
+    catalog: createCatalogService(deps.db, now),
+    content:
+      deps.content ??
+      createContentService(deps.db, {
+        now,
+        refresher: deps.storefront ?? createStorefrontRefresher(deps.env),
+      }),
+    mediaLookup: deps.mediaLookup ?? createCloudinaryLookup(deps.env),
     payments: deps.payments ?? createPaymentProvider(deps.env),
     pincode: deps.pincode ?? createPincodeLookup(deps.env.PINCODE_LOOKUP_URL),
-    now: deps.now ?? (() => new Date()),
+    now,
   };
 
   const app = express();
@@ -88,6 +102,8 @@ export function createApp(deps: AppDeps): Express {
   app.use('/api/payments/webhook', express.raw({ type: '*/*', limit: '1mb' }));
   // Policy pages can be long; only the content editor gets the larger limit.
   app.use('/api/admin/content', express.json({ limit: '1mb' }));
+  // Product CSV imports carry the file's text (2 MB, plus JSON quoting).
+  app.use('/api/admin/products/import', express.json({ limit: '3mb' }));
   app.use(express.json({ limit: '100kb' }));
   app.use(csrfGuard(CSRF_EXEMPT));
 
@@ -106,6 +122,7 @@ export function createApp(deps: AppDeps): Express {
   api.use('/admin/team', adminTeamRouter(ctx));
   api.use('/admin/audit', adminAuditRouter(ctx));
   api.use('/admin/content', adminContentRouter(ctx));
+  api.use('/admin/media', adminMediaRouter(ctx));
   // products, categories, collections, gift-boxes, gift-wraps, media (products permission)
   api.use('/admin', adminCatalogRouter(ctx));
   api.use('/me', accountRouter(ctx));
@@ -117,6 +134,7 @@ export function createApp(deps: AppDeps): Express {
   api.use('/checkout', checkoutRouter(ctx));
   api.use('/orders', ordersRouter(ctx));
   api.use('/payments', paymentsRouter(ctx));
+  api.use('/internal', internalRouter(ctx));
   if (deps.env.E2E_TEST_HOOKS) api.use('/test-hooks', testHooksRouter(ctx));
   app.use('/api', api);
 

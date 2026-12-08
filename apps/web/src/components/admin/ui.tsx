@@ -94,23 +94,26 @@ export function Empty({ children }: { children: ReactNode }) {
   );
 }
 
-/** A plain, readable table that scrolls sideways on small screens. */
+/**
+ * A plain, readable table that scrolls sideways on small screens. `relative` keeps visually
+ * hidden labels (absolutely positioned) inside the scroll box, so they can't widen the page.
+ */
 export function Table({
   label,
   head,
   children,
 }: {
   label: string;
-  head: string[];
+  head: ReactNode[];
   children: ReactNode;
 }) {
   return (
-    <div className="overflow-x-auto rounded-[18px] border border-line">
+    <div className="relative overflow-x-auto rounded-[18px] border border-line">
       <table className="w-full border-collapse text-left text-[14px]" aria-label={label}>
         <thead className="bg-blush text-[12px] tracking-[0.08em] text-cocoa-700 uppercase">
           <tr>
-            {head.map((h) => (
-              <th key={h} scope="col" className="px-4 py-3 font-medium whitespace-nowrap">
+            {head.map((h, i) => (
+              <th key={i} scope="col" className="px-4 py-3 font-medium whitespace-nowrap">
                 {h}
               </th>
             ))}

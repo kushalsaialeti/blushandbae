@@ -1,4 +1,4 @@
-import type { HomeContent, StoreContent } from '@bb/shared';
+import type { SectionProps, StoreContent } from '@bb/shared';
 import Image from '@/components/ui/Image';
 import Link from 'next/link';
 import { Placeholder } from '@/components/brand/Placeholder';
@@ -13,7 +13,7 @@ export function Customisation({
   content,
   store,
 }: {
-  content: HomeContent['customisation'];
+  content: SectionProps<'customisation'>;
   store: StoreContent;
 }) {
   const wa = whatsappUrl(store);

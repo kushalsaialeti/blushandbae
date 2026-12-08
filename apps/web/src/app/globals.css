@@ -147,6 +147,24 @@
   .on-tint .script {
     color: var(--color-cocoa);
   }
+  /* Draft preview: the section open in the page builder. */
+  [data-preview-selected] {
+    outline: 2px dashed var(--color-ink);
+    outline-offset: 4px;
+    scroll-margin-top: 120px;
+  }
+  /* Deep rose section band (owner-approved AA pair): paper text, script words in paper. */
+  .band-deep {
+    background: var(--color-deeprose-band);
+    color: var(--color-paper);
+  }
+  .band-deep .h2,
+  .band-deep .script,
+  .band-deep .eyebrow,
+  .band-deep .muted,
+  .band-deep a:not(.btn) {
+    color: var(--color-paper);
+  }
   .hand {
     font-family: var(--font-hand);
     font-weight: 500;

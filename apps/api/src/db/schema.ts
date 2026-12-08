@@ -16,9 +16,21 @@ import {
   type Permission,
   type PersonalisationConfig,
   type PersonalisationFont,
+  type CategoryIcon,
+  type CollectionKind,
+  type CollectionRules,
+  type MediaFolder,
+  type MediaKind,
+  type ProductRelationKind,
+  type ProductSpec,
+  type RefreshState,
+  type ReviewState,
+  type RevisionSource,
+  type ScheduleStatus,
 } from '@bb/shared';
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   boolean,
   check,
   customType,
@@ -178,8 +190,18 @@ export const categories = pgTable(
     sort: integer('sort').notNull().default(0),
     isVisible: boolean('is_visible').notNull().default(true),
     heroImage: text('hero_image'),
+    /** The top-level category this one sits under (one level deep; checked by the API). */
+    parentId: uuid('parent_id').references((): AnyPgColumn => categories.id, {
+      onDelete: 'restrict',
+    }),
+    icon: text('icon').$type<CategoryIcon>(),
+    description: text('description').notNull().default(''),
   },
-  (t) => [uniqueIndex('categories_slug_unique').on(t.slug)],
+  (t) => [
+    uniqueIndex('categories_slug_unique').on(t.slug),
+    index('categories_parent_idx').on(t.parentId),
+    check('categories_not_own_parent', sql`${t.parentId} is null or ${t.parentId} <> ${t.id}`),
+  ],
 );
 
 export const collections = pgTable(
@@ -192,8 +214,23 @@ export const collections = pgTable(
     heroImage: text('hero_image'),
     sort: integer('sort').notNull().default(0),
     isVisible: boolean('is_visible').notNull().default(true),
+    /** manual = collection_products in order; rule = whatever `rules` match. */
+    kind: text('kind').$type<CollectionKind>().notNull().default('manual'),
+    rules: jsonb('rules').$type<CollectionRules | null>(),
+    /** Shown only from / until these times (null = no limit), checked on every read. */
+    startsAt: timestamp('starts_at', { withTimezone: true }),
+    endsAt: timestamp('ends_at', { withTimezone: true }),
+    /** Landing page sections (the same registry as the home page); read with readLanding. */
+    landing: jsonb('landing').$type<unknown>().notNull().default({ sections: [] }),
   },
-  (t) => [uniqueIndex('collections_slug_unique').on(t.slug)],
+  (t) => [
+    uniqueIndex('collections_slug_unique').on(t.slug),
+    check('collections_kind_valid', sql`${t.kind} in ('manual', 'rule')`),
+    check(
+      'collections_window_valid',
+      sql`${t.startsAt} is null or ${t.endsAt} is null or ${t.endsAt} > ${t.startsAt}`,
+    ),
+  ],
 );
 
 export const products = pgTable(
@@ -203,7 +240,10 @@ export const products = pgTable(
     name: text('name').notNull(),
     slug: text('slug').notNull(),
     description: text('description').notNull().default(''),
+    shortDescription: text('short_description').notNull().default(''),
     details: text('details').notNull().default(''),
+    brand: text('brand'),
+    specs: jsonb('specs').$type<ProductSpec[]>().notNull().default([]),
     categoryId: uuid('category_id')
       .notNull()
       .references(() => categories.id, { onDelete: 'restrict' }),
@@ -237,9 +277,12 @@ export const products = pgTable(
       sql`to_tsvector('simple', search_text)`,
     ),
     createdAt: createdAt(),
+    /** Every admin write sets it (the list sorts by it). */
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex('products_slug_unique').on(t.slug),
+    index('products_updated_idx').on(t.updatedAt),
     index('products_category_idx').on(t.categoryId),
     index('products_status_idx').on(t.status),
     index('products_search_idx').using('gin', t.searchVector),
@@ -285,6 +328,27 @@ export const collectionProducts = pgTable(
     sort: integer('sort').notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.collectionId, t.productId] })],
+);
+
+/** Hand-picked products for a product page's slots; none = the shop picks automatically. */
+export const productRelations = pgTable(
+  'product_relations',
+  {
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    relatedId: uuid('related_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<ProductRelationKind>().notNull(),
+    sort: integer('sort').notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.productId, t.kind, t.relatedId] }),
+    index('product_relations_related_idx').on(t.relatedId),
+    check('product_relations_kind_valid', sql`${t.kind} in ('related', 'complete_set')`),
+    check('product_relations_not_self', sql`${t.productId} <> ${t.relatedId}`),
+  ],
 );
 
 export const wishlistItems = pgTable(
@@ -566,26 +630,176 @@ export const newsletterSignups = pgTable(
   (t) => [uniqueIndex('newsletter_phone_unique').on(t.phone)],
 );
 
-// ---------- website content (CMS) ----------
+// ---------- website content (content studio) ----------
 
-/** One row per content block (packages/shared/src/content.ts); a missing row = the defaults. */
-export const siteContent = pgTable('site_content', {
-  key: text('key').primaryKey(),
-  data: jsonb('data').$type<unknown>().notNull(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
-});
-
-/** Every saved version of a block, so a change can be undone (the newest 20 are kept). */
-export const siteContentVersions = pgTable(
-  'site_content_versions',
+/**
+ * Content studio documents: one per editable block. The draft is the working copy (never served
+ * publicly); `published_revision_id` points at what the shop shows. `draft_rev` goes up on every
+ * draft write, and a write must name the revision it started from (no lost updates).
+ */
+export const cmsDocuments = pgTable(
+  'cms_documents',
   {
     id: id(),
     key: text('key').notNull(),
-    data: jsonb('data').$type<unknown>().notNull(),
-    actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
-    actorEmail: text('actor_email'),
+    schemaVersion: integer('schema_version').notNull(),
+    draft: jsonb('draft').$type<unknown>().notNull(),
+    draftRev: integer('draft_rev').notNull().default(1),
+    draftUpdatedAt: timestamp('draft_updated_at', { withTimezone: true }).notNull().defaultNow(),
+    draftUpdatedBy: uuid('draft_updated_by').references(() => users.id, { onDelete: 'set null' }),
+    draftUpdatedByEmail: text('draft_updated_by_email'),
+    publishedRevisionId: uuid('published_revision_id').references(
+      (): AnyPgColumn => cmsRevisions.id,
+      { onDelete: 'restrict' },
+    ),
+    /** An open review request on the draft, or the answer to one (Phase 7). */
+    reviewState: text('review_state').$type<ReviewState>(),
+    reviewNote: text('review_note').notNull().default(''),
+    reviewAt: timestamp('review_at', { withTimezone: true }),
+    reviewBy: uuid('review_by').references(() => users.id, { onDelete: 'set null' }),
+    reviewByEmail: text('review_by_email'),
+    /** The storefront refresh after the last publish: pending, done or failed (with why). */
+    refreshState: text('refresh_state').$type<RefreshState>(),
+    refreshError: text('refresh_error'),
+    refreshAt: timestamp('refresh_at', { withTimezone: true }),
+    refreshAttempts: integer('refresh_attempts').notNull().default(0),
     createdAt: createdAt(),
   },
-  (t) => [index('site_content_versions_key_idx').on(t.key, t.createdAt)],
+  (t) => [
+    uniqueIndex('cms_documents_key_unique').on(t.key),
+    check('cms_documents_draft_rev_positive', sql`${t.draftRev} >= 1`),
+    check(
+      'cms_documents_review_state_valid',
+      sql`${t.reviewState} is null or ${t.reviewState} in ('in_review', 'changes_requested')`,
+    ),
+    check(
+      'cms_documents_refresh_state_valid',
+      sql`${t.refreshState} is null or ${t.refreshState} in ('pending', 'done', 'failed')`,
+    ),
+  ],
+);
+
+/** Immutable published revisions, numbered per document from 1. Never updated or deleted. */
+export const cmsRevisions = pgTable(
+  'cms_revisions',
+  {
+    id: id(),
+    documentId: uuid('document_id')
+      .notNull()
+      .references(() => cmsDocuments.id, { onDelete: 'restrict' }),
+    number: integer('number').notNull(),
+    schemaVersion: integer('schema_version').notNull(),
+    data: jsonb('data').$type<unknown>().notNull(),
+    summary: text('summary').notNull().default(''),
+    source: text('source').$type<RevisionSource>().notNull(),
+    actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+    actorEmail: text('actor_email'),
+    /** The publish request's id: a replayed request finds its revision instead of making another. */
+    idempotencyKey: text('idempotency_key'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('cms_revisions_document_number_unique').on(t.documentId, t.number),
+    uniqueIndex('cms_revisions_idempotency_unique').on(t.idempotencyKey),
+    check('cms_revisions_number_positive', sql`${t.number} >= 1`),
+    check('cms_revisions_source_valid', sql`${t.source} in ('publish', 'migration', 'schedule')`),
+  ],
+);
+
+/**
+ * "Publish this at that time" (Phase 7). The draft is copied in when the publish is scheduled, so
+ * later edits don't change what goes live. Due rows are claimed with FOR UPDATE SKIP LOCKED by
+ * the sweeper (every minute, plus the cron wake-up), so a publish runs once even with several API
+ * instances; until it runs, public reads already serve a due schedule (read-time window).
+ */
+export const cmsSchedules = pgTable(
+  'cms_schedules',
+  {
+    id: id(),
+    documentId: uuid('document_id')
+      .notNull()
+      .references(() => cmsDocuments.id, { onDelete: 'restrict' }),
+    data: jsonb('data').$type<unknown>().notNull(),
+    schemaVersion: integer('schema_version').notNull(),
+    summary: text('summary').notNull().default(''),
+    runAt: timestamp('run_at', { withTimezone: true }).notNull(),
+    status: text('status').$type<ScheduleStatus>().notNull().default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    lastError: text('last_error'),
+    /** The revision it made (null until done, and when the shop already showed it). */
+    revisionId: uuid('revision_id').references(() => cmsRevisions.id, { onDelete: 'restrict' }),
+    idempotencyKey: text('idempotency_key').notNull(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdByEmail: text('created_by_email'),
+    createdAt: createdAt(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    finishedByEmail: text('finished_by_email'),
+  },
+  (t) => [
+    uniqueIndex('cms_schedules_idempotency_unique').on(t.idempotencyKey),
+    index('cms_schedules_due_idx').on(t.status, t.runAt),
+    index('cms_schedules_document_idx').on(t.documentId),
+    check(
+      'cms_schedules_status_valid',
+      sql`${t.status} in ('pending', 'done', 'failed', 'cancelled')`,
+    ),
+    check('cms_schedules_attempts_valid', sql`${t.attempts} >= 0`),
+  ],
+);
+
+// ---------- media library ----------
+
+/**
+ * Every photo and video the shop uses or has uploaded. Fields across the shop still store the
+ * link itself (so nothing on the storefront changes); this table adds the name, description,
+ * tags and focal point, and powers search. Where a file is used is worked out from those fields
+ * when asked, so it can never go out of date. Deleting only hides a file (it stays on
+ * Cloudinary, so old published revisions keep working) and is refused while it's in use.
+ */
+export const mediaAssets = pgTable(
+  'media_assets',
+  {
+    id: id(),
+    /** The Cloudinary link without any `#fp=` focal point. */
+    url: text('url').notNull(),
+    publicId: text('public_id').notNull(),
+    kind: text('kind').$type<MediaKind>().notNull(),
+    folder: text('folder').$type<MediaFolder>().notNull(),
+    name: text('name').notNull().default(''),
+    alt: text('alt').notNull().default(''),
+    tags: text('tags')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    focalX: integer('focal_x'),
+    focalY: integer('focal_y'),
+    format: text('format'),
+    bytes: integer('bytes'),
+    width: integer('width'),
+    height: integer('height'),
+    source: text('source').$type<'upload' | 'found'>().notNull(),
+    uploadedBy: uuid('uploaded_by').references(() => users.id, { onDelete: 'set null' }),
+    uploadedByEmail: text('uploaded_by_email'),
+    replacedById: uuid('replaced_by_id').references((): AnyPgColumn => mediaAssets.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('media_assets_url_unique').on(t.url),
+    index('media_assets_public_id_idx').on(t.publicId),
+    index('media_assets_created_idx').on(t.createdAt),
+    check('media_assets_kind_valid', sql`${t.kind} in ('image', 'video')`),
+    check('media_assets_source_valid', sql`${t.source} in ('upload', 'found')`),
+    check(
+      'media_assets_folder_valid',
+      sql`${t.folder} in ('products', 'categories', 'collections', 'gift-boxes', 'content', 'library')`,
+    ),
+    check(
+      'media_assets_focal_valid',
+      sql`(${t.focalX} is null and ${t.focalY} is null) or (${t.focalX} between 0 and 100 and ${t.focalY} between 0 and 100)`,
+    ),
+  ],
 );

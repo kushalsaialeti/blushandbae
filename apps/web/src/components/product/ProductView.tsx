@@ -12,7 +12,7 @@ import {
 import { Check, Minus, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { Accordion } from '@/components/ui/Accordion';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { useCartStore } from '@/lib/cart';
@@ -229,6 +229,7 @@ export function ProductView({ product, settings }: ProductViewProps) {
       <Gallery
         name={product.name}
         images={product.images}
+        alts={product.imageAlts}
         videos={product.videos}
         activeImage={variant?.imageIndex ?? 0}
         tint={variant?.swatchHex ?? null}
@@ -239,6 +240,7 @@ export function ProductView({ product, settings }: ProductViewProps) {
       <div className="flex flex-col gap-[18px] lg:gap-[22px]">
         <div>
           <div className="eyebrow text-[11px] lg:text-[12px]">
+            {product.brand ? `${product.brand} · ` : ''}
             {product.category.name}
             {pz ? ' · customisation' : ''}
           </div>
@@ -249,6 +251,11 @@ export function ProductView({ product, settings }: ProductViewProps) {
             {title.plain}
             <span className="script text-[36px] lg:text-[50px]">{title.script}</span>
           </h1>
+          {product.shortDescription ? (
+            <p className="mt-2 mb-0 text-[15px] leading-[1.55] text-cocoa-700 lg:text-[16px]">
+              {product.shortDescription}
+            </p>
+          ) : null}
           {product.rating ? (
             <a
               href="#reviews"
@@ -497,6 +504,24 @@ export function ProductView({ product, settings }: ProductViewProps) {
                     id: 'details',
                     title: 'details & care',
                     content: <p className="m-0">{product.details}</p>,
+                  },
+                ]
+              : []),
+            ...(product.specs.length
+              ? [
+                  {
+                    id: 'specs',
+                    title: 'specifications',
+                    content: (
+                      <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+                        {product.specs.map((s, i) => (
+                          <Fragment key={`${s.label}-${String(i)}`}>
+                            <dt className="text-cocoa-700">{s.label}</dt>
+                            <dd className="m-0">{s.value}</dd>
+                          </Fragment>
+                        ))}
+                      </dl>
+                    ),
                   },
                 ]
               : []),

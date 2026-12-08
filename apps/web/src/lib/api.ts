@@ -111,7 +111,18 @@ async function request<T>(
   return data as T;
 }
 
+/** A file from an admin GET (e.g. the products CSV), renewing an expired session once. */
+async function download(path: string): Promise<Blob> {
+  let res = await send('GET', path, undefined, undefined);
+  if (res.status === 401 && (await refreshSession('admin'))) {
+    res = await send('GET', path, undefined, undefined);
+  }
+  if (!res.ok) throw toError(res.status, await res.json().catch(() => null));
+  return res.blob();
+}
+
 export const api = {
+  download,
   get: <T>(path: string, signal?: AbortSignal) => request<T>('GET', path, undefined, signal),
   post: <T>(path: string, body: unknown = {}, signal?: AbortSignal) =>
     request<T>('POST', path, body, signal),

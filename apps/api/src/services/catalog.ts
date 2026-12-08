@@ -3,6 +3,7 @@
  * ever returned. Prices come from variants: a product's price is its cheapest active variant.
  */
 import {
+  inWindow,
   productBadge,
   type BagVariant,
   type CatalogQuery,
@@ -14,6 +15,7 @@ import {
   type ProductDetail,
   type ProductSummary,
   type SearchSuggestionsResponse,
+  readLanding,
 } from '@bb/shared';
 import {
   and,
@@ -34,7 +36,15 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { categories, collectionProducts, collections, products, variants } from '../db/schema';
+import {
+  categories,
+  collectionProducts,
+  collections,
+  productRelations,
+  products,
+  variants,
+} from '../db/schema';
+import { collectionRuleCondition, photoDescriptions } from './catalog-admin';
 
 const RAIL_SIZE = 8;
 
@@ -43,7 +53,7 @@ export function likePattern(input: string): string {
   return `%${input.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 
-export function createCatalogService(db: Db) {
+export function createCatalogService(db: Db, now: () => Date = () => new Date()) {
   /** Cheapest price and total stock over active variants, per product. */
   const va = db
     .select({
@@ -170,17 +180,13 @@ export function createCatalogService(db: Db) {
 
   function filtersFor(q: CatalogQuery): SQL[] {
     const where: SQL[] = [];
-    if (q.category) where.push(eq(categories.slug, q.category));
-    if (q.collection) {
+    if (q.category) {
+      // A top-level category shows its sub-categories' products too.
       where.push(
-        inArray(
-          products.id,
-          db
-            .select({ id: collectionProducts.productId })
-            .from(collectionProducts)
-            .innerJoin(collections, eq(collections.id, collectionProducts.collectionId))
-            .where(and(eq(collections.slug, q.collection), eq(collections.isVisible, true))),
-        ),
+        or(
+          eq(categories.slug, q.category),
+          sql`${categories.parentId} = (select c.id from ${categories} c where c.slug = ${q.category})`,
+        ) ?? sql`false`,
       );
     }
     if (q.q) {
@@ -212,34 +218,86 @@ export function createCatalogService(db: Db) {
         slug: categories.slug,
         name: categories.name,
         heroImage: categories.heroImage,
-        productCount: sql<number>`count(${products.id}) filter (where ${products.status} = 'active')::int`,
+        parentId: categories.parentId,
+        icon: categories.icon,
+        description: categories.description,
+        own: sql<number>`count(${products.id}) filter (where ${products.status} = 'active')::int`,
       })
       .from(categories)
       .leftJoin(products, eq(products.categoryId, categories.id))
       .where(eq(categories.isVisible, true))
       .groupBy(categories.id)
       .orderBy(asc(categories.sort), asc(categories.name));
-    return rows;
+    // A top-level category counts its visible sub-categories' products as well.
+    return rows.map(({ own, ...c }) => ({
+      ...c,
+      productCount:
+        own +
+        rows.filter((child) => child.parentId === c.id).reduce((n, child) => n + child.own, 0),
+    }));
+  }
+
+  /** Visible, in-window collections with their rows. */
+  async function liveCollections() {
+    const rows = await db
+      .select()
+      .from(collections)
+      .where(eq(collections.isVisible, true))
+      .orderBy(asc(collections.sort), asc(collections.title));
+    const at = now();
+    return rows.filter((c) => inWindow(c, at));
+  }
+
+  /** Products a collection holds (manual: its list; rule: what its rules match). */
+  async function collectionCondition(slug: string): Promise<SQL> {
+    const c = (await liveCollections()).find((x) => x.slug === slug);
+    if (!c) return sql`false`;
+    if (c.kind === 'rule') return c.rules ? collectionRuleCondition(c.rules) : sql`false`;
+    return inArray(
+      products.id,
+      db
+        .select({ id: collectionProducts.productId })
+        .from(collectionProducts)
+        .where(eq(collectionProducts.collectionId, c.id)),
+    );
   }
 
   async function collectionSummaries(): Promise<CollectionSummary[]> {
-    const rows = await db
-      .select({
-        id: collections.id,
-        slug: collections.slug,
-        title: collections.title,
-        story: collections.story,
-        heroImage: collections.heroImage,
-        productCount: sql<number>`count(${products.id}) filter (where ${products.status} = 'active')::int`,
-      })
-      .from(collections)
-      .leftJoin(collectionProducts, eq(collectionProducts.collectionId, collections.id))
-      .leftJoin(products, eq(products.id, collectionProducts.productId))
-      .where(eq(collections.isVisible, true))
-      .groupBy(collections.id)
-      .orderBy(asc(collections.sort), asc(collections.title));
-    return rows;
+    const live = await liveCollections();
+    return Promise.all(
+      live.map(async (c) => {
+        const n =
+          c.kind === 'rule'
+            ? c.rules
+              ? Math.min(await countProducts([collectionRuleCondition(c.rules)]), c.rules.limit)
+              : 0
+            : await countProducts([
+                inArray(
+                  products.id,
+                  db
+                    .select({ id: collectionProducts.productId })
+                    .from(collectionProducts)
+                    .where(eq(collectionProducts.collectionId, c.id)),
+                ),
+              ]);
+        return {
+          id: c.id,
+          slug: c.slug,
+          title: c.title,
+          story: c.story,
+          heroImage: c.heroImage,
+          productCount: n,
+        };
+      }),
+    );
   }
+
+  const RULE_ORDER = {
+    featured: () => [desc(products.isFeatured), desc(products.createdAt)],
+    newest: () => [desc(products.createdAt)],
+    price_asc: () => [asc(va.minPrice)],
+    price_desc: () => [desc(va.minPrice)],
+  };
 
   return {
     categories: categorySummaries,
@@ -249,6 +307,17 @@ export function createCatalogService(db: Db) {
       const all = await collectionSummaries();
       const summary = all.find((c) => c.slug === slug);
       if (!summary) return null;
+      const [row] = await db.select().from(collections).where(eq(collections.id, summary.id));
+      // Only the sections switched on; anything that no longer fits its schema is left out.
+      const landing = readLanding(row?.landing).sections.filter((x) => x.visible);
+      if (row?.kind === 'rule' && row.rules) {
+        const ids = await findIds(
+          [collectionRuleCondition(row.rules)],
+          RULE_ORDER[row.rules.sort](),
+          row.rules.limit,
+        );
+        return { ...summary, products: await hydrate(ids), landing };
+      }
       const ids = await db
         .select({ id: products.id })
         .from(collectionProducts)
@@ -256,16 +325,20 @@ export function createCatalogService(db: Db) {
         .innerJoin(categories, eq(categories.id, products.categoryId))
         .where(and(eq(collectionProducts.collectionId, summary.id), ...visible))
         .orderBy(asc(collectionProducts.sort));
-      return { ...summary, products: await hydrate(ids.map((r) => r.id)) };
+      return { ...summary, products: await hydrate(ids.map((r) => r.id)), landing };
     },
 
     async listProducts(q: CatalogQuery): Promise<ProductListResponse> {
       const where = filtersFor(q);
+      if (q.collection) where.push(await collectionCondition(q.collection));
       const [total, ids, tags] = await Promise.all([
         countProducts(where),
         findIds(where, orderFor(q.sort), q.limit, (q.page - 1) * q.limit),
         // Tag counts ignore the tag filter itself, so other options keep their numbers.
-        tagFacets(filtersFor({ ...q, tag: undefined, anyTag: undefined })),
+        tagFacets([
+          ...filtersFor({ ...q, tag: undefined, anyTag: undefined }),
+          ...where.slice(filtersFor(q).length),
+        ]),
       ]);
       return { items: await hydrate(ids), page: q.page, limit: q.limit, total, facets: { tags } };
     },
@@ -329,13 +402,34 @@ export function createCatalogService(db: Db) {
         .where(and(eq(variants.productId, p.id), eq(variants.isActive, true)))
         .orderBy(asc(variants.sort), asc(variants.price));
 
-      const relatedIds = await findIds(
-        [eq(products.categoryId, p.categoryId), ne(products.id, p.id)],
-        [desc(products.isFeatured), desc(products.createdAt)],
-        4,
-      );
+      // Hand-picked products first; the shop fills empty slots automatically.
+      const picks = await db
+        .select({ kind: productRelations.kind, id: productRelations.relatedId })
+        .from(productRelations)
+        .where(eq(productRelations.productId, p.id))
+        .orderBy(asc(productRelations.sort));
+      const pickedFor = async (kind: 'related' | 'complete_set') => {
+        const ids = picks.filter((r) => r.kind === kind).map((r) => r.id);
+        if (!ids.length) return null;
+        const live = new Set(
+          await findIds([inArray(products.id, ids)], [asc(products.id)], ids.length),
+        );
+        return ids.filter((id) => live.has(id));
+      };
+      const [pickedRelated, pickedSet] = await Promise.all([
+        pickedFor('related'),
+        pickedFor('complete_set'),
+      ]);
+      const relatedIds =
+        pickedRelated ??
+        (await findIds(
+          [eq(products.categoryId, p.categoryId), ne(products.id, p.id)],
+          [desc(products.isFeatured), desc(products.createdAt)],
+          4,
+        ));
       const setIds =
-        p.tags.length > 0
+        pickedSet ??
+        (p.tags.length > 0
           ? await findIds(
               [
                 arrayOverlaps(products.tags, p.tags),
@@ -346,13 +440,21 @@ export function createCatalogService(db: Db) {
               [desc(products.isFeatured), asc(va.minPrice)],
               2,
             )
-          : [];
-      const [related, completeTheSet] = await Promise.all([hydrate(relatedIds), hydrate(setIds)]);
+          : []);
+      const [related, completeTheSet, imageAlts] = await Promise.all([
+        hydrate(relatedIds),
+        hydrate(setIds),
+        photoDescriptions(db, p.images),
+      ]);
 
       return {
         ...summary,
         description: p.description,
+        shortDescription: p.shortDescription,
         details: p.details,
+        brand: p.brand,
+        specs: p.specs,
+        imageAlts,
         category: row.category,
         personalisation: p.personalisation,
         isBoxEligible: p.isBoxEligible,
