@@ -145,7 +145,7 @@ export function CategoryCarouselSection({
       <div className="page-x">
         <SectionTitle id={id} eyebrow={p.eyebrow} heading={p.heading} />
       </div>
-      <ul className="no-scrollbar m-0 mt-4 flex snap-x list-none gap-3 overflow-x-auto px-5 pb-1 lg:mt-8 lg:gap-5 lg:px-[max(48px,calc((100vw-1440px)/2+48px))]">
+      <ul className="no-scrollbar m-0 mt-1 pt-3 flex snap-x list-none gap-3 overflow-x-auto px-5 pb-4 lg:mt-3 lg:pt-5 lg:gap-5 lg:px-[max(48px,calc((100vw-1440px)/2+48px))]">
         {shown.map((c) => (
           <li key={c.id} className="w-[120px] shrink-0 snap-start lg:w-[180px]">
             <NicheTile

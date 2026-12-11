@@ -87,7 +87,7 @@ export function ProductRail({
       <ul
         id={`${id}-track`}
         ref={track}
-        className="no-scrollbar m-0 mt-4 flex snap-x snap-mandatory list-none gap-3 overflow-x-auto scroll-smooth px-5 pb-1 lg:mt-8 lg:gap-6 lg:px-[max(48px,calc((100vw-1440px)/2+48px))]"
+        className="no-scrollbar m-0 mt-1 pt-3 flex snap-x snap-mandatory list-none gap-3 overflow-x-auto scroll-smooth px-5 pb-4 lg:mt-3 lg:pt-5 lg:gap-6 lg:px-[max(48px,calc((100vw-1440px)/2+48px))]"
       >
         {products.map((p, i) => (
           <li

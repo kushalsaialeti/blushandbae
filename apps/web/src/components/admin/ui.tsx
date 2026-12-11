@@ -2,12 +2,13 @@
 
 /** Small building blocks shared by the admin pages. */
 import { formatINR, type Paise } from '@bb/shared';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Field';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { api, ClientApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { focusField, type ErrorItem } from '@/lib/product-errors';
 
 export function AdminPage({
   title,
@@ -84,6 +85,69 @@ export function ErrorNote({ message }: { message: string | null }) {
       {message}
     </p>
   ) : null;
+}
+
+/**
+ * "Please fix these" with every problem listed and a link that jumps to its field. Focused after a
+ * failed save (pass a changing `attempt`), so it's read out and scrolled into view.
+ */
+export function ErrorSummary({
+  items,
+  message,
+  attempt,
+}: {
+  items: readonly ErrorItem[];
+  message: string | null;
+  attempt: number;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const show = items.length > 0 || message !== null;
+  useEffect(() => {
+    if (attempt > 0 && ref.current) {
+      ref.current.scrollIntoView({ block: 'nearest' });
+      ref.current.focus({ preventScroll: true });
+    }
+  }, [attempt]);
+  if (!show) return null;
+  return (
+    <div
+      ref={ref}
+      role="alert"
+      tabIndex={-1}
+      className="flex flex-col gap-2 rounded-[14px] bg-blush px-4 py-3 text-[14px] text-rose"
+    >
+      {items.length > 0 ? (
+        <>
+          <p className="m-0 font-medium">
+            Not saved yet. Please fix{' '}
+            {items.length === 1 ? 'this field' : `these ${String(items.length)} fields`}:
+          </p>
+          <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+            {items.map((item) => (
+              <li key={item.key}>
+                {item.target ? (
+                  <a
+                    href={`#${item.target}`}
+                    className="inline-flex min-h-6 items-center font-medium text-rose underline underline-offset-2"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      if (item.target) focusField(item.target);
+                    }}
+                  >
+                    {item.label}
+                  </a>
+                ) : (
+                  <span className="font-medium">{item.label}</span>
+                )}
+                : {item.message}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {message !== null ? <p className="m-0">{message}</p> : null}
+    </div>
+  );
 }
 
 export function Empty({ children }: { children: ReactNode }) {

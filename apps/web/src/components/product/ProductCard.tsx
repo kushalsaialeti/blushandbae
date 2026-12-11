@@ -44,7 +44,8 @@ export interface ProductCardProps {
 }
 
 /**
- * Product card from the canvas: 4:5 arched media with hover image swap, badge, "only n left",
+ * Product card from the canvas: 4:5 arched media that swells on hover (and swaps to the second
+ * photo when there is one), badge, "only n left",
  * wishlist heart with petal burst, quick-add pill that rises on hover/focus (always shown on
  * touch), rating, name, price + MRP + % off and colour swatches.
  */
@@ -68,7 +69,6 @@ export function ProductCard({
   const soldOut = product.stockLeft === 0;
   const [main, alt] = product.images;
   const tone: PlaceholderTone = toneFor(product.id);
-  const altTone: PlaceholderTone = toneFor(`${product.id}-alt`);
   const priceText = formatINR(product.price);
 
   return (
@@ -81,11 +81,8 @@ export function ProductCard({
           ) : (
             <Placeholder tone={tone} />
           )}
-          {alt ? (
-            <Image src={alt} alt="" fill sizes={sizes} className="img alt" />
-          ) : (
-            <Placeholder tone={altTone} className="alt" label="on model" />
-          )}
+          {/* Only a real second photo swaps in on hover; otherwise the main photo stays. */}
+          {alt ? <Image src={alt} alt="" fill sizes={sizes} className="img alt" /> : null}
           {product.badge ? <Badge className="tag">{product.badge}</Badge> : null}
           {low ? <span className="low">only {product.stockLeft} left</span> : null}
           {soldOut ? <span className="low">sold out</span> : null}

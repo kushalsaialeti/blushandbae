@@ -576,7 +576,11 @@ export const collectionFormSchema = z
 export const variantFormSchema = z
   .object({
     id: idSchema.optional(),
-    name: z.string().trim().min(1).max(60),
+    name: z
+      .string()
+      .trim()
+      .min(1, { message: 'Name this option, e.g. gold or one size.' })
+      .max(60, { message: 'Keep it under 60 characters.' }),
     sku: z
       .string()
       .trim()
@@ -586,10 +590,10 @@ export const variantFormSchema = z
       ),
     price: paiseSchema.refine((v) => v > 0, { message: 'Price must be above ₹0.' }),
     mrp: paiseSchema,
-    stock: z.number().int().min(0).max(100_000),
+    stock: z.number().int().min(0).max(100_000, { message: 'Stock can be at most 100,000.' }),
     swatchHex: z
       .string()
-      .regex(/^#[0-9A-Fa-f]{6}$/)
+      .regex(/^#[0-9A-Fa-f]{6}$/, { message: 'Use a hex colour like #F6C9C6, or leave it empty.' })
       .nullable()
       .default(null),
     imageIndex: z.number().int().min(0).nullable().default(null),
@@ -602,23 +606,39 @@ export const variantFormSchema = z
   });
 
 export const personalisationConfigSchema = z.object({
-  label: z.string().trim().min(1).max(40),
-  maxLength: z.number().int().min(1).max(40),
-  fonts: z.array(z.enum(PERSONALISATION_FONTS)).min(1),
+  label: z
+    .string()
+    .trim()
+    .min(1, { message: 'Add the label shoppers see, e.g. add her name.' })
+    .max(40, { message: 'Keep it under 40 characters.' }),
+  maxLength: z
+    .number()
+    .int()
+    .min(1, { message: 'Allow at least 1 character.' })
+    .max(40, { message: 'Allow at most 40 characters.' }),
+  fonts: z.array(z.enum(PERSONALISATION_FONTS)).min(1, { message: 'Tick at least one font.' }),
 });
 
 export const productFormSchema = z
   .object({
     name: nameSchema.max(120),
     slug: slugSchema,
-    description: z.string().trim().max(4000).default(''),
+    description: z
+      .string()
+      .trim()
+      .max(4000, { message: 'Keep it under 4,000 characters.' })
+      .default(''),
     /** One or two lines under the name on the product page. */
     shortDescription: z
       .string()
       .trim()
       .max(240, { message: 'Keep it under 240 characters.' })
       .default(''),
-    details: z.string().trim().max(4000).default(''),
+    details: z
+      .string()
+      .trim()
+      .max(4000, { message: 'Keep it under 4,000 characters.' })
+      .default(''),
     /** Only if the product is made by another brand; empty = ours. */
     brand: z
       .string()
@@ -631,8 +651,18 @@ export const productFormSchema = z
     specs: z.array(productSpecSchema).max(20, { message: 'Use at most 20 details.' }).default([]),
     relations: productRelationsSchema,
     categoryId: idSchema,
-    tags: z.array(z.string().trim().toLowerCase().min(1).max(40)).max(20).default([]),
-    images: z.array(imageUrlSchema).max(12).default([]),
+    tags: z
+      .array(
+        z
+          .string()
+          .trim()
+          .toLowerCase()
+          .min(1)
+          .max(40, { message: 'Keep each tag under 40 characters.' }),
+      )
+      .max(20, { message: 'Use at most 20 tags.' })
+      .default([]),
+    images: z.array(imageUrlSchema).max(12, { message: 'Use at most 12 photos.' }).default([]),
     /** Short product videos, shown after the photos on the product page. */
     videos: z.array(videoUrlSchema).max(MEDIA_LIMITS.productVideos).default([]),
     status: z.enum(PRODUCT_STATUSES).default('draft'),
@@ -660,9 +690,16 @@ export const productFormSchema = z
     bundle: z
       .object({
         occasions: z
-          .array(z.string().trim().toLowerCase().min(1).max(40))
+          .array(
+            z
+              .string()
+              .trim()
+              .toLowerCase()
+              .min(1)
+              .max(40, { message: 'Keep each occasion under 40 characters.' }),
+          )
           .min(1, { message: 'Pick at least one occasion.' })
-          .max(10),
+          .max(10, { message: 'Use at most 10 occasions.' }),
         inside: z
           .string()
           .trim()
@@ -671,7 +708,10 @@ export const productFormSchema = z
       })
       .nullable()
       .default(null),
-    variants: z.array(variantFormSchema).min(1, { message: 'Add at least one variant.' }).max(30),
+    variants: z
+      .array(variantFormSchema)
+      .min(1, { message: 'Add at least one variant.' })
+      .max(30, { message: 'Use at most 30 variants.' }),
   })
   .refine((p) => new Set(p.variants.map((v) => v.sku)).size === p.variants.length, {
     message: 'Each variant needs its own SKU.',

@@ -17,7 +17,8 @@ import { toast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
 import { can, useAdminSession } from '@/lib/admin-session';
 import { apiErrors, zodErrors, type FieldErrors } from '@/lib/forms';
-import { ErrorNote, Loading, RupeeInput, useAdminData } from '../ui';
+import { quickEditErrorItems } from '@/lib/product-errors';
+import { ErrorNote, ErrorSummary, Loading, RupeeInput, useAdminData } from '../ui';
 
 interface Row {
   id: string;
@@ -38,6 +39,15 @@ function Form({ product, onSaved }: { product: AdminProduct; onSaved: () => void
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Counts failed saves, so the error list is focused each time. */
+  const [attempt, setAttempt] = useState(0);
+  const fail = (fields: FieldErrors, msg: string | null) => {
+    setErrors(fields);
+    setMessage(
+      msg ?? (Object.keys(fields).length > 0 ? null : 'We couldn’t save it. Please try again.'),
+    );
+    setAttempt((a) => a + 1);
+  };
   const allowed = (to: ProductStatus) =>
     productStatusPermissions(product.status, to).every((p) => can(admin, p));
   const set = (id: string, patch: Partial<Row>) => {
@@ -55,8 +65,7 @@ function Form({ product, onSaved }: { product: AdminProduct; onSaved: () => void
       })),
     });
     if (!parsed.success) {
-      setErrors(zodErrors(parsed.error));
-      setMessage('Please fix the highlighted fields.');
+      fail(zodErrors(parsed.error), null);
       return;
     }
     setErrors({});
@@ -70,8 +79,7 @@ function Form({ product, onSaved }: { product: AdminProduct; onSaved: () => void
       })
       .catch((err: unknown) => {
         const { fields, message: m } = apiErrors(err);
-        setErrors(fields);
-        setMessage(m);
+        fail(fields, m);
       })
       .finally(() => {
         setBusy(false);
@@ -87,16 +95,18 @@ function Form({ product, onSaved }: { product: AdminProduct; onSaved: () => void
         save();
       }}
     >
-      <ErrorNote message={message} />
-      <Select
-        label="status"
-        value={status}
-        options={PRODUCT_STATUSES.map((s) => {
-          const ok = s === product.status || allowed(s);
-          return { value: s, label: ok ? s : `${s} (ask the owner)`, disabled: !ok };
-        })}
-        onValueChange={setStatus}
-      />
+      <ErrorSummary items={quickEditErrorItems(errors, rows)} message={message} attempt={attempt} />
+      <div id="q-status">
+        <Select
+          label="status"
+          value={status}
+          options={PRODUCT_STATUSES.map((s) => {
+            const ok = s === product.status || allowed(s);
+            return { value: s, label: ok ? s : `${s} (ask the owner)`, disabled: !ok };
+          })}
+          onValueChange={setStatus}
+        />
+      </div>
       {rows.map((r, i) => (
         <fieldset
           key={r.id}

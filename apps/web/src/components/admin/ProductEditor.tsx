@@ -25,6 +25,7 @@ import { toast } from '@/components/ui/Toast';
 import { api } from '@/lib/api';
 import { can, useAdminSession } from '@/lib/admin-session';
 import { apiErrors, zodErrors, type FieldErrors } from '@/lib/forms';
+import { collapseListErrors, productErrorItems } from '@/lib/product-errors';
 import { MediaField } from './MediaField';
 import {
   CompletenessPanel,
@@ -34,7 +35,16 @@ import {
   type SpecDraft,
 } from './product-fields';
 import { RemoveProductDialog } from './RemoveProductDialog';
-import { AdminPage, ErrorNote, Loading, RupeeInput, Table, Td, useAdminData } from './ui';
+import {
+  AdminPage,
+  ErrorNote,
+  ErrorSummary,
+  Loading,
+  RupeeInput,
+  Table,
+  Td,
+  useAdminData,
+} from './ui';
 
 interface VariantDraft {
   key: string;
@@ -184,6 +194,15 @@ function Editor({
   const canRemove = can(admin, 'products.archive');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState<string | null>(null);
+  /** Counts failed saves, so the error list is focused each time. */
+  const [attempt, setAttempt] = useState(0);
+  const fail = (fields: FieldErrors, msg: string | null) => {
+    setErrors(collapseListErrors(fields));
+    setMessage(
+      msg ?? (Object.keys(fields).length > 0 ? null : 'We couldn’t save it. Please try again.'),
+    );
+    setAttempt((a) => a + 1);
+  };
   const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -249,8 +268,7 @@ function Editor({
     setMessage(null);
     const parsed = productFormSchema.safeParse(body());
     if (!parsed.success) {
-      setErrors(zodErrors(parsed.error));
-      setMessage('Please fix the highlighted fields.');
+      fail(zodErrors(parsed.error), null);
       return;
     }
     setErrors({});
@@ -271,8 +289,7 @@ function Editor({
       })
       .catch((err: unknown) => {
         const { fields, message: m } = apiErrors(err);
-        setErrors(fields);
-        setMessage(m ?? 'Please fix the highlighted fields.');
+        fail(fields, m);
       })
       .finally(() => {
         setBusy(false);
@@ -298,6 +315,10 @@ function Editor({
   };
 
   const pz = d.personalisation;
+  const errorItems = productErrorItems(errors, {
+    variantKeys: d.variants.map((v) => v.key),
+    specKeys: d.specs.map((s) => s.key),
+  });
   return (
     <AdminPage
       title={initial ? `edit: ${initial.name}` : 'new product'}
@@ -332,7 +353,7 @@ function Editor({
           save();
         }}
       >
-        <ErrorNote message={message} />
+        <ErrorSummary items={errorItems} message={message} attempt={attempt} />
         {completeness ? <CompletenessPanel completeness={completeness} /> : null}
         <section className="grid gap-4 md:grid-cols-2" aria-label="Details">
           <Input
@@ -358,29 +379,33 @@ function Editor({
               set({ slug: e.target.value });
             }}
           />
-          <Select
-            label="category"
-            value={d.categoryId || 'none'}
-            error={errors.categoryId}
-            onValueChange={(v) => {
-              set({ categoryId: v === 'none' ? '' : v });
-            }}
-            options={[
-              { value: 'none', label: 'pick a category' },
-              ...categories.map((c) => ({ value: c.id, label: c.name })),
-            ]}
-          />
-          <Select
-            label="status"
-            value={d.status}
-            onValueChange={(v) => {
-              set({ status: v });
-            }}
-            options={PRODUCT_STATUSES.map((s) => {
-              const ok = statusAllowed(s);
-              return { value: s, label: ok ? s : `${s} (ask the owner)`, disabled: !ok };
-            })}
-          />
+          <div id="p-category">
+            <Select
+              label="category"
+              value={d.categoryId || 'none'}
+              error={errors.categoryId}
+              onValueChange={(v) => {
+                set({ categoryId: v === 'none' ? '' : v });
+              }}
+              options={[
+                { value: 'none', label: 'pick a category' },
+                ...categories.map((c) => ({ value: c.id, label: c.name })),
+              ]}
+            />
+          </div>
+          <div id="p-status">
+            <Select
+              label="status"
+              value={d.status}
+              onValueChange={(v) => {
+                set({ status: v });
+              }}
+              options={PRODUCT_STATUSES.map((s) => {
+                const ok = statusAllowed(s);
+                return { value: s, label: ok ? s : `${s} (ask the owner)`, disabled: !ok };
+              })}
+            />
+          </div>
           <Input
             id="p-brand"
             label="brand"
@@ -420,6 +445,7 @@ function Editor({
             wrapperClassName="md:col-span-2"
             className="min-h-[80px] rounded-[18px] py-3"
             value={d.details}
+            error={errors.details}
             onChange={(e) => {
               set({ details: e.target.value });
             }}
@@ -459,42 +485,48 @@ function Editor({
             />
           </div>
           {d.isBoxEligible ? (
-            <Select
-              label="gift box category"
-              value={d.giftItemCategory || 'none'}
-              error={errors.giftItemCategory}
-              onValueChange={(v) => {
-                set({ giftItemCategory: v === 'none' ? '' : v });
-              }}
-              options={[
-                { value: 'none', label: 'pick one' },
-                ...GIFT_ITEM_CATEGORIES.map((c) => ({ value: c, label: c })),
-              ]}
-            />
+            <div id="p-gift-category">
+              <Select
+                label="gift box category"
+                value={d.giftItemCategory || 'none'}
+                error={errors.giftItemCategory}
+                onValueChange={(v) => {
+                  set({ giftItemCategory: v === 'none' ? '' : v });
+                }}
+                options={[
+                  { value: 'none', label: 'pick one' },
+                  ...GIFT_ITEM_CATEGORIES.map((c) => ({ value: c, label: c })),
+                ]}
+              />
+            </div>
           ) : null}
         </section>
 
-        <MediaField
-          label="photos (the first is the main one)"
-          folder="products"
-          value={d.images}
-          onChange={(images) => {
-            set({ images });
-          }}
-        />
-        {errors.images ? <p className="field-error">{errors.images}</p> : null}
+        <div id="p-images" className="flex flex-col gap-2">
+          <MediaField
+            label="photos (the first is the main one)"
+            folder="products"
+            value={d.images}
+            onChange={(images) => {
+              set({ images });
+            }}
+          />
+          {errors.images ? <p className="field-error m-0">{errors.images}</p> : null}
+        </div>
 
-        <MediaField
-          label="videos (shown after the photos)"
-          folder="products"
-          kind="video"
-          max={MEDIA_LIMITS.productVideos}
-          value={d.videos}
-          onChange={(videos) => {
-            set({ videos });
-          }}
-        />
-        {errors.videos ? <p className="field-error">{errors.videos}</p> : null}
+        <div id="p-videos" className="flex flex-col gap-2">
+          <MediaField
+            label="videos (shown after the photos)"
+            folder="products"
+            kind="video"
+            max={MEDIA_LIMITS.productVideos}
+            value={d.videos}
+            onChange={(videos) => {
+              set({ videos });
+            }}
+          />
+          {errors.videos ? <p className="field-error m-0">{errors.videos}</p> : null}
+        </div>
 
         <section
           aria-labelledby="pz-title"
@@ -520,6 +552,7 @@ function Editor({
                 id="pz-label"
                 label="field label"
                 value={pz.label}
+                error={errors['personalisation.label']}
                 onChange={(e) => {
                   set({ personalisation: { ...pz, label: e.target.value } });
                 }}
@@ -529,6 +562,7 @@ function Editor({
                 label="max characters"
                 inputMode="numeric"
                 value={String(pz.maxLength)}
+                error={errors['personalisation.maxLength']}
                 onChange={(e) => {
                   set({
                     personalisation: {
@@ -538,7 +572,7 @@ function Editor({
                   });
                 }}
               />
-              <fieldset className="m-0 border-0 p-0">
+              <fieldset id="pz-fonts" className="m-0 border-0 p-0">
                 <legend className="field-label p-0">fonts</legend>
                 <div className="flex gap-3">
                   {PERSONALISATION_FONTS.map((f) => (
@@ -553,6 +587,9 @@ function Editor({
                     />
                   ))}
                 </div>
+                {errors['personalisation.fonts'] ? (
+                  <p className="field-error">{errors['personalisation.fonts']}</p>
+                ) : null}
               </fieldset>
             </div>
           ) : null}
@@ -778,6 +815,15 @@ function Editor({
             >
               remove
             </Button>
+          ) : null}
+          {errorItems.length > 0 ? (
+            <span className="text-[14px] text-rose">
+              Not saved:{' '}
+              {errorItems.length === 1
+                ? '1 field needs'
+                : `${String(errorItems.length)} fields need`}{' '}
+              fixing. They’re listed at the top of the form.
+            </span>
           ) : null}
           <span role="status" className="text-[14px] text-sage">
             {saved}
