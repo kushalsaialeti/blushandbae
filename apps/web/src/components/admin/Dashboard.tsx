@@ -4,13 +4,14 @@ import {
   CONTENT_LABELS,
   PRODUCT_ATTENTION,
   PRODUCT_ATTENTION_LABELS,
+  STOCK_REASON_LABELS,
   formatINR,
   statusLabel,
   type AdminDashboard,
   type AdminOrderRow,
 } from '@bb/shared';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { quickActions } from '@/lib/admin-nav';
 import { can, useAdminSession } from '@/lib/admin-session';
 import { AdminPage, ErrorNote, Loading, StatusPill, Table, Td, useAdminData } from './ui';
@@ -109,6 +110,14 @@ function warningsOf(d: AdminDashboard): Warning[] {
       },
     );
   }
+  if (d.payments) {
+    list.push({
+      key: 'refunds',
+      label: 'paid orders to refund in Razorpay',
+      count: d.payments.needsRefund.length,
+      href: '/admin/orders?status=cancelled&paymentStatus=paid',
+    });
+  }
   if (d.pendingReviews !== null) {
     list.push({
       key: 'reviews',
@@ -125,9 +134,20 @@ function warningsOf(d: AdminDashboard): Warning[] {
  * filtered list), catalogue and website-content status. Each panel appears only for admins who
  * can open that area; every number is live from the API.
  */
+/** How often the open dashboard refetches (stock and payments move with every order). */
+const REFRESH_MS = 30_000;
+
 export function Dashboard() {
   const admin = useAdminSession((s) => s.admin);
-  const { data, error } = useAdminData<AdminDashboard>('/admin/dashboard');
+  const { data, error, reload } = useAdminData<AdminDashboard>('/admin/dashboard');
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (document.visibilityState === 'visible') reload();
+    }, REFRESH_MS);
+    return () => {
+      clearInterval(t);
+    };
+  }, [reload]);
   const orders = can(admin, 'orders');
   const actions = quickActions(admin);
   const warnings = data ? warningsOf(data) : [];
@@ -173,7 +193,31 @@ export function Dashboard() {
             />
           </div>
 
-          {data.catalog || data.pendingReviews !== null || data.content ? (
+          {data.payments ? (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <Stat
+                label={`paid online today · ${String(data.payments.paidToday.orders)}`}
+                value={formatINR(data.payments.paidToday.amount)}
+                href="/admin/orders?method=online&paymentStatus=paid"
+              />
+              <Stat
+                label="failed payment attempts today"
+                value={String(data.payments.failedToday)}
+              />
+              {data.inventory ? (
+                <>
+                  <Stat label="units ordered today" value={String(data.inventory.soldToday)} />
+                  <Stat
+                    label="units held by unpaid orders"
+                    value={String(data.inventory.reservedUnpaid)}
+                    href="/admin/orders?status=pending_payment"
+                  />
+                </>
+              ) : null}
+            </div>
+          ) : null}
+
+          {data.catalog || data.pendingReviews !== null || data.content || data.payments ? (
             <Panel id="attention-title" title="needs attention">
               {warnings.length ? (
                 <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2 xl:grid-cols-3">
@@ -280,6 +324,86 @@ export function Dashboard() {
                       </Link>
                     ))}
                   </div>
+                </Panel>
+              ) : null}
+              {data.payments?.needsRefund.length ? (
+                <Panel id="refund-title" title="refunds owed">
+                  <p className="muted m-0 text-[13px]">
+                    Paid online, then cancelled. Refund each one in the Razorpay dashboard; the
+                    order updates itself when Razorpay confirms.
+                  </p>
+                  <ul className="m-0 flex list-none flex-col gap-2 p-0 text-[14px]">
+                    {data.payments.needsRefund.map((o) => (
+                      <li key={o.id}>
+                        <Link
+                          href={`/admin/orders/${o.id}`}
+                          className="flex min-h-11 items-center justify-between gap-3 rounded-[12px] bg-blush px-3 py-2"
+                        >
+                          <span className="underline">{o.number}</span>
+                          <b className="price text-rose">
+                            {formatINR(o.total - o.refunded)}
+                            {o.refunded ? ' left' : ''}
+                          </b>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </Panel>
+              ) : null}
+              {data.inventory ? (
+                <Panel id="stock-title" title="stock">
+                  <div className="grid grid-cols-2 gap-2">
+                    <Link
+                      href="/admin/products?stock=out"
+                      className="rounded-[12px] border border-line px-3 py-2 hover:border-ink"
+                    >
+                      <span className="block text-[12px] text-cocoa-700">sold out options</span>
+                      <span className="block text-[22px] font-light text-ink">
+                        {data.inventory.outOfStock}
+                      </span>
+                    </Link>
+                    <Link
+                      href="/admin/products?stock=low"
+                      className="rounded-[12px] border border-line px-3 py-2 hover:border-ink"
+                    >
+                      <span className="block text-[12px] text-cocoa-700">running low</span>
+                      <span className="block text-[22px] font-light text-ink">
+                        {data.inventory.lowStock}
+                      </span>
+                    </Link>
+                  </div>
+                  <h3 className="m-0 text-[14px] font-medium">latest stock changes</h3>
+                  {data.inventory.movements.length ? (
+                    <ul
+                      className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]"
+                      aria-live="polite"
+                    >
+                      {data.inventory.movements.map((m) => (
+                        <li
+                          key={`${m.at}-${m.productId}-${m.variantName}-${String(m.delta)}`}
+                          className="flex justify-between gap-3 border-b border-line py-1.5 last:border-b-0"
+                        >
+                          <span className="min-w-0">
+                            {m.productName}
+                            {m.variantName !== 'default' ? ` · ${m.variantName}` : ''}
+                            <span className="block text-cocoa-700">
+                              {STOCK_REASON_LABELS[m.reason]}
+                              {m.orderNumber ? ` · ${m.orderNumber}` : ''} · {when(m.at)}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-right">
+                            <b className={m.delta < 0 ? 'text-rose' : 'text-sage'}>
+                              {m.delta > 0 ? '+' : '−'}
+                              {Math.abs(m.delta)}
+                            </b>
+                            <span className="block text-cocoa-700">{m.stockAfter} left</span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="muted m-0 text-[13px]">No stock changes yet.</p>
+                  )}
                 </Panel>
               ) : null}
               <Panel id="low-title" title="low stock">

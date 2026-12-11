@@ -52,6 +52,22 @@ export interface PlacedOrder {
   payment: { gatewayOrderId: string; amount: number } | null;
 }
 
+/**
+ * Checkout and the wishlist need an account: signs a fresh shopper up in this request context
+ * (for a page, pass `page.request`, which shares the page's cookies). The e2e reset switches
+ * email + password sign-in on.
+ */
+export async function signUpShopper(request: APIRequestContext, tag = 'shopper'): Promise<string> {
+  const email = uniqueEmail(tag);
+  const res = await request.post('/api/auth/register', {
+    headers: WRITE,
+    data: { name: 'ananya rao', email, password: 'a-long-password-1' },
+  });
+  expect(res.status(), 'shopper sign-up').toBe(201);
+  return email;
+}
+
+/** Places an order through the API as a fresh signed-in shopper (orders need an account). */
 export async function placeOrder(
   request: APIRequestContext,
   body: {
@@ -60,6 +76,7 @@ export async function placeOrder(
     phone?: string;
   },
 ): Promise<PlacedOrder> {
+  await signUpShopper(request, 'order');
   const res = await request.post('/api/orders', {
     headers: WRITE,
     data: {

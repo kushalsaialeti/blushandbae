@@ -17,7 +17,7 @@ import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { categories } from '../src/db/schema';
-import { client, createTestApi, errorOf, TEST_OWNER, type TestApi } from './helpers';
+import { client, createTestApi, errorOf, shopper, TEST_OWNER, type TestApi } from './helpers';
 
 let api: TestApi;
 let owner: ReturnType<typeof client>;
@@ -72,7 +72,9 @@ async function codOrder(slug: string) {
   phone += 1;
   const p = String(phone);
   const { variantId } = await variantOf(slug);
-  const res = await client(api.app).post('/api/orders', {
+  const res = await (
+    await shopper(api.app, 'riya')
+  ).post('/api/orders', {
     items: [{ variantId, quantity: 1 }],
     paymentMethod: 'cod',
     contact: { name: 'riya', phone: p, email: 'riya@example.com' },

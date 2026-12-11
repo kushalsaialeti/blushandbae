@@ -4,6 +4,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { signUpShopper } from './helpers';
 
 const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1440) < 1024;
 
@@ -186,6 +187,20 @@ test.describe('product detail', () => {
 });
 
 test.describe('wishlist', () => {
+  test('a guest is asked to sign in, and a heart tap leads there', async ({ page }) => {
+    await page.goto('/wishlist');
+    await expect(page.getByText(/sign in to see your/)).toBeVisible();
+    await page.goto('/products/bunny-plush-bag-charm');
+    await page.getByRole('button', { name: 'Save Bunny Plush Bag Charm to wishlist' }).click();
+    await expect(page).toHaveURL(/\/login\?next=%2Fproducts%2Fbunny-plush-bag-charm$/);
+  });
+});
+
+test.describe('wishlist (signed in)', () => {
+  test.beforeEach(async ({ page }) => {
+    await signUpShopper(page.request, 'wish');
+  });
+
   test('is empty at first, fills from a product page and moves items to the bag', async ({
     page,
   }) => {

@@ -14,7 +14,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../src/lib/auth';
 import { orders, products, users } from '../src/db/schema';
 import { orderConfirmationEmail, passwordResetEmail, resendSender } from '../src/services/notify';
-import { mockSecrets, paymentSignature } from '../src/services/payments';
 import { client, createTestApi, errorOf, TEST_OWNER, type TestApi } from './helpers';
 
 let api: TestApi;
@@ -122,11 +121,14 @@ describe('orders', () => {
     const count = api.confirmations.length;
     expect(count).toBe(before + 1); // nothing until paid
     const g = placed.payment?.gatewayOrderId ?? '';
+    const paid = (
+      await a.c.post('/api/payments/mock/pay', { gatewayOrderId: g, outcome: 'success' })
+    ).body as { gatewayPaymentId: string; signature: string };
     await a.c.post('/api/payments/verify', {
       orderNumber: placed.order.number,
       gatewayOrderId: g,
-      gatewayPaymentId: 'pay_mail',
-      signature: paymentSignature(mockSecrets(api.env).keySecret, g, 'pay_mail'),
+      gatewayPaymentId: paid.gatewayPaymentId,
+      signature: paid.signature,
     });
     expect(api.confirmations.length).toBe(count + 1);
     expect(api.confirmations.at(-1)).toMatchObject({ paymentMethod: 'online' });

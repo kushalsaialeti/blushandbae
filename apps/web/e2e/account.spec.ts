@@ -32,24 +32,31 @@ async function expectNoAxeViolations(page: Page) {
 }
 
 test.describe('sign in and the wishlist', () => {
-  test('a guest wishlist merges into the account on sign-up and follows it to a new device', async ({
+  test('a guest heart asks for an account, is saved after sign-up and follows it to a new device', async ({
     page,
     browser,
     baseURL,
   }) => {
     test.setTimeout(90_000);
-    for (const slug of ['bunny-plush-bag-charm', 'cherry-bow-keychain']) {
-      await page.goto(`/products/${slug}`);
-      const save = page.getByRole('button', { name: /^Save .* to wishlist$/ }).first();
-      await save.click();
-      await expect(
-        page.getByRole('button', { name: /^Remove .* from wishlist$/ }).first(),
-      ).toBeVisible();
-    }
+    await page.goto('/products/bunny-plush-bag-charm');
+    await page.getByRole('button', { name: 'Save Bunny Plush Bag Charm to wishlist' }).click();
+    await expect(page).toHaveURL(/\/login\?next=%2Fproducts%2Fbunny-plush-bag-charm$/);
+    await page.getByRole('link', { name: 'create an account' }).click();
     const email = uniqueEmail('merge');
-    await registerViaForm(page, email);
-    await expect(page).toHaveURL(/\/account$/);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('hi,');
+    await page.getByLabel('your name').fill('Riya Sharma');
+    await page.getByLabel('email').fill(email);
+    await page.getByLabel('password', { exact: true }).fill(PASSWORD);
+    await page.getByRole('button', { name: 'create account' }).click();
+    // Back on the product, with the heart the guest tapped now saved.
+    await expect(page).toHaveURL(/\/products\/bunny-plush-bag-charm$/);
+    await expect(
+      page.getByRole('button', { name: 'Remove Bunny Plush Bag Charm from wishlist' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await page.goto('/products/cherry-bow-keychain');
+    await page.getByRole('button', { name: 'Save Cherry Bow Keychain to wishlist' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Remove Cherry Bow Keychain from wishlist' }),
+    ).toBeVisible();
 
     // A different device starts with an empty wishlist, signs in, and sees both pieces.
     const other = await browser.newContext({ baseURL: baseURL ?? undefined });

@@ -9,6 +9,7 @@ import { ProductCardSkeleton } from '@/components/ui/Skeleton';
 import { api, ClientApiError } from '@/lib/api';
 import { addProductsToBag } from '@/lib/bag-actions';
 import { useUiStore } from '@/lib/ui';
+import { signInHref, unsaveWishlist, useSessionStore } from '@/lib/session';
 import { useWishlistStore } from '@/lib/wishlist';
 import { StoreProductCard } from './StoreProductCard';
 
@@ -19,13 +20,14 @@ const CHUNK = 50;
 const cache = new Map<string, ProductSummary>();
 
 /**
- * Saved products (section 3: device for guests; account sync arrives with accounts). Cards keep
- * their heart, so un-hearting removes them; "move to bag" adds the product and un-saves it.
+ * Saved products, kept in the shopper's account (saving needs an account). Cards keep their
+ * heart, so un-hearting removes them; "move to bag" adds the product and un-saves it.
  */
 export function WishlistView() {
-  const hydrated = useUiStore((s) => s.hydrated);
+  const status = useSessionStore((s) => s.status);
+  const hydrated = useUiStore((s) => s.hydrated) && status === 'signedIn';
   const ids = useWishlistStore((s) => s.productIds);
-  const dropIds = useWishlistStore((s) => s.remove);
+  const dropIds = unsaveWishlist;
   /** The ID list whose fetch failed; cleared by "try again". */
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [, setVersion] = useState(0);
@@ -69,6 +71,22 @@ export function WishlistView() {
     const p = cache.get(id);
     return p ? [p] : [];
   });
+
+  if (status === 'guest') {
+    return (
+      <div className="page-x flex flex-col items-center gap-4 py-16 text-center lg:py-24">
+        <p className="m-0 text-[30px] font-light tracking-[0.05em] text-cocoa">
+          sign in to see your <ScriptWord headingSize={30}>wishlist</ScriptWord>
+        </p>
+        <p className="muted m-0 max-w-[380px] text-[15px]">
+          Your saved pieces live in your account, so they’re with you on every device.
+        </p>
+        <Link href={signInHref('/wishlist')} className={buttonClass({ variant: 'dark' })}>
+          sign in
+        </Link>
+      </div>
+    );
+  }
 
   if (loading && items.length === 0) {
     return (

@@ -116,7 +116,7 @@ export function GiftSetupAdmin() {
   return (
     <AdminPage
       title="gift box setup"
-      intro="Box sizes and ribbons for the Gifting Studio. The 8% / 12% box savings live in COD & checkout settings."
+      intro="Box sizes and ribbons for the Gifting Studio. The 8% / 12% box savings live in sign-in & checkout settings."
     >
       <ErrorNote message={error} />
       {!data ? (

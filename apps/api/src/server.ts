@@ -7,6 +7,9 @@ import { E2E_RATE_LIMITS, sweepRateLimits } from './lib/rate-limit';
 import { createContentService } from './services/content';
 import { sweepContent } from './services/content-sweep';
 import { expireOrders } from './services/orders';
+import { sweepOtpCodes } from './services/otp';
+import { reconcileBeforeExpiry } from './services/payment-flow';
+import { createPaymentProvider } from './services/payments';
 import { createStorefrontRefresher } from './services/storefront-refresh';
 
 async function main(): Promise<void> {
@@ -28,11 +31,14 @@ async function main(): Promise<void> {
   const content = createContentService(database.db, {
     refresher: createStorefrontRefresher(env),
   });
+  // One provider for the routes and the sweep (the mock keeps its test payments in memory).
+  const payments = createPaymentProvider(env);
   const app = createApp({
     env,
     logger,
     db: database.db,
     content,
+    payments,
     ...(env.E2E_TEST_HOOKS ? { rateLimits: E2E_RATE_LIMITS } : {}),
   });
   const server = app.listen(env.PORT, () => {
@@ -43,9 +49,10 @@ async function main(): Promise<void> {
   });
 
   // Section 11.3: every 60 s, cancel unpaid online orders whose payment window has passed and
-  // put their stock back.
+  // put their stock back, after asking Razorpay whether a payment came through after all.
+  const settleDeps = { db: database.db, logger, payments };
   const sweeper = setInterval(() => {
-    expireOrders(database.db, new Date())
+    expireOrders(database.db, new Date(), (order) => reconcileBeforeExpiry(settleDeps, order))
       .then((n) => {
         if (n > 0) logger.info({ expired: n }, 'expired unpaid orders');
       })
@@ -70,11 +77,13 @@ async function main(): Promise<void> {
   // Every 10 minutes: drop ended sessions and rate-limit windows.
   const housekeeping = setInterval(() => {
     const now = new Date();
-    Promise.all([sweepSessions(database.db, now), sweepRateLimits(database.db, now)]).catch(
-      (err: unknown) => {
-        logger.error({ err }, 'session / rate-limit sweep failed');
-      },
-    );
+    Promise.all([
+      sweepSessions(database.db, now),
+      sweepRateLimits(database.db, now),
+      sweepOtpCodes(database.db, now),
+    ]).catch((err: unknown) => {
+      logger.error({ err }, 'session / rate-limit sweep failed');
+    });
   }, 10 * 60_000);
   housekeeping.unref();
 

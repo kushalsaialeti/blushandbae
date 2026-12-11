@@ -103,6 +103,73 @@ export interface AdminDashboard {
   pendingReviews: number | null;
   /** Website content blocks, most recently changed first: null without the content permission. */
   content: AdminDashboardContentBlock[] | null;
+  /** Online payments needing a look: null without the orders permission. */
+  payments: AdminDashboardPayments | null;
+  /** Stock across the shop and its latest movements: null without the products permission. */
+  inventory: AdminDashboardInventory | null;
+}
+
+export interface AdminDashboardPayments {
+  /** Online payments received today (India time) and their total. */
+  paidToday: { orders: number; amount: Paise };
+  /** Failed payment attempts today. */
+  failedToday: number;
+  /** Paid orders that were cancelled (e.g. paid after expiry, stock gone): refund in Razorpay. */
+  needsRefund: { id: string; number: string; total: Paise; refunded: Paise }[];
+}
+
+/** Why stock changed (stock_movements.reason). */
+export const STOCK_REASONS = [
+  'order',
+  'order_cancelled',
+  'order_expired',
+  'payment_revived',
+  'returned',
+  'admin',
+] as const;
+export type StockReason = (typeof STOCK_REASONS)[number];
+
+export const STOCK_REASON_LABELS: Readonly<Record<StockReason, string>> = {
+  order: 'ordered',
+  order_cancelled: 'order cancelled',
+  order_expired: 'unpaid order expired',
+  payment_revived: 'late payment',
+  returned: 'returned to origin',
+  admin: 'edited in admin',
+};
+
+export interface StockMovementView {
+  at: string;
+  productId: string;
+  productName: string;
+  variantName: string;
+  delta: number;
+  stockAfter: number;
+  reason: StockReason;
+  orderNumber: string | null;
+}
+
+export interface AdminDashboardInventory {
+  /** Active options of live products with no stock. */
+  outOfStock: number;
+  /** Active options of live products at or below LOW_STOCK_THRESHOLD (and above 0). */
+  lowStock: number;
+  /** Units held by unpaid online orders (they return if the payment doesn't come). */
+  reservedUnpaid: number;
+  /** Units ordered today (India time), paid or cash on delivery. */
+  soldToday: number;
+  movements: StockMovementView[];
+}
+
+/** One step in an order's payment log (payment_transactions). */
+export interface AdminPaymentLogEntry {
+  at: string;
+  kind: string;
+  source: string;
+  amount: Paise | null;
+  method: string | null;
+  gatewayPaymentId: string | null;
+  note: string | null;
 }
 
 export interface AdminOrderEvent {
@@ -118,6 +185,12 @@ export interface AdminOrderDetail {
   customer: { name: string; email: string; phone: string; userId: string | null };
   gatewayOrderId: string | null;
   gatewayPaymentId: string | null;
+  /** Refunded so far (from Razorpay's refund webhooks). */
+  amountRefunded: Paise;
+  /** Paid but cancelled and not fully refunded. */
+  needsRefund: boolean;
+  /** Every payment step, oldest first. */
+  paymentLog: AdminPaymentLogEntry[];
   events: AdminOrderEvent[];
   /** Statuses this order can move to now (section 11.3). */
   nextStatuses: OrderStatus[];

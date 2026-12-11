@@ -3,6 +3,7 @@
  * (React Hook Form + zodResolver). Money fields are integer paise; the admin RupeeField converts.
  */
 import { z } from 'zod';
+import { OTP_LENGTH } from './auth';
 import { FINDER_BUDGETS, FINDER_OCCASIONS, FINDER_VIBES } from './gifting';
 import {
   COD_PINCODE_MODES,
@@ -180,6 +181,55 @@ export const loginSchema = z.object({
 });
 
 export const forgotPasswordSchema = z.object({ email: emailSchema });
+
+// ---------- sign-in methods (owner switch) and phone one-time codes ----------
+
+export const authSettingsSchema = z
+  .object({
+    emailPassword: z.boolean(),
+    google: z.boolean(),
+    phoneOtp: z.boolean(),
+  })
+  .refine((s) => s.emailPassword || s.google || s.phoneOtp, {
+    message: 'Keep at least one way to sign in switched on.',
+    path: ['google'],
+  });
+
+export const otpCodeSchema = z
+  .string({ message: 'Enter the code we sent you.' })
+  .transform((v) => v.replace(/\s/g, ''))
+  .pipe(
+    z.string().regex(new RegExp(`^\\d{${OTP_LENGTH}}$`), {
+      message: `Enter the ${OTP_LENGTH}-digit code.`,
+    }),
+  );
+
+/** POST /auth/otp/request and /me/phone/otp */
+export const otpRequestSchema = z.object({ phone: phoneSchema });
+
+/** POST /auth/otp/verify and /me/phone/verify */
+export const otpVerifySchema = z.object({ phone: phoneSchema, code: otpCodeSchema });
+
+/** POST /auth/otp/complete: a verified number with no account yet. */
+export const phoneSignupSchema = z.object({ name: nameSchema, email: emailSchema });
+
+/** `?next=` on /auth/google/start: a same-site path only. */
+export const googleStartQuerySchema = z.object({
+  next: z
+    .string()
+    .max(500)
+    .optional()
+    .transform((v) =>
+      v && v.startsWith('/') && !v.startsWith('//') && !v.includes('\\') ? v : '/account',
+    ),
+});
+
+/** Google's answer on /auth/google/callback. */
+export const googleCallbackQuerySchema = z.object({
+  code: z.string().min(1).max(2000).optional(),
+  state: z.string().min(1).max(200).optional(),
+  error: z.string().max(200).optional(),
+});
 
 export const resetPasswordSchema = z.object({
   token: z.string().min(32).max(200),

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { AuthShell } from '@/components/account/AuthShell';
-import { RegisterForm } from '@/components/account/RegisterForm';
+import { SignInOptions } from '@/components/account/SignInOptions';
+import { getAuthMethods } from '@/lib/server';
 
 export const metadata: Metadata = {
   title: 'create account',
@@ -8,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 export default async function RegisterPage(props: PageProps<'/register'>) {
-  const sp = await props.searchParams;
+  const [sp, methods] = await Promise.all([props.searchParams, getAuthMethods()]);
   const next = typeof sp.next === 'string' ? sp.next : null;
   return (
     <AuthShell
@@ -16,7 +17,7 @@ export default async function RegisterPage(props: PageProps<'/register'>) {
       script="bae"
       intro="Save your wishlist, addresses and orders in one place."
     >
-      <RegisterForm next={next} />
+      <SignInOptions methods={methods} next={next} error={null} mode="register" />
     </AuthShell>
   );
 }

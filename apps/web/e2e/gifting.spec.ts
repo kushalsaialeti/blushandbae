@@ -5,7 +5,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { fillCheckout, isMobile, randomPhone } from './helpers';
+import { fillCheckout, isMobile, randomPhone, signUpShopper } from './helpers';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -65,6 +65,7 @@ test.describe('build a box', () => {
     page,
   }) => {
     test.setTimeout(90_000);
+    await signUpShopper(page.request);
     await page.goto('/gifting/build');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('made personal');
 

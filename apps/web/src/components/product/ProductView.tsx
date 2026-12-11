@@ -20,6 +20,7 @@ import { cn } from '@/lib/cn';
 import { useContent } from '@/components/content/ContentProvider';
 import { splitScript } from '@/lib/format';
 import { useUiStore } from '@/lib/ui';
+import { toggleWishlist } from '@/lib/session';
 import { useWishlistStore } from '@/lib/wishlist';
 import { DeliveryCheck } from './DeliveryCheck';
 import { FONT_FAMILY, Gallery } from './Gallery';
@@ -52,7 +53,6 @@ export function ProductView({ product, settings }: ProductViewProps) {
   const setGiftWrap = useCartStore((s) => s.setGiftWrap);
   const hydrated = useUiStore((s) => s.hydrated);
   const wished = useWishlistStore((s) => s.productIds.includes(product.id));
-  const toggleWish = useWishlistStore((s) => s.toggle);
 
   const firstInStock = product.variants.find((v) => v.stock > 0) ?? product.variants[0];
   const [variantId, setVariantId] = useState(firstInStock?.id ?? '');
@@ -452,7 +452,7 @@ export function ProductView({ product, settings }: ProductViewProps) {
               productName={product.name}
               active={hydrated && wished}
               onToggle={() => {
-                toggleWish(product.id);
+                void toggleWishlist(product.id);
               }}
             />
           </div>

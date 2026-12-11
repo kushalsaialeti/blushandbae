@@ -1,15 +1,21 @@
 'use client';
 
 /**
- * The signed-in customer (cookies only, never tokens in JS: section 12). On sign-in, or when a
- * saved session is found, the device's guest wishlist is merged into the account's and the
- * wishlist then follows the account (section 13, Phase 6).
+ * The signed-in customer (cookies only, never tokens in JS: section 12). Checkout and the
+ * wishlist need an account (owner request 2026-12-10): a heart tapped while signed out sends the
+ * shopper to sign in, and the piece is saved once they're back. Sign-in is by email + password,
+ * Google or a phone code, whichever the owner has switched on (GET /api/auth/methods).
  */
-import type { SessionUser } from '@bb/shared';
+import type { OtpRequestResponse, OtpVerifyResponse, SessionUser } from '@bb/shared';
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import { api, ClientApiError, refreshSession } from './api';
-import { useWishlistStore } from './wishlist';
+import {
+  rememberPendingWish,
+  takeLegacyWishlist,
+  takePendingWish,
+  useWishlistStore,
+} from './wishlist';
 
 type Status = 'unknown' | 'guest' | 'signedIn';
 
@@ -27,45 +33,48 @@ export const useSessionStore = create<SessionState>((set) => ({
   },
 }));
 
-/** While the wishlist is being replaced by the merged list, don't echo it back to the API. */
-let syncing = false;
-
-async function mergeWishlist(): Promise<void> {
-  syncing = true;
+/** Loads the account's wishlist (plus a pending heart and any old device list) into the page. */
+async function loadWishlist(): Promise<void> {
+  const extra = [...takeLegacyWishlist()];
+  const pending = takePendingWish();
+  if (pending) extra.unshift(pending);
   try {
-    const local = useWishlistStore.getState().productIds;
-    const { productIds } = await api.post<{ productIds: string[] }>('/me/wishlist/merge', {
-      productIds: local,
-    });
-    useWishlistStore.setState({ productIds });
+    const { productIds } = extra.length
+      ? await api.post<{ productIds: string[] }>('/me/wishlist/merge', { productIds: extra })
+      : await api.get<{ productIds: string[] }>('/me/wishlist');
+    useWishlistStore.getState().setIds(productIds);
   } catch (err: unknown) {
-    console.error('wishlist merge failed', err);
-  } finally {
-    syncing = false;
+    console.error('wishlist load failed', err);
   }
 }
 
 async function signedIn(user: SessionUser): Promise<void> {
   useSessionStore.getState().setUser(user);
-  await mergeWishlist();
+  await loadWishlist();
 }
 
+let loading: Promise<void> | null = null;
+
 /** Restores a saved session on page load (renewing the access cookie if it lapsed). */
-export async function loadSession(): Promise<void> {
-  const me = () => api.get<{ user: SessionUser }>('/auth/me');
-  try {
-    await signedIn((await me()).user);
-  } catch (err: unknown) {
-    if (err instanceof ClientApiError && err.status === 401 && (await refreshSession())) {
-      try {
-        await signedIn((await me()).user);
-        return;
-      } catch {
-        // fall through to guest
+export function loadSession(): Promise<void> {
+  loading ??= (async () => {
+    const me = () => api.get<{ user: SessionUser }>('/auth/me');
+    try {
+      await signedIn((await me()).user);
+    } catch (err: unknown) {
+      if (err instanceof ClientApiError && err.status === 401 && (await refreshSession())) {
+        try {
+          await signedIn((await me()).user);
+          return;
+        } catch {
+          // fall through to guest
+        }
       }
+      useSessionStore.getState().setUser(null);
+      useWishlistStore.getState().setIds([]);
     }
-    useSessionStore.getState().setUser(null);
-  }
+  })();
+  return loading;
 }
 
 export async function signIn(email: string, password: string): Promise<void> {
@@ -83,26 +92,38 @@ export async function register(input: {
   await signedIn(user);
 }
 
-/** Signs out on this device. The wishlist stays saved in the account (and on this device). */
+/** Where "continue with Google" goes: the API redirects to Google and back to `next`. */
+export function googleSignInHref(next: string | null | undefined): string {
+  return `/api/auth/google/start?next=${encodeURIComponent(safeNext(next))}`;
+}
+
+/** Sends a sign-in code to the number (WhatsApp). */
+export function requestSignInCode(phone: string): Promise<OtpRequestResponse> {
+  return api.post<OtpRequestResponse>('/auth/otp/request', { phone });
+}
+
+/** Checks the code: signed in, or (a new number) name and email are needed next. */
+export async function verifySignInCode(
+  phone: string,
+  code: string,
+): Promise<OtpVerifyResponse['status']> {
+  const res = await api.post<OtpVerifyResponse>('/auth/otp/verify', { phone, code });
+  if (res.status === 'signed_in') await signedIn(res.user);
+  return res.status;
+}
+
+/** A verified new number: makes the account. */
+export async function completePhoneSignUp(name: string, email: string): Promise<void> {
+  const { user } = await api.post<{ user: SessionUser }>('/auth/otp/complete', { name, email });
+  await signedIn(user);
+}
+
+/** Signs out on this device. The wishlist stays in the account, not on the device. */
 export async function signOut(): Promise<void> {
   await api.post('/auth/logout').catch(() => undefined);
   useSessionStore.getState().setUser(null);
+  useWishlistStore.getState().setIds([]);
 }
-
-// Signed in: every heart toggled on this device is saved to the account too.
-useWishlistStore.subscribe((state, prev) => {
-  if (syncing || useSessionStore.getState().status !== 'signedIn') return;
-  const before = new Set(prev.productIds);
-  const after = new Set(state.productIds);
-  for (const id of after) {
-    if (!before.has(id)) {
-      void api.post('/me/wishlist', { productId: id }).catch(() => undefined);
-    }
-  }
-  for (const id of before) {
-    if (!after.has(id)) void api.delete(`/me/wishlist/${id}`).catch(() => undefined);
-  }
-});
 
 /** "/account" → "/account"; anything off-site or odd → the fallback (no open redirects). */
 export function safeNext(next: string | null | undefined, fallback = '/account'): string {
@@ -110,6 +131,53 @@ export function safeNext(next: string | null | undefined, fallback = '/account')
     return fallback;
   }
   return next;
+}
+
+/** The sign-in page, coming back to where the shopper is now. */
+export function signInHref(next?: string): string {
+  const here =
+    next ??
+    (typeof window === 'undefined' ? '/' : window.location.pathname + window.location.search);
+  return `/login?next=${encodeURIComponent(safeNext(here, '/'))}`;
+}
+
+/**
+ * The heart. Signed in: saved to (or removed from) the account at once, put back if the API
+ * says no. Signed out: remembered, and the shopper goes to sign in.
+ */
+export async function toggleWishlist(productId: string): Promise<void> {
+  if (useSessionStore.getState().status === 'unknown') await loadSession();
+  if (useSessionStore.getState().status !== 'signedIn') {
+    rememberPendingWish(productId);
+    window.location.assign(signInHref());
+    return;
+  }
+  const store = useWishlistStore.getState();
+  const before = store.productIds;
+  const saved = before.includes(productId);
+  store.setIds(saved ? before.filter((id) => id !== productId) : [productId, ...before]);
+  try {
+    const { productIds } = saved
+      ? await api.delete<{ productIds: string[] }>(`/me/wishlist/${productId}`)
+      : await api.post<{ productIds: string[] }>('/me/wishlist', { productId });
+    useWishlistStore.getState().setIds(productIds);
+  } catch (err: unknown) {
+    useWishlistStore.getState().setIds(before);
+    if (err instanceof ClientApiError && err.status === 401) {
+      useSessionStore.getState().setUser(null);
+      if (!saved) rememberPendingWish(productId);
+      window.location.assign(signInHref());
+    }
+  }
+}
+
+/** Removes pieces from the account's wishlist (moved to the bag, or no longer sold). */
+export function unsaveWishlist(productIds: readonly string[]): void {
+  const drop = new Set(productIds);
+  const store = useWishlistStore.getState();
+  store.setIds(store.productIds.filter((id) => !drop.has(id)));
+  if (useSessionStore.getState().status !== 'signedIn') return;
+  for (const id of drop) void api.delete(`/me/wishlist/${id}`).catch(() => undefined);
 }
 
 let started = false;

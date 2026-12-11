@@ -13,12 +13,14 @@ import type {
   PasswordResetMessage,
 } from '../src/services/notify';
 import type { MediaLookup } from '../src/services/media';
+import type { GoogleAuth } from '../src/services/google';
+import type { OtpSender } from '../src/services/otp';
 import type { PaymentProvider } from '../src/services/payments';
 import type { PincodeLookup } from '../src/services/pincode';
 import { createSettingsService, type SettingsService } from '../src/services/settings';
 import type { StorefrontRefresher } from '../src/services/storefront-refresh';
 import { settings as settingsTable } from '../src/db/schema';
-import { DEFAULT_CHECKOUT_SETTINGS, type CheckoutSettings } from '@bb/shared';
+import { DEFAULT_CHECKOUT_SETTINGS, type AuthSettings, type CheckoutSettings } from '@bb/shared';
 import { eq } from 'drizzle-orm';
 
 /** A complete, valid environment for tests. Secrets are throwaway test values. */
@@ -69,6 +71,10 @@ export interface TestApi {
   settings: SettingsService;
   /** Writes checkout settings (merged into the defaults) and clears the 10 s cache. */
   setCheckout: (patch: Partial<CheckoutSettings>) => Promise<void>;
+  /** Switches customer sign-in methods (tests start with all three on). */
+  setAuth: (value: AuthSettings) => Promise<void>;
+  /** Phone codes "sent" by the app, newest last. */
+  codes: { phone: string; code: string }[];
   close: () => Promise<void>;
 }
 
@@ -84,6 +90,8 @@ export async function createTestApi(
     mediaLookup?: MediaLookup;
     /** Default: a storefront that always refreshes (no network in tests). */
     storefront?: StorefrontRefresher;
+    /** Default: Google sign-in not configured. */
+    google?: GoogleAuth | null;
   } = {},
 ): Promise<TestApi> {
   const env = testEnv(options.env);
@@ -105,6 +113,22 @@ export async function createTestApi(
     },
   };
   const settings = createSettingsService(database.db);
+  const codes: { phone: string; code: string }[] = [];
+  const otp: OtpSender = {
+    name: 'whatsapp',
+    send: (phone, code) => {
+      codes.push({ phone, code });
+      return Promise.resolve();
+    },
+  };
+  const setAuth = async (value: AuthSettings) => {
+    await database.db.update(settingsTable).set({ auth: value }).where(eq(settingsTable.id, 1));
+    settings.clearCache();
+  };
+  if (options.seed !== false) {
+    // Every way in is on for the tests; each test switches off what it checks.
+    await setAuth({ emailPassword: true, google: true, phoneOtp: true });
+  }
   const app = createApp({
     env,
     logger: createLogger(env),
@@ -117,6 +141,8 @@ export async function createTestApi(
     ...(options.now ? { now: options.now } : {}),
     ...(options.mediaLookup ? { mediaLookup: options.mediaLookup } : {}),
     storefront: options.storefront ?? { refreshContent: () => Promise.resolve({ ok: true }) },
+    google: options.google ?? null,
+    otp,
   });
   const setCheckout = async (patch: Partial<CheckoutSettings>) => {
     await database.db
@@ -133,6 +159,8 @@ export async function createTestApi(
     confirmations,
     settings,
     setCheckout,
+    setAuth,
+    codes,
     close: database.close,
   };
 }
@@ -145,6 +173,22 @@ export function client(app: Express) {
     get: (url: string) => agent.get(url),
     post: (url: string, body: object = {}) => agent.post(url).set('x-bb-client', 'web').send(body),
   };
+}
+
+let shopperSeq = 0;
+
+/** A newly registered, signed-in customer (checkout and the wishlist need an account). */
+export async function shopper(app: Express, label = 'shopper') {
+  shopperSeq += 1;
+  const c = client(app);
+  const email = `${label}.${shopperSeq}.${Date.now().toString(36)}@example.com`;
+  const res = await c.post('/api/auth/register', {
+    name: label,
+    email,
+    password: 'shopper-password-1',
+  });
+  if (res.status !== 201) throw new Error(`shopper sign-up failed: ${res.status}`);
+  return Object.assign(c, { email, id: userOf(res).id });
 }
 
 /** Parses Set-Cookie headers into name → attributes (lower-cased keys). */

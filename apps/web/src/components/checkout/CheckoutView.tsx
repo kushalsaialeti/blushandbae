@@ -34,7 +34,7 @@ import {
   type PaymentHandlers,
   type QuoteRequestBody,
 } from '@/lib/checkout';
-import { useSessionStore } from '@/lib/session';
+import { signInHref, useSessionStore } from '@/lib/session';
 import { useUiStore } from '@/lib/ui';
 import { addressLine } from '@/components/account/AddressBook';
 import { Checkbox } from '@/components/ui/Checkbox';
@@ -103,9 +103,14 @@ function fromSaved(a: SavedAddress): AddressValues {
   };
 }
 
-/** The one-page checkout (section 5.5): contact, address, payment, live summary. */
+/**
+ * The one-page checkout (section 5.5): contact, address, payment, live summary. Checking out
+ * needs an account (owner request 2026-12-10): a signed-out shopper is sent to sign in and comes
+ * back here with the bag intact. The API refuses guest orders as well.
+ */
 export function CheckoutView({ settings }: { settings: StorefrontSettings }) {
   const router = useRouter();
+  const sessionStatus = useSessionStore((s) => s.status);
   const hydrated = useUiStore((s) => s.hydrated);
   const lines = useCartStore((s) => s.lines);
   const boxes = useCartStore((s) => s.boxes);
@@ -154,6 +159,13 @@ export function CheckoutView({ settings }: { settings: StorefrontSettings }) {
   const [mockPayment, setMockPayment] = useState<PaymentInit | null>(null);
   /** Set once the order is confirmed: the bag empties while the success page loads. */
   const [placed, setPlaced] = useState(false);
+
+  const hasBag = lines.length > 0 || boxes.length > 0;
+  useEffect(() => {
+    if (sessionStatus === 'guest' && hydrated && hasBag && !placed) {
+      router.replace(signInHref('/checkout'));
+    }
+  }, [sessionStatus, hydrated, hasBag, placed, router]);
 
   // Signed in: offer the address book, starting from the default address.
   const userId = user?.id;
@@ -314,12 +326,7 @@ export function CheckoutView({ settings }: { settings: StorefrontSettings }) {
         });
     },
     onFailure: (reason: string) => {
-      void api
-        .post(`/payments/failed?t=${encodeURIComponent(p.token)}`, {
-          orderNumber: p.number,
-          reason,
-        })
-        .catch(() => undefined);
+      void api.post('/payments/failed', { orderNumber: p.number, reason }).catch(() => undefined);
       setBusy(false);
       setNotice(`${reason} Nothing was charged. You can try again.`);
     },
@@ -365,7 +372,7 @@ export function CheckoutView({ settings }: { settings: StorefrontSettings }) {
     try {
       if (pending?.key === key && method === 'online') {
         const { payment } = await api.post<{ payment: PaymentInit }>(
-          `/orders/${pending.number}/pay?t=${encodeURIComponent(pending.token)}`,
+          `/orders/${pending.number}/pay`,
         );
         await startPayment({ ...pending, payment });
         return;
@@ -385,6 +392,11 @@ export function CheckoutView({ settings }: { settings: StorefrontSettings }) {
       setBusy(false);
       if (!(err instanceof ClientApiError)) {
         setNotice('Something went wrong. Please try again.');
+        return;
+      }
+      if (err.status === 401) {
+        // The session ended while the shopper was here: sign in again, bag kept.
+        router.replace(signInHref('/checkout'));
         return;
       }
       if (err.code === 'validation' && err.fields) {
@@ -436,6 +448,19 @@ export function CheckoutView({ settings }: { settings: StorefrontSettings }) {
         <Link href="/shop?sort=newest" className={buttonClass({ variant: 'dark' })}>
           shop new in
         </Link>
+      </div>
+    );
+  }
+
+  if (sessionStatus !== 'signedIn') {
+    return (
+      <div className="flex flex-col items-center gap-3 px-6 py-24 text-center" role="status">
+        <p className="m-0 text-[30px] font-light tracking-[0.05em] text-cocoa">
+          almost <ScriptWord headingSize={30}>yours</ScriptWord>
+        </p>
+        <p className="muted m-0 text-[15px]">
+          {sessionStatus === 'guest' ? 'Taking you to sign in…' : 'Checking your account…'}
+        </p>
       </div>
     );
   }

@@ -3,6 +3,8 @@
  * 60 s and tagged so the admin can refresh them on save (revalidateTag(tag, 'max'), Phase 7).
  */
 import {
+  type AuthMethodsResponse,
+  type AuthSettings,
   CONTENT_STOREFRONT_CACHE_S,
   DEFAULT_CHECKOUT_SETTINGS,
   DEFAULT_CONTENT,
@@ -144,3 +146,17 @@ export const getContent = cache(async (): Promise<SiteContent> => {
     return DEFAULT_CONTENT;
   }
 });
+
+/**
+ * The sign-in methods shoppers can use right now (never cached: the owner's switch takes effect
+ * at once). If the API can't be reached, email and password is offered (the API decides anyway).
+ */
+export async function getAuthMethods(): Promise<AuthSettings> {
+  try {
+    const body = await apiGetPrivate<AuthMethodsResponse>('/auth/methods');
+    if (body) return body.methods;
+  } catch (err: unknown) {
+    console.error('sign-in methods unavailable', err);
+  }
+  return { emailPassword: true, google: false, phoneOtp: false };
+}

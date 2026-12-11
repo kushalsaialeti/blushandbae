@@ -21,6 +21,7 @@ import {
   randomPhone,
   variantsOf,
   WRITE,
+  signUpShopper,
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -139,7 +140,7 @@ test('an orders-only admin sees only orders and gets 403 on products and setting
   await expect(nav.getByRole('link', { name: 'orders' })).toBeVisible();
   for (const hidden of [
     'products',
-    'COD & checkout',
+    'sign-in & checkout',
     'coupons',
     'customers',
     'team',
@@ -168,6 +169,7 @@ test('turning COD off in the admin shows at checkout within 10 seconds', async (
 }) => {
   const shopper = await browser.newContext({ baseURL: baseURL ?? undefined });
   const shop = await shopper.newPage();
+  await signUpShopper(shop.request);
   await addToBag(shop, 'bunny-plush-bag-charm');
   await shop.goto('/checkout');
   await fillCheckout(shop, randomPhone());
@@ -176,7 +178,7 @@ test('turning COD off in the admin shows at checkout within 10 seconds', async (
   await signInAdmin(page, E2E_OWNER.email, E2E_OWNER.password);
   await page
     .getByRole('navigation', { name: 'Admin' })
-    .getByRole('link', { name: 'COD & checkout' })
+    .getByRole('link', { name: 'sign-in & checkout' })
     .click();
   const cod = page.getByRole('switch', { name: 'cash on delivery' });
   await expect(cod).toBeChecked();

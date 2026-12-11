@@ -1,6 +1,8 @@
 /**
- * Orders (/api/orders): place an order, open it (access token or owner), retry its payment, and
- * look it up by order number + phone (track page).
+ * Orders (/api/orders). Placing an order and paying for it need a signed-in customer (owner
+ * request 2026-12-10): the server prices the bag from the database, reserves the stock and, for
+ * online payment, creates the Razorpay order. An order opens with its access token (success page)
+ * or for the customer who placed it; the track page finds one by order number + phone.
  */
 import {
   createOrderSchema,
@@ -12,7 +14,7 @@ import {
 } from '@bb/shared';
 import { Router, type Request } from 'express';
 import { addresses, type orders } from '../db/schema';
-import { currentCustomer, optionalCustomer } from '../lib/auth';
+import { currentCustomer, optionalCustomer, requireCustomer } from '../lib/auth';
 import { HttpError, notFound, parse } from '../lib/http';
 import { sendOrderConfirmation } from '../lib/order-mail';
 import { signOrderToken, verifyOrderToken } from '../lib/order-token';
@@ -25,6 +27,7 @@ import {
   isPayable,
   orderView,
 } from '../services/orders';
+import { logPayment } from '../services/payment-log';
 import { PaymentGatewayError } from '../services/payments';
 import type { RouteContext } from './context';
 
@@ -40,6 +43,39 @@ const gatewayDown = () =>
 export function ordersRouter(ctx: RouteContext): Router {
   const r = Router();
   const strict = limiter(ctx.rateLimits.checkout, { store: { db: ctx.db, name: 'orders' } });
+  const signedIn = requireCustomer(ctx.env, ctx.db);
+
+  /** Creates the Razorpay order for a shop order and logs it (throws PaymentGatewayError). */
+  async function openGatewayOrder(order: OrderRow): Promise<string> {
+    const log = {
+      orderId: order.id,
+      orderNumber: order.number,
+      provider: ctx.payments.name,
+      source: 'api' as const,
+      amount: order.total,
+      currency: 'INR',
+    };
+    try {
+      const g = await ctx.payments.createOrder({ amount: order.total, receipt: order.number });
+      if (g.amount !== order.total) throw new PaymentGatewayError('gateway amount differs');
+      await attachGatewayOrder(ctx.db, order.id, g.id);
+      await logPayment(ctx.db, ctx.logger, {
+        ...log,
+        kind: 'gateway_order_created',
+        gatewayOrderId: g.id,
+      });
+      return g.id;
+    } catch (err: unknown) {
+      if (err instanceof PaymentGatewayError) {
+        await logPayment(ctx.db, ctx.logger, {
+          ...log,
+          kind: 'gateway_order_failed',
+          note: err.message,
+        });
+      }
+      throw err;
+    }
+  }
 
   const paymentFor = (order: OrderRow, gatewayOrderId: string): PaymentInit => ({
     provider: ctx.payments.name,
@@ -66,19 +102,14 @@ export function ordersRouter(ctx: RouteContext): Router {
     return order;
   }
 
-  r.post('/', strict, optionalCustomer(ctx.env, ctx.db), async (req, res) => {
+  r.post('/', strict, signedIn, async (req, res) => {
     const input = parse(createOrderSchema, req.body);
     const me = currentCustomer(req);
+    if (!me) throw notFound();
     const settings = await ctx.settings.getCheckout();
-    const { order } = await createOrder(
-      ctx.db,
-      settings,
-      input,
-      { userId: me?.id ?? null },
-      ctx.now(),
-    );
+    const { order } = await createOrder(ctx.db, settings, input, { userId: me.id }, ctx.now());
 
-    if (me && input.saveAddress) {
+    if (input.saveAddress) {
       const a = input.shippingAddress;
       await ctx.db.insert(addresses).values({
         userId: me.id,
@@ -95,9 +126,7 @@ export function ordersRouter(ctx: RouteContext): Router {
     let payment: PaymentInit | null = null;
     if (order.paymentMethod === 'online') {
       try {
-        const g = await ctx.payments.createOrder({ amount: order.total, receipt: order.number });
-        await attachGatewayOrder(ctx.db, order.id, g.id);
-        payment = paymentFor(order, g.id);
+        payment = paymentFor(order, await openGatewayOrder(order));
       } catch (err: unknown) {
         await cancelPending(ctx.db, order.id, 'gateway_error');
         if (err instanceof PaymentGatewayError) {
@@ -141,8 +170,13 @@ export function ordersRouter(ctx: RouteContext): Router {
   });
 
   /** Restart the payment of a pending online order (the sheet was closed, or a retry). */
-  r.post('/:number/pay', strict, optionalCustomer(ctx.env, ctx.db), async (req, res) => {
-    const order = await loadOpenable(req);
+  r.post('/:number/pay', strict, signedIn, async (req, res) => {
+    const number = parse(orderNumberSchema, req.params.number);
+    const found = await findOrderByNumber(ctx.db, number);
+    if (!found || found.userId !== currentCustomer(req)?.id) {
+      throw notFound('We couldn’t find that order.');
+    }
+    const order = found;
     if (!isPayable(order, ctx.now())) {
       throw new HttpError(
         409,
@@ -155,14 +189,11 @@ export function ordersRouter(ctx: RouteContext): Router {
     let gatewayOrderId = order.gatewayOrderId;
     if (!gatewayOrderId) {
       try {
-        gatewayOrderId = (
-          await ctx.payments.createOrder({ amount: order.total, receipt: order.number })
-        ).id;
+        gatewayOrderId = await openGatewayOrder(order);
       } catch (err: unknown) {
         if (err instanceof PaymentGatewayError) throw gatewayDown();
         throw err;
       }
-      await attachGatewayOrder(ctx.db, order.id, gatewayOrderId);
     }
     res.json({ payment: paymentFor(order, gatewayOrderId) });
   });

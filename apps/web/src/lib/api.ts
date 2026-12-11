@@ -81,7 +81,10 @@ export function refreshSession(audience: 'customer' | 'admin' = 'customer'): Pro
 }
 
 function audienceOf(path: string): 'customer' | 'admin' | null {
-  if (path.startsWith('/me')) return 'customer';
+  // The account, placing and paying for orders: all need the customer session.
+  if (path.startsWith('/me') || path.startsWith('/orders') || path.startsWith('/payments')) {
+    return 'customer';
+  }
   if (path.startsWith('/admin') && !path.startsWith('/admin/auth/login')) return 'admin';
   return null;
 }

@@ -2,7 +2,7 @@
  * Phase 8: SEO, security headers and analytics events, end to end.
  */
 import { expect, test } from '@playwright/test';
-import { fillCheckout, isMobile, randomPhone } from './helpers';
+import { fillCheckout, isMobile, randomPhone, signUpShopper } from './helpers';
 
 test.describe('SEO', () => {
   test.beforeEach(({ page }) => {
@@ -84,6 +84,7 @@ test.describe('analytics events', () => {
       .click();
     await expect.poll(events).toContain('add_to_cart');
 
+    await signUpShopper(page.request);
     await page.goto('/checkout');
     await fillCheckout(page, randomPhone());
     await expect.poll(events).toContain('begin_checkout');

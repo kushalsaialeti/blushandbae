@@ -12,8 +12,11 @@ import {
   REVIEW_STATUSES,
   ROLES,
   USER_STATUSES,
+  type AuthSettings,
   type CheckoutSettings,
+  DEFAULT_AUTH_SETTINGS,
   type Permission,
+  type StockReason,
   type PersonalisationConfig,
   type PersonalisationFont,
   type CategoryIcon,
@@ -79,7 +82,14 @@ export const users = pgTable(
     email: text('email').notNull(),
     phone: text('phone'),
     name: text('name').notNull(),
-    passwordHash: text('password_hash').notNull(),
+    /** Null for accounts made with Google or a phone code (no password to sign in with). */
+    passwordHash: text('password_hash'),
+    /** Google's stable account id ("sub"), once the shopper has signed in with Google. */
+    googleSub: text('google_sub'),
+    /** Set when the email is proven: Google sign-in or a password reset link. */
+    emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
+    /** Set when the phone is proven with a one-time code: only then can it sign in. */
+    phoneVerifiedAt: timestamp('phone_verified_at', { withTimezone: true }),
     role: roleEnum('role').notNull().default('customer'),
     status: userStatusEnum('status').notNull().default('active'),
     permissions: jsonb('permissions').$type<Permission[]>().notNull().default([]),
@@ -91,6 +101,11 @@ export const users = pgTable(
   (t) => [
     uniqueIndex('users_email_unique').on(t.email),
     index('users_phone_idx').on(t.phone),
+    uniqueIndex('users_google_sub_unique').on(t.googleSub),
+    // A verified number signs in to exactly one account.
+    uniqueIndex('users_verified_phone_unique')
+      .on(t.phone)
+      .where(sql`${t.phoneVerifiedAt} is not null`),
     check('users_email_lowercase', sql`${t.email} = lower(${t.email})`),
     // Exactly one super admin can ever exist.
     uniqueIndex('users_one_super_admin')
@@ -138,6 +153,30 @@ export const passwordResets = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('password_resets_token_unique').on(t.tokenHash)],
+);
+
+/**
+ * One-time sign-in codes sent to a phone (WhatsApp or the console in development). Only a keyed
+ * hash of the code is stored. `purpose` login signs in or up; verify adds a number to a signed-in
+ * account (user_id).
+ */
+export const otpCodes = pgTable(
+  'otp_codes',
+  {
+    id: id(),
+    phone: text('phone').notNull(),
+    purpose: text('purpose').$type<'login' | 'verify'>().notNull(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    codeHash: text('code_hash').notNull(),
+    attempts: integer('attempts').notNull().default(0),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    consumedAt: timestamp('consumed_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('otp_codes_phone_idx').on(t.phone, t.purpose),
+    index('otp_codes_expires_idx').on(t.expiresAt),
+  ],
 );
 
 /**
@@ -409,6 +448,8 @@ export const settings = pgTable(
   {
     id: integer('id').primaryKey().default(1),
     checkout: jsonb('checkout').$type<CheckoutSettings>().notNull(),
+    /** Customer sign-in methods the owner has switched on. */
+    auth: jsonb('auth').$type<AuthSettings>().notNull().default(DEFAULT_AUTH_SETTINGS),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
   },
@@ -482,6 +523,8 @@ export const orders = pgTable(
     total: money('total'),
     gatewayOrderId: text('gateway_order_id'),
     gatewayPaymentId: text('gateway_payment_id'),
+    /** Refunded so far, from Razorpay's refund webhooks (paise). */
+    amountRefunded: money('amount_refunded').default(0),
     courier: text('courier'),
     awb: text('awb'),
     expiresAt: timestamp('expires_at', { withTimezone: true }),
@@ -493,6 +536,7 @@ export const orders = pgTable(
     index('orders_phone_idx').on(t.phone),
     index('orders_status_idx').on(t.status),
     uniqueIndex('orders_gateway_order_unique').on(t.gatewayOrderId),
+    index('orders_gateway_payment_idx').on(t.gatewayPaymentId),
     check('orders_total_nonnegative', sql`${t.total} >= 0`),
   ],
 );
@@ -571,6 +615,62 @@ export const paymentEvents = pgTable(
     receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('payment_events_event_unique').on(t.eventId)],
+);
+
+/**
+ * The payment log: one row per step of every online payment (gateway order created, signature
+ * checked, captured, failed, refunded, flagged), from the browser's verify call, the webhook, the
+ * expiry sweep's reconciliation or the API itself. No card or personal data: ids, amounts and the
+ * gateway's error text only.
+ */
+export const paymentTransactions = pgTable(
+  'payment_transactions',
+  {
+    id: id(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    provider: text('provider').$type<'razorpay' | 'mock'>().notNull(),
+    kind: text('kind').notNull(),
+    source: text('source')
+      .$type<'api' | 'verify' | 'webhook' | 'reconcile' | 'browser'>()
+      .notNull(),
+    gatewayOrderId: text('gateway_order_id'),
+    gatewayPaymentId: text('gateway_payment_id'),
+    amount: integer('amount'),
+    currency: text('currency'),
+    method: text('method'),
+    note: text('note'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('payment_transactions_order_idx').on(t.orderId, t.createdAt),
+    index('payment_transactions_kind_idx').on(t.kind, t.createdAt),
+  ],
+);
+
+/**
+ * Every change to a variant's stock, written by a database trigger so no code path can skip it.
+ * The reason and order come from `bb.stock_reason` / `bb.stock_order` set for the transaction
+ * (services/stock.ts); anything else is an admin edit.
+ */
+export const stockMovements = pgTable(
+  'stock_movements',
+  {
+    id: id(),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => variants.id, { onDelete: 'cascade' }),
+    delta: integer('delta').notNull(),
+    stockAfter: integer('stock_after').notNull(),
+    reason: text('reason').$type<StockReason>().notNull(),
+    orderNumber: text('order_number'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('stock_movements_created_idx').on(t.createdAt),
+    index('stock_movements_variant_idx').on(t.variantId),
+  ],
 );
 
 // ---------- reviews, audit, newsletter ----------

@@ -1,9 +1,15 @@
 'use client';
 
 import {
+  AUTH_METHODS,
+  AUTH_METHOD_LABELS,
   COD_PINCODE_MODES,
+  authSettingsSchema,
   checkoutSettingsSchema,
   formatINR,
+  type AdminAuthSettingsResponse,
+  type AuthMethod,
+  type AuthSettings,
   type CheckoutSettings,
   type StorefrontSettings,
 } from '@bb/shared';
@@ -336,11 +342,107 @@ function Editor({ initial }: { initial: CheckoutSettings }) {
   );
 }
 
-/** /admin/settings: every rule in section 11 with a live summary. */
+const METHOD_NOTES: Readonly<Record<AuthMethod, string>> = {
+  google: 'One tap with their Google account. Needs the Google keys on the server.',
+  phoneOtp: 'A 6-digit code on WhatsApp. Needs the WhatsApp sender on the server.',
+  emailPassword: 'Shoppers choose a password; “forgot password” emails a reset link.',
+};
+
+/** Which ways customers can sign in (checkout and the wishlist need an account). */
+function SignInMethods({ initial }: { initial: AdminAuthSettingsResponse }) {
+  const [state, setState] = useState(initial);
+  const [draft, setDraft] = useState<AuthSettings>(initial.settings);
+  const [message, setMessage] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const save = () => {
+    setMessage(null);
+    setSaved(null);
+    const parsed = authSettingsSchema.safeParse(draft);
+    if (!parsed.success) {
+      setMessage(parsed.error.issues[0]?.message ?? 'Keep at least one way to sign in on.');
+      return;
+    }
+    setBusy(true);
+    api
+      .put<AdminAuthSettingsResponse>('/admin/settings/auth', parsed.data)
+      .then((next) => {
+        setState(next);
+        setDraft(next.settings);
+        setSaved('Saved. The sign-in page shows the change straight away.');
+      })
+      .catch((err: unknown) => {
+        setMessage(apiErrors(err).message ?? 'Couldn’t save.');
+      })
+      .finally(() => {
+        setBusy(false);
+      });
+  };
+
+  const fallback =
+    !AUTH_METHODS.some((m) => state.settings[m] && state.configured[m]) && state.live.emailPassword;
+
+  return (
+    <form
+      noValidate
+      className="mb-8 flex max-w-[760px] flex-col gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <fieldset className="m-0 flex flex-col gap-4 rounded-[18px] border border-line p-5">
+        <legend className="px-1 text-[16px] font-medium">customer sign-in</legend>
+        <p className="muted m-0 text-[13px]">
+          Checkout and the wishlist need an account. Choose how customers sign in; at least one way
+          stays on. Switching a way off doesn’t delete anyone’s account.
+        </p>
+        <ErrorNote message={message} />
+        {AUTH_METHODS.map((m) => (
+          <Switch
+            key={m}
+            checked={draft[m]}
+            disabled={!state.configured[m] && !draft[m]}
+            onCheckedChange={(v) => {
+              setDraft((d) => ({ ...d, [m]: v }));
+              setSaved(null);
+            }}
+            label={AUTH_METHOD_LABELS[m]}
+            description={
+              state.configured[m]
+                ? METHOD_NOTES[m]
+                : `${METHOD_NOTES[m]} Not set up yet, so it can’t be switched on.`
+            }
+          />
+        ))}
+        {fallback ? (
+          <p role="note" className="m-0 rounded-[12px] bg-blush px-3 py-2 text-[13px] text-rose">
+            None of the switched-on ways are set up on the server yet, so shoppers are offered email
+            and password until they are.
+          </p>
+        ) : null}
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="submit" variant="dark" size="sm" disabled={busy}>
+            {busy ? 'saving…' : 'save sign-in'}
+          </Button>
+          <span role="status" className="text-[14px] text-sage">
+            {saved}
+          </span>
+        </div>
+      </fieldset>
+    </form>
+  );
+}
+
+/** /admin/settings: customer sign-in, then every rule in section 11 with a live summary. */
 export function SettingsAdmin() {
   const { data, error } = useAdminData<{ settings: CheckoutSettings }>('/admin/settings/checkout');
+  const auth = useAdminData<AdminAuthSettingsResponse>('/admin/settings/auth');
   return (
-    <AdminPage title="COD & checkout rules">
+    <AdminPage title="sign-in, COD & checkout rules">
+      <ErrorNote message={auth.error} />
+      {auth.data ? <SignInMethods initial={auth.data} /> : null}
       <ErrorNote message={error} />
       {data ? <Editor initial={data.settings} /> : <Loading />}
     </AdminPage>

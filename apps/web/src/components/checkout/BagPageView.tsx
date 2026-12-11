@@ -13,6 +13,7 @@ import { toast } from '@/components/ui/Toast';
 import { useBagView } from '@/lib/bag-view';
 import { useCartStore } from '@/lib/cart';
 import { useUiStore } from '@/lib/ui';
+import { toggleWishlist } from '@/lib/session';
 import { useWishlistStore } from '@/lib/wishlist';
 
 /** The bag page (section 3): lines, quantity, remove, move to wishlist, progress, subtotal. */
@@ -24,7 +25,6 @@ export function BagPageView({ settings }: { settings: StorefrontSettings }) {
   const giftWrap = useCartStore((s) => s.giftWrap);
   const setGiftWrap = useCartStore((s) => s.setGiftWrap);
   const wished = useWishlistStore((s) => s.productIds);
-  const toggleWish = useWishlistStore((s) => s.toggle);
   const count = view.lines.reduce((n, l) => n + l.quantity, 0);
 
   const heading = (
@@ -157,7 +157,7 @@ export function BagPageView({ settings }: { settings: StorefrontSettings }) {
                         className="min-h-6 border-0 bg-transparent p-0 text-[13px] underline underline-offset-2"
                         aria-label={`Move ${line.name} to wishlist`}
                         onClick={() => {
-                          if (!wished.includes(productId)) toggleWish(productId);
+                          if (!wished.includes(productId)) void toggleWishlist(productId);
                           remove(line.id);
                           toast(`${line.name} moved to your wishlist`, {
                             label: 'view wishlist',

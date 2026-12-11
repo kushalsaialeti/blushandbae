@@ -35,8 +35,11 @@ describe('customer auth', () => {
       email: 'riya@example.com',
       name: 'Riya Sharma',
       phone: '9876543210',
+      phoneVerified: false,
+      hasPassword: true,
     });
-    expect(JSON.stringify(res.body)).not.toMatch(/password|hash|token/i);
+    // No hash, no token: only the hasPassword flag mentions passwords.
+    expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|password_hash|\$2[aby]\$|token/i);
 
     const cookies = cookiesOf(res);
     const at = cookies.get('bb_at') ?? '';

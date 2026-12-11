@@ -19,7 +19,6 @@ export function LoginForm({ next }: { next: string | null }) {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const nextQuery = next ? `?next=${encodeURIComponent(next)}` : '';
 
   const submit = async () => {
     setMessage(null);
@@ -88,12 +87,6 @@ export function LoginForm({ next }: { next: string | null }) {
       <Button type="submit" variant="dark" fullWidth disabled={busy}>
         {busy ? 'signing in…' : 'sign in'}
       </Button>
-      <p className="muted m-0 text-center text-[14px]">
-        New here?{' '}
-        <Link href={`/register${nextQuery}`} className="text-rose underline underline-offset-2">
-          create an account
-        </Link>
-      </p>
     </form>
   );
 }

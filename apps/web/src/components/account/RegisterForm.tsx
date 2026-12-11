@@ -1,7 +1,6 @@
 'use client';
 
 import { registerSchema } from '@bb/shared';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
@@ -99,15 +98,6 @@ export function RegisterForm({ next }: { next: string | null }) {
       <Button type="submit" variant="dark" fullWidth disabled={busy}>
         {busy ? 'creating your account…' : 'create account'}
       </Button>
-      <p className="muted m-0 text-center text-[14px]">
-        Already have one?{' '}
-        <Link
-          href={`/login${next ? `?next=${encodeURIComponent(next)}` : ''}`}
-          className="text-rose underline underline-offset-2"
-        >
-          sign in
-        </Link>
-      </p>
     </form>
   );
 }

@@ -123,7 +123,7 @@ test('phone: tab bar, "more" sheet and search', async ({ page }) => {
   await tabs.getByRole('button', { name: 'more' }).click();
   const sheet = page.getByRole('dialog', { name: 'menu' });
   await expect(sheet).toBeVisible();
-  await sheet.getByRole('link', { name: 'COD & checkout' }).click();
+  await sheet.getByRole('link', { name: 'sign-in & checkout' }).click();
   await expect(page).toHaveURL(/\/admin\/settings$/);
   await expect(sheet).toBeHidden();
 

@@ -70,7 +70,7 @@ export const ADMIN_NAV_GROUPS: readonly NavGroup[] = [
     id: 'admin',
     label: 'administration',
     items: [
-      { href: '/admin/settings', label: 'COD & checkout', need: 'settings' },
+      { href: '/admin/settings', label: 'sign-in & checkout', need: 'settings' },
       { href: '/admin/team', label: 'team', need: 'super' },
       { href: '/admin/audit', label: 'audit log', need: 'super' },
     ],

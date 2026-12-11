@@ -14,6 +14,7 @@ import {
   openSummary,
   placeOrder,
   randomPhone,
+  signUpShopper,
   variantsOf,
   WRITE,
 } from './helpers';
@@ -21,6 +22,10 @@ import {
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 test.describe('bag', () => {
+  test.beforeEach(async ({ page }) => {
+    await signUpShopper(page.request);
+  });
+
   test('the drawer and the bag page lead to checkout; lines can move to the wishlist', async ({
     page,
   }) => {
@@ -52,6 +57,10 @@ test.describe('bag', () => {
 });
 
 test.describe('checkout', () => {
+  test.beforeEach(async ({ page }) => {
+    await signUpShopper(page.request);
+  });
+
   test('prepaid order is paid and confirmed', async ({ page }) => {
     await addToBag(page, 'bunny-plush-bag-charm');
     await page.goto('/checkout');
@@ -195,6 +204,9 @@ test.describe('payments (API level)', () => {
             id: `pay_e2e_${Date.now()}`,
             order_id: placed.payment?.gatewayOrderId,
             amount: placed.order.total,
+            currency: 'INR',
+            status: 'captured',
+            method: 'upi',
           },
         },
       },
@@ -243,11 +255,28 @@ test.describe('payments (API level)', () => {
     await expect(
       page.getByText('This order was cancelled because the payment wasn’t completed.'),
     ).toBeVisible();
-    const retry = await request.post(
-      `/api/orders/${placed.order.number}/pay?t=${placed.accessToken}`,
-      { headers: WRITE },
-    );
+    const retry = await request.post(`/api/orders/${placed.order.number}/pay`, {
+      headers: WRITE,
+    });
     expect(retry.status()).toBe(409);
+  });
+
+  test('a signed-out shopper is sent to sign in before checkout, and the API refuses guest orders', async ({
+    page,
+    request,
+  }) => {
+    await page.context().clearCookies();
+    await addToBag(page, 'cherry-bow-keychain');
+    await page.goto('/checkout');
+    await expect(page).toHaveURL(/\/login\?next=%2Fcheckout$/);
+    await expect(page.getByText('Sign in to check out. Your bag is saved.')).toBeVisible();
+
+    const [v] = await variantsOf(request, 'cherry-bow-keychain');
+    const res = await page.request.post('/api/orders', {
+      headers: WRITE,
+      data: { items: [{ variantId: v?.id ?? '', quantity: 1 }], paymentMethod: 'cod' },
+    });
+    expect(res.status()).toBe(401);
   });
 
   test('the success page needs the order token', async ({ page, request }) => {

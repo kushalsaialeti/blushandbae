@@ -99,6 +99,30 @@ export const envSchema = z
     RAZORPAY_KEY_SECRET: optionalString,
     RAZORPAY_WEBHOOK_SECRET: optionalString,
 
+    /**
+     * Google sign-in (OAuth client of type "Web application"). Authorised redirect URI:
+     * <WEB_ORIGIN>/api/auth/google/callback. Both empty: Google sign-in is unavailable.
+     */
+    GOOGLE_CLIENT_ID: optionalString,
+    GOOGLE_CLIENT_SECRET: optionalString,
+
+    /**
+     * Who sends phone sign-in codes. console: printed in the API log (development only; refused
+     * for shoppers in production). whatsapp: a WhatsApp Business authentication template with a
+     * copy-code button, through Meta's Cloud API.
+     */
+    OTP_PROVIDER: z.enum(['console', 'whatsapp']).default('console'),
+    WHATSAPP_ACCESS_TOKEN: optionalString,
+    WHATSAPP_PHONE_NUMBER_ID: optionalString,
+    /** Name of the approved authentication template (category AUTHENTICATION, copy-code button). */
+    WHATSAPP_OTP_TEMPLATE: optionalString,
+    WHATSAPP_OTP_LANGUAGE: z.string().trim().min(2).max(10).default('en'),
+    WHATSAPP_API_VERSION: z
+      .string()
+      .trim()
+      .regex(/^v\d+\.\d+$/, { message: 'WHATSAPP_API_VERSION looks like v23.0.' })
+      .default('v23.0'),
+
     CLOUDINARY_CLOUD_NAME: optionalString,
     CLOUDINARY_API_KEY: optionalString,
     CLOUDINARY_API_SECRET: optionalString,
@@ -150,6 +174,28 @@ export const envSchema = z
             code: 'custom',
             path: [key],
             message: `${key} is required for Razorpay.`,
+          });
+        }
+      }
+    }
+    if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GOOGLE_CLIENT_SECRET'],
+        message: 'Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither.',
+      });
+    }
+    if (env.OTP_PROVIDER === 'whatsapp') {
+      for (const key of [
+        'WHATSAPP_ACCESS_TOKEN',
+        'WHATSAPP_PHONE_NUMBER_ID',
+        'WHATSAPP_OTP_TEMPLATE',
+      ] as const) {
+        if (!env[key]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: `${key} is required when OTP_PROVIDER=whatsapp.`,
           });
         }
       }

@@ -6,6 +6,7 @@
 import {
   DEFAULT_CHECKOUT_SETTINGS,
   ORDER_STATUSES,
+  authSettingsSchema,
   checkoutSettingsSchema,
   emailSchema,
   orderNumberSchema,
@@ -63,8 +64,21 @@ export function testHooksRouter(ctx: RouteContext): Router {
     ctx.content.clearCache();
   };
 
+  /**
+   * e2e signs shoppers up with email + password (no Google account in a test run): that method
+   * is switched on alongside the launch default.
+   */
+  const E2E_AUTH = { emailPassword: true, google: true, phoneOtp: false };
+  async function saveAuth(value: unknown) {
+    const auth = parse(authSettingsSchema, value);
+    await ctx.db.update(settings).set({ auth }).where(eq(settings.id, 1));
+    ctx.settings.clearCache();
+    return auth;
+  }
+
   r.post('/reset', async (_req, res) => {
     await saveSettings(DEFAULT_CHECKOUT_SETTINGS);
+    await saveAuth(E2E_AUTH);
     await resetContent();
     for (const p of seedProducts) {
       for (const v of p.variants) {
@@ -115,6 +129,11 @@ export function testHooksRouter(ctx: RouteContext): Router {
     const current = await ctx.settings.getCheckout();
     const patch = z.record(z.string(), z.unknown()).parse(req.body);
     res.json({ settings: await saveSettings({ ...current, ...patch }) });
+  });
+
+  /** Switches customer sign-in methods (e.g. to see the sign-in page with Google only). */
+  r.post('/auth-settings', async (req, res) => {
+    res.json({ auth: await saveAuth(req.body) });
   });
 
   /** Website content back to the launch defaults. */

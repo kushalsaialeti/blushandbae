@@ -13,7 +13,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { giftBoxLines, giftWraps, orderItems, orders, variants } from '../src/db/schema';
 import { expireOrders } from '../src/services/orders';
-import { client, createTestApi, type TestApi } from './helpers';
+import { client, createTestApi, shopper, type TestApi } from './helpers';
 
 let api: TestApi;
 let config: GiftingConfig;
@@ -257,7 +257,9 @@ describe('ordering a built box', () => {
   it('stores the box, its contents and the note; takes stock for each item', async () => {
     const huggie = item('pearl-drop-huggie-hoops');
     const [before] = await api.db.select().from(variants).where(eq(variants.id, huggie.variantId));
-    const res = await client(api.app).post('/api/orders', orderBody({ giftBoxes: [classicBox()] }));
+    const res = await (
+      await shopper(api.app)
+    ).post('/api/orders', orderBody({ giftBoxes: [classicBox()] }));
     expect(res.status).toBe(201);
     const created = res.body as CreateOrderResponse;
     const [after] = await api.db.select().from(variants).where(eq(variants.id, huggie.variantId));
@@ -304,10 +306,9 @@ describe('ordering a built box', () => {
   it('puts box items back when an unpaid box order expires', async () => {
     const teddy = item('teddy-20cm');
     const [before] = await api.db.select().from(variants).where(eq(variants.id, teddy.variantId));
-    const res = await client(api.app).post(
-      '/api/orders',
-      orderBody({ paymentMethod: 'online', giftBoxes: [classicBox()] }),
-    );
+    const res = await (
+      await shopper(api.app)
+    ).post('/api/orders', orderBody({ paymentMethod: 'online', giftBoxes: [classicBox()] }));
     expect(res.status).toBe(201);
     await expireOrders(api.db, new Date(Date.now() + 31 * 60_000));
     const [after] = await api.db.select().from(variants).where(eq(variants.id, teddy.variantId));

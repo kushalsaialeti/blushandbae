@@ -6,6 +6,7 @@ export * from './catalog';
 export * from './checkout';
 export * from './gifting';
 export * from './account';
+export * from './auth';
 export * from './admin';
 export * from './content';
 export * from './media';

@@ -8,6 +8,10 @@ import {
   changePasswordSchema,
   idSchema,
   orderNumberSchema,
+  otpRequestSchema,
+  otpVerifySchema,
+  OTP_RESEND_S,
+  OTP_TTL_S,
   pagingSchema,
   profileSchema,
   reviewSchema,
@@ -16,10 +20,11 @@ import {
   type AccountOrderDetail,
   type AccountOrderSummary,
   type AddressInput,
+  type OtpRequestResponse,
   type Paged,
   type SavedAddress,
 } from '@bb/shared';
-import { and, asc, count, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import { Router, type Request } from 'express';
 import type { Db } from '../db/client';
 import {
@@ -41,10 +46,12 @@ import {
   revokeAllSessions,
   verifyPassword,
 } from '../lib/auth';
-import { HttpError, notFound, parse, unauthorized } from '../lib/http';
+import { conflict, HttpError, notFound, parse, unauthorized } from '../lib/http';
 import { limiter } from '../lib/rate-limit';
+import { requireAuthMethod } from '../services/auth-methods';
 import { orderView } from '../services/orders';
-import { retireResetLinks } from './auth';
+import { issueOtp, OtpSendError, verifyOtp } from '../services/otp';
+import { isUniqueViolation, publicUser, retireResetLinks } from './auth';
 import { createReview } from '../services/reviews';
 import type { RouteContext } from './context';
 
@@ -56,10 +63,6 @@ function user(req: Request): UserRow {
   const u = me.get(req);
   if (!u) throw unauthorized();
   return u;
-}
-
-function publicUser(u: UserRow) {
-  return { id: u.id, email: u.email, name: u.name, phone: u.phone };
 }
 
 function addressView(a: typeof addresses.$inferSelect): SavedAddress {
@@ -359,12 +362,83 @@ export function accountRouter(ctx: RouteContext): Router {
   r.patch('/profile', async (req, res) => {
     const u = user(req);
     const input = parse(profileSchema, req.body);
+    const phone = input.phone ?? null;
     const [updated] = await db
       .update(users)
-      .set({ name: input.name, phone: input.phone ?? null })
+      // A different number is unproven again (it can't sign in until verified).
+      .set(
+        phone === u.phone
+          ? { name: input.name }
+          : { name: input.name, phone, phoneVerifiedAt: null },
+      )
       .where(eq(users.id, u.id))
       .returning();
     res.json({ user: publicUser(updated ?? u) });
+  });
+
+  // ---------- verify a mobile number (so it can sign in) ----------
+
+  const otpLimit = limiter(ctx.rateLimits.auth, { store: { db, name: 'phone-verify' } });
+  const phoneOn = requireAuthMethod(ctx, 'phoneOtp');
+
+  r.post('/phone/otp', otpLimit, phoneOn, async (req, res) => {
+    const u = user(req);
+    const { phone } = parse(otpRequestSchema, req.body);
+    const [owner] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.phone, phone), isNotNull(users.phoneVerifiedAt), ne(users.id, u.id)))
+      .limit(1);
+    if (owner) throw conflict('This number is already verified on another account.', 'phone_taken');
+    const code = await issueOtp(db, env, {
+      phone,
+      purpose: 'verify',
+      userId: u.id,
+      now: ctx.now(),
+    });
+    try {
+      await ctx.otp.send(phone, code);
+    } catch (err: unknown) {
+      if (!(err instanceof OtpSendError)) throw err;
+      ctx.logger.error({ reason: err.message }, 'verification code not sent');
+      throw new HttpError(
+        502,
+        'otp_send_failed',
+        'We couldn’t send your code just now. Please try again in a moment.',
+      );
+    }
+    const body: OtpRequestResponse = { ok: true, expiresIn: OTP_TTL_S, resendIn: OTP_RESEND_S };
+    res.json(body);
+  });
+
+  r.post('/phone/verify', otpLimit, phoneOn, async (req, res) => {
+    const u = user(req);
+    const { phone, code } = parse(otpVerifySchema, req.body);
+    const ok = await verifyOtp(db, env, {
+      phone,
+      purpose: 'verify',
+      userId: u.id,
+      code,
+      now: ctx.now(),
+    });
+    if (!ok) {
+      throw new HttpError(400, 'invalid_code', 'That code isn’t right or has expired.', {
+        code: ['That code isn’t right or has expired.'],
+      });
+    }
+    try {
+      const [updated] = await db
+        .update(users)
+        .set({ phone, phoneVerifiedAt: ctx.now() })
+        .where(eq(users.id, u.id))
+        .returning();
+      res.json({ user: publicUser(updated ?? u) });
+    } catch (err: unknown) {
+      if (isUniqueViolation(err)) {
+        throw conflict('This number is already verified on another account.', 'phone_taken');
+      }
+      throw err;
+    }
   });
 
   r.post(
@@ -373,6 +447,13 @@ export function accountRouter(ctx: RouteContext): Router {
     async (req, res) => {
       const u = user(req);
       const input = parse(changePasswordSchema, req.body);
+      if (u.passwordHash === null) {
+        throw new HttpError(
+          400,
+          'no_password',
+          'Your account signs in with Google or your mobile number, so there’s no password to change.',
+        );
+      }
       if (!(await verifyPassword(input.currentPassword, u.passwordHash))) {
         throw new HttpError(400, 'wrong_password', 'Your current password isn’t right.', {
           currentPassword: ['Your current password isn’t right.'],

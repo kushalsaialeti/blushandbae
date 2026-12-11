@@ -39,6 +39,8 @@ import type { RouteContext } from './routes/context';
 import { createCatalogService } from './services/catalog';
 import { createNotifier, type Notifier } from './services/notify';
 import { createPaymentProvider, type PaymentProvider } from './services/payments';
+import { createGoogleAuthFromEnv, type GoogleAuth } from './services/google';
+import { createOtpSender, type OtpSender } from './services/otp';
 import { createPincodeLookup, type PincodeLookup } from './services/pincode';
 import { createContentService, type ContentService } from './services/content';
 import { createCloudinaryLookup, type MediaLookup } from './services/media';
@@ -60,6 +62,10 @@ export interface AppDeps {
   /** Tells the storefront to drop its cached content after a publish (tests pass a fake). */
   storefront?: StorefrontRefresher;
   payments?: PaymentProvider;
+  /** Google sign-in (tests pass a fake; null turns it off). Default: from the environment. */
+  google?: GoogleAuth | null;
+  /** Phone code sender (tests pass one that records codes). Default: from the environment. */
+  otp?: OtpSender;
   pincode?: PincodeLookup;
   now?: () => Date;
 }
@@ -85,6 +91,8 @@ export function createApp(deps: AppDeps): Express {
       }),
     mediaLookup: deps.mediaLookup ?? createCloudinaryLookup(deps.env),
     payments: deps.payments ?? createPaymentProvider(deps.env),
+    google: deps.google === undefined ? createGoogleAuthFromEnv(deps.env) : deps.google,
+    otp: deps.otp ?? createOtpSender(deps.env, deps.logger),
     pincode: deps.pincode ?? createPincodeLookup(deps.env.PINCODE_LOOKUP_URL),
     now,
   };

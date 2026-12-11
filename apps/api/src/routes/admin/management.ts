@@ -3,7 +3,10 @@
  * only, the team (3-admin cap, section 11.4) and the audit log.
  */
 import {
+  AUTH_METHODS,
+  AUTH_METHOD_LABELS,
   MAX_ACTIVE_ADMINS,
+  authSettingsSchema,
   checkoutSettingsSchema,
   couponFormSchema,
   customerUpdateSchema,
@@ -14,6 +17,7 @@ import {
   type AdminCoupon,
   type AdminCustomer,
   type AuditEntry,
+  type AuthSettings,
   type CheckoutSettings,
   type TeamMember,
   type TeamResponse,
@@ -25,6 +29,7 @@ import type { Db } from '../../db/client';
 import { auditLogs, coupons, orders, settings, users } from '../../db/schema';
 import { currentAdmin, hashPassword, requireAdmin, requireSuperAdmin } from '../../lib/auth';
 import { conflict, HttpError, notFound, parse } from '../../lib/http';
+import { authMethods } from '../../services/auth-methods';
 import type { RouteContext } from '../context';
 import { audit, changes, isUniqueViolation } from './audit-helpers';
 
@@ -59,6 +64,56 @@ export function adminSettingsRouter(ctx: RouteContext): Router {
     const keys = Object.keys(next) as (keyof CheckoutSettings)[];
     await audit(ctx, req, 'settings.checkout', 'settings', '1', changes(before, next, keys));
     res.json({ settings: next });
+  });
+
+  /** Customer sign-in methods: what's switched on, what the server is set up for, what's live. */
+  r.get('/auth', async (_req, res) => {
+    res.json(await authMethods(ctx));
+  });
+
+  /**
+   * Switches sign-in methods on or off (at least one stays on). A method can't be switched on
+   * before the server is set up for it (Google keys, a WhatsApp sender).
+   */
+  r.put('/auth', async (req, res) => {
+    const next = parse(authSettingsSchema, req.body);
+    const { settings: before, configured } = await authMethods(ctx);
+    for (const m of AUTH_METHODS) {
+      if (next[m] && !before[m] && !configured[m]) {
+        throw new HttpError(
+          422,
+          'not_configured',
+          m === 'google'
+            ? 'Google sign-in needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET set on the server first.'
+            : m === 'phoneOtp'
+              ? 'Mobile sign-in needs the WhatsApp sender (OTP_PROVIDER=whatsapp and its keys) set on the server first.'
+              : `${AUTH_METHOD_LABELS[m]} can’t be switched on.`,
+          { [m]: ['Not set up on the server yet.'] },
+        );
+      }
+    }
+    await ctx.db
+      .insert(settings)
+      .values({
+        id: 1,
+        checkout: await ctx.settings.getCheckout(),
+        auth: next,
+        updatedBy: currentAdmin(req).id,
+      })
+      .onConflictDoUpdate({
+        target: settings.id,
+        set: { auth: next, updatedAt: new Date(), updatedBy: currentAdmin(req).id },
+      });
+    ctx.settings.clearCache();
+    await audit(
+      ctx,
+      req,
+      'settings.auth',
+      'settings',
+      '1',
+      changes<AuthSettings>(before, next, AUTH_METHODS),
+    );
+    res.json(await authMethods(ctx));
   });
   return r;
 }

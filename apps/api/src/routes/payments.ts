@@ -1,144 +1,169 @@
 /**
- * Payments (/api/payments). Confirmation happens on a verified signature (the browser's verify
- * call) or a verified webhook, whichever arrives first; both are idempotent.
+ * Payments (/api/payments). An order is confirmed only by a payment the server has checked twice:
+ * a valid Razorpay signature (HMAC-SHA256, constant-time) and the gateway's own record of the
+ * payment (right order, INR, exactly the priced total, captured; authorized ones are captured
+ * here). The browser's verify call and the webhook both go through services/payment-flow.ts and
+ * are idempotent; whichever arrives first confirms. Every step is written to the payment log.
  */
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import {
   mockPaySchema,
-  orderAccessQuerySchema,
   paymentFailedSchema,
   verifyPaymentSchema,
   type PaymentResultResponse,
 } from '@bb/shared';
 import { eq } from 'drizzle-orm';
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import type { Db } from '../db/client';
 import { orders, paymentEvents } from '../db/schema';
+import { currentCustomer, requireCustomer } from '../lib/auth';
 import { badRequest, HttpError, notFound, parse } from '../lib/http';
 import { sendOrderConfirmation } from '../lib/order-mail';
-import { verifyOrderToken } from '../lib/order-token';
 import { limiter } from '../lib/rate-limit';
+import { findOrderByNumber, recordPaymentFailure } from '../services/orders';
+import { recordRefund, settlePayment, type SettleDeps } from '../services/payment-flow';
+import { logPayment } from '../services/payment-log';
 import {
-  addEvent,
-  confirmPayment,
-  findOrderByNumber,
-  recordPaymentFailure,
-} from '../services/orders';
-import { mockSecrets, paymentSignature } from '../services/payments';
+  mockSecrets,
+  parseGatewayPayment,
+  paymentSignature,
+  PaymentGatewayError,
+} from '../services/payments';
 import type { RouteContext } from './context';
 
-const lateMessage =
-  'This order expired before your payment came through. Please contact us with your order number and we’ll sort it out.';
+type OrderRow = typeof orders.$inferSelect;
 
-/** Reads `payload.payment.entity` from a Razorpay webhook body. */
-function paymentEntity(
-  body: unknown,
-): { id: string; orderId: string; amount: number; error?: string } | null {
-  if (typeof body !== 'object' || body === null || !('payload' in body)) return null;
-  const payload = body.payload;
-  if (typeof payload !== 'object' || payload === null || !('payment' in payload)) return null;
-  const payment = payload.payment;
-  if (typeof payment !== 'object' || payment === null || !('entity' in payment)) return null;
-  const e = payment.entity;
-  if (typeof e !== 'object' || e === null) return null;
-  const id = 'id' in e ? e.id : null;
-  const orderId = 'order_id' in e ? e.order_id : null;
-  const amount = 'amount' in e ? e.amount : null;
-  if (typeof id !== 'string' || typeof orderId !== 'string' || typeof amount !== 'number') {
-    return null;
+const lateMessage =
+  'This order expired before your payment came through. We’ve flagged it for a refund; please contact us with your order number if you have questions.';
+
+// ---------- webhook payload readers (the body is already signature-checked) ----------
+
+function at(body: unknown, ...path: string[]): unknown {
+  let v: unknown = body;
+  for (const key of path) {
+    if (typeof v !== 'object' || v === null || !(key in v)) return undefined;
+    v = (v as Record<string, unknown>)[key];
   }
-  const error =
-    'error_description' in e && typeof e.error_description === 'string'
-      ? e.error_description.slice(0, 300)
-      : undefined;
-  return { id, orderId, amount, ...(error ? { error } : {}) };
+  return v;
 }
 
 function eventName(body: unknown): string {
-  return typeof body === 'object' &&
-    body !== null &&
-    'event' in body &&
-    typeof body.event === 'string'
-    ? body.event
-    : 'unknown';
-}
-
-/** Applies one verified webhook event. Runs inside the payment_events transaction. */
-/** Returns the order this event confirmed, if any (to email after the commit). */
-async function applyWebhook(tx: Db, body: unknown): Promise<typeof orders.$inferSelect | null> {
-  const event = eventName(body);
-  const entity = paymentEntity(body);
-  if (!entity) return null;
-  const [order] = await tx
-    .select()
-    .from(orders)
-    .where(eq(orders.gatewayOrderId, entity.orderId))
-    .limit(1);
-  if (!order) return null;
-
-  if (event === 'payment.captured' || event === 'order.paid') {
-    if (entity.amount !== order.total) {
-      // Never confirm an order for a different amount than the server priced.
-      await addEvent(tx, order.id, 'amount_mismatch', `webhook amount ${entity.amount}`);
-      return null;
-    }
-    const done = await confirmPayment(tx, { gatewayOrderId: entity.orderId }, entity.id, 'webhook');
-    return done.outcome === 'confirmed' ? done.order : null;
-  } else if (event === 'payment.failed') {
-    await recordPaymentFailure(tx, order.id, entity.error ?? 'payment failed');
-  }
-  return null;
+  const e = at(body, 'event');
+  return typeof e === 'string' ? e.slice(0, 100) : 'unknown';
 }
 
 export function paymentsRouter(ctx: RouteContext): Router {
   const r = Router();
   const strict = limiter(ctx.rateLimits.checkout, { store: { db: ctx.db, name: 'payments' } });
+  const signedIn = requireCustomer(ctx.env, ctx.db);
+  const deps = (db: Db): SettleDeps => ({ db, logger: ctx.logger, payments: ctx.payments });
 
-  const result = (order: typeof orders.$inferSelect): PaymentResultResponse => ({
+  const result = (order: OrderRow): PaymentResultResponse => ({
     order: { number: order.number, status: order.status, paymentStatus: order.paymentStatus },
   });
 
-  /** The browser hands back Razorpay Checkout's result; the signature decides. */
-  r.post('/verify', strict, async (req, res) => {
+  /** The signed-in shopper's own order (same 404 for "no such order" and "not yours"). */
+  async function ownOrder(req: Request, number: string): Promise<OrderRow> {
+    const me = currentCustomer(req);
+    const order = await findOrderByNumber(ctx.db, number);
+    if (!me || order?.userId !== me.id) throw notFound('We couldn’t find that order.');
+    return order;
+  }
+
+  /** The browser hands back Razorpay Checkout's result; the signature and the gateway decide. */
+  r.post('/verify', strict, signedIn, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
     const input = parse(verifyPaymentSchema, req.body);
-    const order = await findOrderByNumber(ctx.db, input.orderNumber);
-    if (order?.gatewayOrderId !== input.gatewayOrderId) {
+    const order = await ownOrder(req, input.orderNumber);
+    if (order.gatewayOrderId !== input.gatewayOrderId) {
       throw notFound('We couldn’t find that payment.');
     }
+    const log = {
+      orderId: order.id,
+      orderNumber: order.number,
+      provider: ctx.payments.name,
+      source: 'verify' as const,
+      gatewayOrderId: input.gatewayOrderId,
+      gatewayPaymentId: input.gatewayPaymentId,
+    };
     const valid = ctx.payments.verifyPaymentSignature({
       gatewayOrderId: input.gatewayOrderId,
       gatewayPaymentId: input.gatewayPaymentId,
       signature: input.signature,
     });
     if (!valid) {
-      ctx.logger.warn({ order: order.number }, 'payment signature rejected');
+      await logPayment(ctx.db, ctx.logger, { ...log, kind: 'signature_rejected' });
       throw new HttpError(
         400,
         'invalid_signature',
         'We couldn’t verify this payment. If money left your account, contact us with your order number.',
       );
     }
-    const { outcome, order: after } = await confirmPayment(
-      ctx.db,
-      { gatewayOrderId: input.gatewayOrderId },
-      input.gatewayPaymentId,
-      'verify',
-    );
-    if (outcome === 'paid_after_cancel') throw new HttpError(409, 'order_expired', lateMessage);
-    if (outcome === 'confirmed' && after) await sendOrderConfirmation(ctx, after);
-    res.json(result(after ?? order));
+    if (order.paymentStatus === 'paid') {
+      res.json(result(order));
+      return;
+    }
+
+    let payment;
+    try {
+      payment = await ctx.payments.fetchPayment(input.gatewayPaymentId);
+    } catch (err: unknown) {
+      if (!(err instanceof PaymentGatewayError)) throw err;
+      // Signature is genuine but Razorpay can't be asked right now: the webhook (or the expiry
+      // sweep's reconciliation) confirms it. The success page waits for that.
+      await logPayment(ctx.db, ctx.logger, { ...log, kind: 'verify_deferred', note: err.message });
+      res.status(202).json(result(order));
+      return;
+    }
+    if (!payment) {
+      await logPayment(ctx.db, ctx.logger, { ...log, kind: 'mismatch', note: 'payment not found' });
+      throw new HttpError(
+        400,
+        'payment_not_found',
+        'We couldn’t find this payment with our payment partner. Please try again.',
+      );
+    }
+
+    const settled = await settlePayment(deps(ctx.db), order, payment, 'verify');
+    switch (settled.kind) {
+      case 'confirmed':
+        await sendOrderConfirmation(ctx, settled.order);
+        res.json(result(settled.order));
+        return;
+      case 'already_paid':
+        res.json(result(settled.order));
+        return;
+      case 'paid_after_cancel':
+        throw new HttpError(409, 'order_expired', lateMessage);
+      case 'deferred':
+        res.status(202).json(result(order));
+        return;
+      case 'not_paid':
+        throw new HttpError(402, 'payment_failed', `${settled.reason} You can try again.`);
+      case 'mismatch':
+        throw new HttpError(
+          400,
+          'payment_mismatch',
+          'This payment doesn’t match your order. If money left your account, contact us with your order number.',
+        );
+    }
   });
 
   /** The payment sheet reported a failed attempt. The order stays payable until it expires. */
-  r.post('/failed', strict, async (req, res) => {
+  r.post('/failed', strict, signedIn, async (req, res) => {
     const input = parse(paymentFailedSchema, req.body);
-    const { t } = parse(orderAccessQuerySchema, req.query);
-    const order = await findOrderByNumber(ctx.db, input.orderNumber);
-    if (!order || !(await verifyOrderToken(ctx.env, order.number, t))) {
-      throw notFound('We couldn’t find that order.');
-    }
+    const order = await ownOrder(req, input.orderNumber);
     if (order.status === 'pending_payment') {
       await recordPaymentFailure(ctx.db, order.id, input.reason);
+      await logPayment(ctx.db, ctx.logger, {
+        orderId: order.id,
+        orderNumber: order.number,
+        provider: ctx.payments.name,
+        kind: 'failed',
+        source: 'browser',
+        gatewayOrderId: order.gatewayOrderId,
+        note: input.reason ?? null,
+      });
     }
     res.json(result(order));
   });
@@ -147,36 +172,94 @@ export function paymentsRouter(ctx: RouteContext): Router {
    * Mock provider only: stands in for Razorpay Checkout, answering with a correctly signed
    * payment (or a decline) so the real verify path runs. Absent with Razorpay.
    */
-  r.post('/mock/pay', strict, async (req, res) => {
-    if (ctx.payments.name !== 'mock') throw notFound();
+  r.post('/mock/pay', strict, signedIn, async (req, res) => {
+    if (ctx.payments.name !== 'mock' || !ctx.payments.simulatePayment) throw notFound();
     const input = parse(mockPaySchema, req.body);
     const [order] = await ctx.db
-      .select({ number: orders.number })
+      .select({ number: orders.number, userId: orders.userId })
       .from(orders)
       .where(eq(orders.gatewayOrderId, input.gatewayOrderId))
       .limit(1);
-    if (!order) throw notFound('We couldn’t find that payment.');
+    if (order?.userId !== currentCustomer(req)?.id) {
+      throw notFound('We couldn’t find that payment.');
+    }
+    const payment = ctx.payments.simulatePayment(input.gatewayOrderId, input.outcome);
     if (input.outcome === 'failure') {
-      res.json({ failed: true, reason: 'Test payment declined.' });
+      res.json({ failed: true, reason: payment.errorDescription ?? 'Test payment declined.' });
       return;
     }
-    const gatewayPaymentId = `mock_pay_${randomBytes(8).toString('hex')}`;
     res.json({
       failed: false,
       gatewayOrderId: input.gatewayOrderId,
-      gatewayPaymentId,
-      signature: paymentSignature(
-        mockSecrets(ctx.env).keySecret,
-        input.gatewayOrderId,
-        gatewayPaymentId,
-      ),
+      gatewayPaymentId: payment.id,
+      signature: paymentSignature(mockSecrets(ctx.env).keySecret, input.gatewayOrderId, payment.id),
     });
   });
+
+  /** Applies one verified webhook event inside its payment_events transaction. */
+  async function applyWebhook(tx: Db, body: unknown): Promise<OrderRow | null> {
+    const event = eventName(body);
+
+    if (event.startsWith('refund.')) {
+      const refund = at(body, 'payload', 'refund', 'entity');
+      const paymentId = at(refund, 'payment_id');
+      const refundId = at(refund, 'id');
+      const amount = at(refund, 'amount');
+      if (typeof paymentId !== 'string' || typeof refundId !== 'string') return null;
+      if (typeof amount !== 'number' || !Number.isInteger(amount)) return null;
+      if (event === 'refund.processed') {
+        const p = parseGatewayPayment(at(body, 'payload', 'payment', 'entity'));
+        await recordRefund(deps(tx), {
+          gatewayPaymentId: paymentId,
+          refundId,
+          amount,
+          refundedTotal: p?.amountRefunded ?? null,
+        });
+      } else if (event === 'refund.failed') {
+        const [o] = await tx
+          .select()
+          .from(orders)
+          .where(eq(orders.gatewayPaymentId, paymentId))
+          .limit(1);
+        if (o) {
+          await logPayment(tx, ctx.logger, {
+            orderId: o.id,
+            orderNumber: o.number,
+            provider: ctx.payments.name,
+            kind: 'refund_failed',
+            source: 'webhook',
+            gatewayOrderId: o.gatewayOrderId,
+            gatewayPaymentId: paymentId,
+            amount,
+            note: `refund ${refundId}`,
+          });
+        }
+      }
+      return null;
+    }
+
+    if (
+      !['payment.authorized', 'payment.captured', 'payment.failed', 'order.paid'].includes(event)
+    ) {
+      return null; // stored and acknowledged; nothing to do
+    }
+    const payment = parseGatewayPayment(at(body, 'payload', 'payment', 'entity'));
+    if (!payment?.orderId) return null;
+    const [order] = await tx
+      .select()
+      .from(orders)
+      .where(eq(orders.gatewayOrderId, payment.orderId))
+      .limit(1);
+    if (!order) return null;
+    // order.paid carries the captured payment; payment.* events carry their own status.
+    const settled = await settlePayment(deps(tx), order, payment, 'webhook');
+    return settled.kind === 'confirmed' ? settled.order : null;
+  }
 
   /**
    * Razorpay webhook (raw body, x-razorpay-signature). Each event is stored once in
    * payment_events in the same transaction that applies it, so a duplicate is ignored and a
-   * failure rolls back for Razorpay's retry.
+   * failure rolls back for Razorpay's retry (it retries on any non-2xx answer).
    */
   r.post('/webhook', async (req, res) => {
     const raw: unknown = req.body;
@@ -204,6 +287,7 @@ export function paymentsRouter(ctx: RouteContext): Router {
       if (stored.length === 0) return { duplicate: true, confirmed: null };
       return { duplicate: false, confirmed: await applyWebhook(tx, body) };
     });
+    if (duplicate) ctx.logger.info({ event: eventName(body) }, 'duplicate webhook ignored');
     if (confirmed) await sendOrderConfirmation(ctx, confirmed);
     res.json({ ok: true, duplicate });
   });

@@ -13,6 +13,7 @@ import {
   randomPhone,
   variantsOf,
   WRITE,
+  signUpShopper,
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -22,6 +23,7 @@ test.afterEach(async ({ request }) => {
 });
 
 async function checkoutWith(page: Page, phone: string, pincode = '500033') {
+  await signUpShopper(page.request);
   await addToBag(page, 'bunny-plush-bag-charm');
   await page.goto('/checkout');
   await fillCheckout(page, phone, pincode);
@@ -36,6 +38,7 @@ async function expectCodBlocked(page: Page, reason: RegExp) {
 }
 
 test('COD is offered when nothing blocks it, and needs a pincode first', async ({ page }) => {
+  await signUpShopper(page.request);
   await addToBag(page, 'bunny-plush-bag-charm');
   await page.goto('/checkout');
   await expect(page.locator('#pay-cod-sub')).toHaveText(
@@ -99,7 +102,9 @@ test('the account is blocked from COD', async ({ page }) => {
   });
   expect(res.status()).toBe(201);
   await hook(page.request, '/customers/cod-block', { email, blocked: true });
-  await checkoutWith(page, randomPhone());
+  await addToBag(page, 'bunny-plush-bag-charm');
+  await page.goto('/checkout');
+  await fillCheckout(page, randomPhone());
   await expectCodBlocked(page, /^Cash on delivery isn['’]t available on this account\./);
 });
 
@@ -108,6 +113,7 @@ test('the server refuses a COD order the rules block, whatever the browser sends
 }) => {
   await hook(request, '/settings', { codEnabled: false });
   const [v] = await variantsOf(request, 'cherry-bow-keychain');
+  await signUpShopper(request);
   const res = await request.post('/api/orders', {
     headers: WRITE,
     data: {

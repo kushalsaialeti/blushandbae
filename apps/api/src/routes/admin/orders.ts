@@ -19,6 +19,8 @@ import {
   restocksOn,
   type AdminDashboard,
   type AdminDashboardContentBlock,
+  type AdminDashboardInventory,
+  type AdminDashboardPayments,
   type AdminOrderDetail,
   type AdminOrderRow,
   type OrderStatus,
@@ -32,8 +34,10 @@ import {
   gte,
   ilike,
   inArray,
+  lt,
   lte,
   or,
+  sql,
   sum,
   type SQL,
 } from 'drizzle-orm';
@@ -43,8 +47,10 @@ import {
   orderEvents,
   orderItems,
   orders,
+  paymentTransactions,
   products,
   reviews,
+  stockMovements,
   users,
   variants,
 } from '../../db/schema';
@@ -116,6 +122,100 @@ async function catalogHealth(db: Db): Promise<NonNullable<AdminDashboard['catalo
   };
 }
 
+/** Online payments today, failed attempts today, and paid orders that were cancelled. */
+async function paymentsPanel(db: Db, since: Date): Promise<AdminDashboardPayments> {
+  const [[paid], [failed], refunds] = await Promise.all([
+    db
+      .select({ n: count(), amount: sum(paymentTransactions.amount) })
+      .from(paymentTransactions)
+      .where(
+        and(eq(paymentTransactions.kind, 'captured'), gte(paymentTransactions.createdAt, since)),
+      ),
+    db
+      .select({ n: count() })
+      .from(paymentTransactions)
+      .where(
+        and(eq(paymentTransactions.kind, 'failed'), gte(paymentTransactions.createdAt, since)),
+      ),
+    db
+      .select({
+        id: orders.id,
+        number: orders.number,
+        total: orders.total,
+        refunded: orders.amountRefunded,
+      })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.status, 'cancelled'),
+          eq(orders.paymentMethod, 'online'),
+          eq(orders.paymentStatus, 'paid'),
+          lt(orders.amountRefunded, orders.total),
+        ),
+      )
+      .orderBy(desc(orders.createdAt))
+      .limit(20),
+  ]);
+  return {
+    paidToday: { orders: paid?.n ?? 0, amount: Number(paid?.amount ?? 0) },
+    failedToday: failed?.n ?? 0,
+    needsRefund: refunds,
+  };
+}
+
+/** Stock levels across live products, units held by unpaid orders, and the latest movements. */
+async function inventoryPanel(db: Db, since: Date): Promise<AdminDashboardInventory> {
+  const live = and(eq(variants.isActive, true), eq(products.status, 'active'));
+  const [[levels], [reserved], [sold], movements] = await Promise.all([
+    db
+      .select({
+        out: sql<number>`count(*) filter (where ${variants.stock} <= 0)`.mapWith(Number),
+        low: sql<number>`count(*) filter (where ${variants.stock} > 0 and ${variants.stock} <= ${LOW_STOCK_THRESHOLD})`.mapWith(
+          Number,
+        ),
+      })
+      .from(variants)
+      .innerJoin(products, eq(products.id, variants.productId))
+      .where(live),
+    db
+      .select({ n: sum(orderItems.quantity) })
+      .from(orderItems)
+      .innerJoin(orders, eq(orders.id, orderItems.orderId))
+      .where(eq(orders.status, 'pending_payment')),
+    db
+      .select({ n: sum(orderItems.quantity) })
+      .from(orderItems)
+      .innerJoin(orders, eq(orders.id, orderItems.orderId))
+      .where(and(gte(orders.createdAt, since), inArray(orders.status, COUNTED))),
+    db
+      .select({
+        at: stockMovements.createdAt,
+        productId: products.id,
+        productName: products.name,
+        variantName: variants.name,
+        delta: stockMovements.delta,
+        stockAfter: stockMovements.stockAfter,
+        reason: stockMovements.reason,
+        orderNumber: stockMovements.orderNumber,
+      })
+      .from(stockMovements)
+      .innerJoin(variants, eq(variants.id, stockMovements.variantId))
+      .innerJoin(products, eq(products.id, variants.productId))
+      .orderBy(desc(stockMovements.createdAt))
+      .limit(12),
+  ]);
+  return {
+    outOfStock: levels?.out ?? 0,
+    lowStock: levels?.low ?? 0,
+    reservedUnpaid: Number(reserved?.n ?? 0),
+    soldToday: Number(sold?.n ?? 0),
+    movements: movements.map((m) => ({
+      ...m,
+      at: m.at.toISOString(),
+    })),
+  };
+}
+
 async function contentChanges(ctx: RouteContext): Promise<AdminDashboardContentBlock[]> {
   const blocks = await ctx.content.getAdmin();
   return CONTENT_KEYS.map((key) => {
@@ -147,55 +247,68 @@ export function adminDashboardRouter(ctx: RouteContext): Router {
     const admin = currentAdmin(req);
     const seesOrders = hasPermission(admin, 'orders');
     const since = startOfIstDay(ctx.now());
-    const [[today], [toPack], [toShip], [cod], low, latest, catalog, pending, content] =
-      await Promise.all([
-        db
-          .select({ n: count(), revenue: sum(orders.total) })
-          .from(orders)
-          .where(and(gte(orders.createdAt, since), inArray(orders.status, COUNTED))),
-        db.select({ n: count() }).from(orders).where(eq(orders.status, 'confirmed')),
-        db.select({ n: count() }).from(orders).where(eq(orders.status, 'packed')),
-        db
-          .select({ n: count(), amount: sum(orders.total) })
-          .from(orders)
-          .where(
-            and(
-              eq(orders.paymentMethod, 'cod'),
-              eq(orders.paymentStatus, 'pending'),
-              inArray(orders.status, ['confirmed', 'packed', 'shipped', 'delivered']),
-            ),
+    const [
+      [today],
+      [toPack],
+      [toShip],
+      [cod],
+      low,
+      latest,
+      catalog,
+      pending,
+      content,
+      payments,
+      inventory,
+    ] = await Promise.all([
+      db
+        .select({ n: count(), revenue: sum(orders.total) })
+        .from(orders)
+        .where(and(gte(orders.createdAt, since), inArray(orders.status, COUNTED))),
+      db.select({ n: count() }).from(orders).where(eq(orders.status, 'confirmed')),
+      db.select({ n: count() }).from(orders).where(eq(orders.status, 'packed')),
+      db
+        .select({ n: count(), amount: sum(orders.total) })
+        .from(orders)
+        .where(
+          and(
+            eq(orders.paymentMethod, 'cod'),
+            eq(orders.paymentStatus, 'pending'),
+            inArray(orders.status, ['confirmed', 'packed', 'shipped', 'delivered']),
           ),
-        db
-          .select({
-            productId: products.id,
-            productName: products.name,
-            variantName: variants.name,
-            stock: variants.stock,
-          })
-          .from(variants)
-          .innerJoin(products, eq(products.id, variants.productId))
-          .where(
-            and(
-              eq(variants.isActive, true),
-              eq(products.status, 'active'),
-              lte(variants.stock, LOW_STOCK_THRESHOLD),
-            ),
-          )
-          .orderBy(asc(variants.stock), asc(products.name))
-          .limit(10),
-        seesOrders
-          ? db.select().from(orders).orderBy(desc(orders.createdAt)).limit(8)
-          : Promise.resolve(null),
-        hasPermission(admin, 'products') ? catalogHealth(db) : Promise.resolve(null),
-        hasPermission(admin, 'reviews')
-          ? db
-              .select({ n: count() })
-              .from(reviews)
-              .where(eq(reviews.status, 'pending'))
-              .then(([row]) => row?.n ?? 0)
-          : Promise.resolve(null),
-        hasPermission(admin, 'content') ? contentChanges(ctx) : Promise.resolve(null),
-      ]);
+        ),
+      db
+        .select({
+          productId: products.id,
+          productName: products.name,
+          variantName: variants.name,
+          stock: variants.stock,
+        })
+        .from(variants)
+        .innerJoin(products, eq(products.id, variants.productId))
+        .where(
+          and(
+            eq(variants.isActive, true),
+            eq(products.status, 'active'),
+            lte(variants.stock, LOW_STOCK_THRESHOLD),
+          ),
+        )
+        .orderBy(asc(variants.stock), asc(products.name))
+        .limit(10),
+      seesOrders
+        ? db.select().from(orders).orderBy(desc(orders.createdAt)).limit(8)
+        : Promise.resolve(null),
+      hasPermission(admin, 'products') ? catalogHealth(db) : Promise.resolve(null),
+      hasPermission(admin, 'reviews')
+        ? db
+            .select({ n: count() })
+            .from(reviews)
+            .where(eq(reviews.status, 'pending'))
+            .then(([row]) => row?.n ?? 0)
+        : Promise.resolve(null),
+      hasPermission(admin, 'content') ? contentChanges(ctx) : Promise.resolve(null),
+      seesOrders ? paymentsPanel(db, since) : Promise.resolve(null),
+      hasPermission(admin, 'products') ? inventoryPanel(db, since) : Promise.resolve(null),
+    ]);
     const body: AdminDashboard = {
       today: { orders: today?.n ?? 0, revenue: Number(today?.revenue ?? 0) },
       toPack: toPack?.n ?? 0,
@@ -206,6 +319,8 @@ export function adminDashboardRouter(ctx: RouteContext): Router {
       catalog,
       pendingReviews: pending,
       content,
+      payments,
+      inventory,
     };
     res.set('Cache-Control', 'private, no-store');
     res.json(body);
@@ -240,12 +355,32 @@ export function adminOrdersRouter(ctx: RouteContext): Router {
       .leftJoin(users, eq(users.id, orderEvents.actorId))
       .where(eq(orderEvents.orderId, o.id))
       .orderBy(asc(orderEvents.createdAt));
+    const log = await db
+      .select()
+      .from(paymentTransactions)
+      .where(eq(paymentTransactions.orderId, o.id))
+      .orderBy(asc(paymentTransactions.createdAt));
     return {
       id: o.id,
       view: await orderView(db, o, true),
       customer: { name: o.customerName, email: o.email, phone: o.phone, userId: o.userId },
       gatewayOrderId: o.gatewayOrderId,
       gatewayPaymentId: o.gatewayPaymentId,
+      amountRefunded: o.amountRefunded,
+      needsRefund:
+        o.paymentMethod === 'online' &&
+        o.paymentStatus === 'paid' &&
+        o.status === 'cancelled' &&
+        o.amountRefunded < o.total,
+      paymentLog: log.map((l) => ({
+        at: l.createdAt.toISOString(),
+        kind: l.kind,
+        source: l.source,
+        amount: l.amount,
+        method: l.method,
+        gatewayPaymentId: l.gatewayPaymentId,
+        note: l.note,
+      })),
       events: events.map((e) => ({
         type: e.type,
         note: e.note,
@@ -345,7 +480,7 @@ export function adminOrdersRouter(ctx: RouteContext): Router {
       if (done.length === 0) {
         throw new HttpError(409, 'conflict', 'This order just changed. Please refresh.');
       }
-      if (restocksOn(to)) await restock(tx, id);
+      if (restocksOn(to)) await restock(tx, id, to === 'rto' ? 'returned' : 'order_cancelled');
       const note =
         [
           to === 'shipped' ? `${input.courier ?? ''} · AWB ${input.awb ?? ''}` : null,

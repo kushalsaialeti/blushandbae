@@ -268,6 +268,56 @@ export function OrderAdmin({ id }: { id: string }) {
             ) : null}
           </section>
 
+          {data.paymentLog.length || data.needsRefund ? (
+            <section
+              aria-labelledby="paylog-title"
+              className="rounded-[20px] border border-line p-5 print:hidden"
+            >
+              <h2 id="paylog-title" className="m-0 mb-2 text-[18px] font-normal">
+                payment log
+              </h2>
+              {data.needsRefund ? (
+                <p
+                  role="note"
+                  className="m-0 mb-3 rounded-[12px] bg-blush px-3 py-2 text-[14px] text-rose"
+                >
+                  Paid {formatINR(o.total)} online but cancelled
+                  {data.amountRefunded
+                    ? ` (${formatINR(data.amountRefunded)} refunded so far)`
+                    : ''}
+                  . Refund it in the Razorpay dashboard; this order updates when Razorpay confirms.
+                </p>
+              ) : data.amountRefunded ? (
+                <p className="m-0 mb-3 text-[14px]">
+                  Refunded {formatINR(data.amountRefunded)} of {formatINR(o.total)}.
+                </p>
+              ) : null}
+              <ol className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
+                {data.paymentLog.map((l, i) => (
+                  <li
+                    key={`${l.at}-${String(i)}`}
+                    className="flex flex-wrap justify-between gap-x-3 border-b border-line py-1.5 last:border-b-0"
+                  >
+                    <span>
+                      <b className="font-medium">{l.kind.replaceAll('_', ' ')}</b>
+                      <span className="text-cocoa-700">
+                        {' '}
+                        · {l.source}
+                        {l.method ? ` · ${l.method}` : ''}
+                        {l.amount !== null ? ` · ${formatINR(l.amount)}` : ''}
+                      </span>
+                      {l.note ? <span className="block text-cocoa-700">{l.note}</span> : null}
+                      {l.gatewayPaymentId ? (
+                        <span className="block break-all text-cocoa-700">{l.gatewayPaymentId}</span>
+                      ) : null}
+                    </span>
+                    <span className="text-cocoa-700">{when(l.at)}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+
           <section
             aria-labelledby="tl-title"
             className="rounded-[20px] border border-line p-5 print:hidden"

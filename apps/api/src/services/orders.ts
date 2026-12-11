@@ -19,6 +19,7 @@ import type { Db } from '../db/client';
 import { coupons, giftBoxLines, orderEvents, orderItems, orders, variants } from '../db/schema';
 import { HttpError } from '../lib/http';
 import { quoteBag, type QuoteResult } from './checkout';
+import { stockContext } from './stock';
 
 type OrderRow = typeof orders.$inferSelect;
 
@@ -80,7 +81,17 @@ async function reserveStock(
   if (problems.length) throw new StockError(problems);
 }
 
-async function restock(tx: Db, orderId: string): Promise<void> {
+/**
+ * Puts an order's stock back. Run inside the transaction that cancels it; `reason` goes to the
+ * stock ledger.
+ */
+async function restock(
+  tx: Db,
+  orderId: string,
+  reason: 'order_cancelled' | 'order_expired' | 'returned' = 'order_cancelled',
+): Promise<void> {
+  const [o] = await tx.select({ number: orders.number }).from(orders).where(eq(orders.id, orderId));
+  await stockContext(tx, reason, o?.number ?? null);
   const items = await tx
     .select({ variantId: orderItems.variantId, quantity: orderItems.quantity })
     .from(orderItems)
@@ -178,6 +189,9 @@ export async function createOrder(
         );
       }
 
+      // The number first, so the stock ledger can name the order that took the units.
+      const number = await nextOrderNumber(tx);
+      await stockContext(tx, 'order', number);
       await reserveStock(tx, [
         ...quote.lines.map((l) => ({
           variantId: l.variantId,
@@ -197,7 +211,6 @@ export async function createOrder(
 
       const isCod = input.paymentMethod === 'cod';
       const couponCode = r.coupon?.status === 'applied' ? r.coupon.code : null;
-      const number = await nextOrderNumber(tx);
       const a = input.shippingAddress;
       const [order] = await tx
         .insert(orders)
@@ -323,24 +336,42 @@ export async function cancelPending(
       .where(and(eq(orders.id, orderId), eq(orders.status, 'pending_payment')))
       .returning({ id: orders.id });
     if (done.length === 0) return false;
-    await restock(tx, orderId);
+    await restock(tx, orderId, reason === 'expired' ? 'order_expired' : 'order_cancelled');
     await addEvent(tx, orderId, 'cancelled', reason);
     return true;
   });
 }
 
-/** Cancels every unpaid order whose payment window has passed. Runs every 60 s. */
-export async function expireOrders(db: Db, now: Date): Promise<number> {
+/**
+ * Cancels every unpaid order whose payment window has passed. Runs every 60 s. `reconcile` asks
+ * the gateway first whether a payment came through after all (a late webhook): 'paid' means it
+ * confirmed the order, 'wait' keeps it for the next round (gateway unreachable).
+ */
+export async function expireOrders(
+  db: Db,
+  now: Date,
+  reconcile?: (order: OrderRow) => Promise<'paid' | 'wait' | 'cancel'>,
+): Promise<number> {
   const due = await db
-    .select({ id: orders.id })
+    .select()
     .from(orders)
     .where(and(eq(orders.status, 'pending_payment'), lte(orders.expiresAt, now)));
   let n = 0;
-  for (const o of due) if (await cancelPending(db, o.id, 'expired')) n += 1;
+  for (const o of due) {
+    if (reconcile && o.gatewayOrderId) {
+      // An hour past expiry, stop waiting for an unreachable gateway; a payment that still
+      // arrives is flagged for a refund (or revives the order if stock allows).
+      const overdue = o.expiresAt !== null && now.getTime() - o.expiresAt.getTime() > 60 * 60_000;
+      const verdict = await reconcile(o);
+      if (verdict === 'paid' || (verdict === 'wait' && !overdue)) continue;
+    }
+    if (await cancelPending(db, o.id, 'expired')) n += 1;
+  }
   return n;
 }
 
 export type ConfirmOutcome = 'confirmed' | 'already_paid' | 'paid_after_cancel' | 'not_found';
+export type ConfirmSource = 'verify' | 'webhook' | 'reconcile';
 
 /**
  * Marks an online order paid, idempotently. A payment that lands after the order expired
@@ -351,7 +382,7 @@ export async function confirmPayment(
   db: Db,
   match: { gatewayOrderId: string },
   gatewayPaymentId: string,
-  source: 'verify' | 'webhook',
+  source: ConfirmSource,
 ): Promise<{ outcome: ConfirmOutcome; order: OrderRow | null }> {
   return db.transaction(async (tx) => {
     const [updated] = await tx
@@ -382,6 +413,7 @@ export async function confirmPayment(
         .where(eq(orderItems.orderId, current.id));
       const revived = await tx
         .transaction(async (sp) => {
+          await stockContext(sp, 'payment_revived', current.number);
           await reserveStock(sp, items);
           return true;
         })

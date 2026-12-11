@@ -10,6 +10,10 @@ export interface SessionUser {
   email: string;
   name: string;
   phone: string | null;
+  /** The mobile number was confirmed with a one-time code (it can sign in). */
+  phoneVerified: boolean;
+  /** False for accounts made with Google or a phone code: there is no password to change. */
+  hasPassword: boolean;
 }
 
 export interface AccountOrderSummary {

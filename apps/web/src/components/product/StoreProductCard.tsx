@@ -3,6 +3,7 @@
 import type { ProductSummary } from '@bb/shared';
 import { addToBag } from '@/lib/bag-actions';
 import { useUiStore } from '@/lib/ui';
+import { toggleWishlist } from '@/lib/session';
 import { useWishlistStore } from '@/lib/wishlist';
 import { ProductCard } from './ProductCard';
 
@@ -27,7 +28,6 @@ export function StoreProductCard({
 }: StoreProductCardProps) {
   const hydrated = useUiStore((s) => s.hydrated);
   const wished = useWishlistStore((s) => s.productIds.includes(product.id));
-  const toggleWish = useWishlistStore((s) => s.toggle);
   const variantId = product.quickAddVariantId;
 
   return (
@@ -35,7 +35,7 @@ export function StoreProductCard({
       product={product}
       wished={hydrated && wished}
       onToggleWish={() => {
-        toggleWish(product.id);
+        void toggleWishlist(product.id);
       }}
       onQuickAdd={
         variantId

@@ -17,7 +17,7 @@ import {
   paymentSignature,
   PaymentGatewayError,
 } from '../src/services/payments';
-import { client, createTestApi, errorOf, type TestApi } from './helpers';
+import { client, createTestApi, errorOf, shopper, type TestApi } from './helpers';
 
 let api: TestApi;
 beforeAll(async () => {
@@ -80,15 +80,23 @@ function orderBody(
   };
 }
 
-const place = async (body: object) => {
-  const res = await client(api.app).post('/api/orders', body);
-  return { status: res.status, body: res.body as CreateOrderResponse, res };
+type Shopper = Awaited<ReturnType<typeof shopper>>;
+
+/** Places an order as `who` (default: a new signed-in shopper, so coupon rules see a stranger). */
+const place = async (body: object, who?: Shopper) => {
+  const c = who ?? (await shopper(api.app));
+  const res = await c.post('/api/orders', body);
+  return { status: res.status, body: res.body as CreateOrderResponse, res, c };
 };
 
 const signFor = (gatewayOrderId: string, paymentId: string) =>
   paymentSignature(mockSecrets(api.env).keySecret, gatewayOrderId, paymentId);
 
-const verify = (body: object) => client(api.app).post('/api/payments/verify', body);
+/** Pays through the mock gateway (a real, captured payment), signed like Razorpay Checkout. */
+async function payNow(c: Shopper, gatewayOrderId: string) {
+  const res = await c.post('/api/payments/mock/pay', { gatewayOrderId, outcome: 'success' });
+  return res.body as { gatewayPaymentId: string; signature: string };
+}
 
 async function webhook(body: object, eventId: string, signature?: string) {
   const raw = JSON.stringify(body);
@@ -102,7 +110,18 @@ async function webhook(body: object, eventId: string, signature?: string) {
 
 const captured = (gatewayOrderId: string, amount: number, paymentId = 'pay_webhook_1') => ({
   event: 'payment.captured',
-  payload: { payment: { entity: { id: paymentId, order_id: gatewayOrderId, amount } } },
+  payload: {
+    payment: {
+      entity: {
+        id: paymentId,
+        order_id: gatewayOrderId,
+        amount,
+        currency: 'INR',
+        status: 'captured',
+        method: 'upi',
+      },
+    },
+  },
 });
 
 describe('cash on delivery', () => {
@@ -159,8 +178,10 @@ describe('order access', () => {
   it('opens with the token or by number + phone (no address), never by number alone', async () => {
     const v = await variantOf('cherry-bow-keychain');
     const body = orderBody([{ variantId: v.id, quantity: 1 }], { paymentMethod: 'cod' });
-    const { body: created } = await place(body);
+    const { body: created, c: owner } = await place(body);
     const number = created.order.number;
+    // The shopper who placed it can open it without the token.
+    expect((await owner.get(`/api/orders/${number}`)).status).toBe(200);
 
     expect((await request(api.app).get(`/api/orders/${number}`)).status).toBe(404);
     expect((await request(api.app).get(`/api/orders/${number}?t=${'x'.repeat(40)}`)).status).toBe(
@@ -196,7 +217,7 @@ describe('online payment', () => {
     const v = await variantOf('mini-pearl-handle-bag');
     const before = await stockOf(v.id);
     const uses = await couponUses();
-    const { status, body } = await place(
+    const { status, body, c } = await place(
       orderBody([{ variantId: v.id, quantity: 1 }], { couponCode: 'HELLOBAE' }),
     );
     expect(status).toBe(201);
@@ -207,13 +228,17 @@ describe('online payment', () => {
     expect(await couponUses()).toBe(uses); // not until confirmed
 
     const gatewayOrderId = body.payment?.gatewayOrderId ?? '';
+    const paid = await payNow(c, gatewayOrderId);
     const pay = {
       orderNumber: body.order.number,
       gatewayOrderId,
-      gatewayPaymentId: 'pay_123',
-      signature: signFor(gatewayOrderId, 'pay_123'),
+      gatewayPaymentId: paid.gatewayPaymentId,
+      signature: paid.signature,
     };
-    const ok = await verify(pay);
+    // Someone else can't verify (or even see) this shopper's payment.
+    expect((await (await shopper(api.app)).post('/api/payments/verify', pay)).status).toBe(404);
+    expect((await client(api.app).post('/api/payments/verify', pay)).status).toBe(401);
+    const ok = await c.post('/api/payments/verify', pay);
     expect(ok.status).toBe(200);
     expect((ok.body as PaymentResultResponse).order).toMatchObject({
       status: 'confirmed',
@@ -222,21 +247,23 @@ describe('online payment', () => {
     expect(await couponUses()).toBe(uses + 1);
 
     // A repeat (double click, then the webhook) changes nothing.
-    expect((await verify(pay)).status).toBe(200);
-    const late = await webhook(captured(gatewayOrderId, body.order.total, 'pay_123'), 'evt_dup_1');
+    expect((await c.post('/api/payments/verify', pay)).status).toBe(200);
+    const late = await webhook(
+      captured(gatewayOrderId, body.order.total, paid.gatewayPaymentId),
+      'evt_dup_1',
+    );
     expect(late.body).toEqual({ ok: true, duplicate: false });
     expect(await couponUses()).toBe(uses + 1);
     expect(await stockOf(v.id)).toBe(before - 1);
 
-    const retry = await client(api.app).post(
-      `/api/orders/${body.order.number}/pay?t=${body.accessToken}`,
-    );
+    const retry = await c.post(`/api/orders/${body.order.number}/pay`);
     expect(retry.status).toBe(409);
   });
 
   it('rejects a tampered signature and leaves the order unpaid', async () => {
     const v = await variantOf('zari-potli-bag');
-    const { body } = await place(orderBody([{ variantId: v.id, quantity: 1 }]));
+    const { body, c } = await place(orderBody([{ variantId: v.id, quantity: 1 }]));
+    const verify = (b: object) => c.post('/api/payments/verify', b);
     const gatewayOrderId = body.payment?.gatewayOrderId ?? '';
     const good = signFor(gatewayOrderId, 'pay_999');
     const tampered = `${good.slice(0, -1)}${good.endsWith('0') ? '1' : '0'}`;
@@ -262,17 +289,18 @@ describe('online payment', () => {
 
   it('lets the shopper retry with the same gateway order, and records failed attempts', async () => {
     const v = await variantOf('blush-leather-strap-watch');
-    const { body } = await place(orderBody([{ variantId: v.id, quantity: 1 }]));
-    const retry = await client(api.app).post(
-      `/api/orders/${body.order.number}/pay?t=${body.accessToken}`,
-    );
+    const { body, c } = await place(orderBody([{ variantId: v.id, quantity: 1 }]));
+    const retry = await c.post(`/api/orders/${body.order.number}/pay`);
     expect(retry.status).toBe(200);
     expect((retry.body as { payment: { gatewayOrderId: string } }).payment.gatewayOrderId).toBe(
       body.payment?.gatewayOrderId,
     );
-    expect((await client(api.app).post(`/api/orders/${body.order.number}/pay`)).status).toBe(404);
+    // Only its shopper can pay it: a guest must sign in, another shopper gets nothing.
+    expect((await client(api.app).post(`/api/orders/${body.order.number}/pay`)).status).toBe(401);
+    const stranger = await shopper(api.app);
+    expect((await stranger.post(`/api/orders/${body.order.number}/pay`)).status).toBe(404);
 
-    const failed = await client(api.app).post(`/api/payments/failed?t=${body.accessToken}`, {
+    const failed = await c.post('/api/payments/failed', {
       orderNumber: body.order.number,
       reason: 'card declined',
     });
@@ -283,27 +311,27 @@ describe('online payment', () => {
       .innerJoin(orders, eq(orders.id, orderEvents.orderId))
       .where(eq(orders.number, body.order.number));
     expect(events.map((e) => e.type)).toContain('payment_failed');
-    const noToken = await client(api.app).post('/api/payments/failed', {
+    const notYours = await stranger.post('/api/payments/failed', {
       orderNumber: body.order.number,
     });
-    expect(noToken.status).toBe(404);
+    expect(notYours.status).toBe(404);
   });
 
   it('the mock gateway signs a payment the real verify path accepts', async () => {
     const v = await variantOf('crystal-ear-cuff');
-    const { body } = await place(orderBody([{ variantId: v.id, quantity: 1 }]));
+    const { body, c } = await place(orderBody([{ variantId: v.id, quantity: 1 }]));
     const gatewayOrderId = body.payment?.gatewayOrderId ?? '';
-    const declined = await client(api.app).post('/api/payments/mock/pay', {
+    const declined = await c.post('/api/payments/mock/pay', {
       gatewayOrderId,
       outcome: 'failure',
     });
     expect(declined.body).toMatchObject({ failed: true });
-    const paid = await client(api.app).post('/api/payments/mock/pay', {
+    const paid = await c.post('/api/payments/mock/pay', {
       gatewayOrderId,
       outcome: 'success',
     });
     const sig = paid.body as { gatewayPaymentId: string; signature: string };
-    const res = await verify({
+    const res = await c.post('/api/payments/verify', {
       orderNumber: body.order.number,
       gatewayOrderId,
       gatewayPaymentId: sig.gatewayPaymentId,
@@ -324,10 +352,9 @@ describe('online payment', () => {
       const v = (res.body as { product: ProductDetail }).product.variants[0];
       const id = v?.id ?? '';
       const [before] = await down.db.select().from(variants).where(eq(variants.id, id));
-      const placed = await client(down.app).post(
-        '/api/orders',
-        orderBody([{ variantId: id, quantity: 1 }]),
-      );
+      const placed = await (
+        await shopper(down.app)
+      ).post('/api/orders', orderBody([{ variantId: id, quantity: 1 }]));
       expect(placed.status).toBe(502);
       expect(errorOf(placed).code).toBe('payment_gateway');
       const [after] = await down.db.select().from(variants).where(eq(variants.id, id));
@@ -415,7 +442,7 @@ describe('expiry sweeper', () => {
   it('cancels unpaid orders after the window, marks the payment failed and restocks', async () => {
     const v = await variantOf('velvet-scrunchies-set-of-5');
     const before = await stockOf(v.id);
-    const { body } = await place(orderBody([{ variantId: v.id, quantity: 2 }]));
+    const { body, c } = await place(orderBody([{ variantId: v.id, quantity: 2 }]));
     expect(await stockOf(v.id)).toBe(before - 2);
 
     expect(await expireOrders(api.db, new Date())).toBe(0); // window still open
@@ -425,23 +452,22 @@ describe('expiry sweeper', () => {
     expect(o).toMatchObject({ status: 'cancelled', paymentStatus: 'failed' });
     expect(await stockOf(v.id)).toBe(before);
 
-    const retry = await client(api.app).post(
-      `/api/orders/${body.order.number}/pay?t=${body.accessToken}`,
-    );
+    const retry = await c.post(`/api/orders/${body.order.number}/pay`);
     expect(retry.status).toBe(409);
   });
 
   it('revives an expired order when its payment arrives late and stock is still there', async () => {
     const v = await variantOf('pearl-hair-clips-set-of-4');
-    const { body } = await place(orderBody([{ variantId: v.id, quantity: 1 }]));
+    const { body, c } = await place(orderBody([{ variantId: v.id, quantity: 1 }]));
+    const gatewayOrderId = body.payment?.gatewayOrderId ?? '';
+    const paid = await payNow(c, gatewayOrderId);
+    // No reconciliation here: the payment lands only after the order expired.
     await expireOrders(api.db, new Date(Date.now() + 31 * 60_000));
     const before = await stockOf(v.id);
-    const gatewayOrderId = body.payment?.gatewayOrderId ?? '';
-    const res = await verify({
+    const res = await c.post('/api/payments/verify', {
       orderNumber: body.order.number,
       gatewayOrderId,
-      gatewayPaymentId: 'pay_late',
-      signature: signFor(gatewayOrderId, 'pay_late'),
+      ...paid,
     });
     expect(res.status).toBe(200);
     expect((res.body as PaymentResultResponse).order.status).toBe('confirmed');
