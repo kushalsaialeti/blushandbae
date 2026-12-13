@@ -195,7 +195,7 @@ export function ProductView({ product, settings }: ProductViewProps) {
     >
       <button
         type="button"
-        className="ico size-[38px]"
+        className="ico tap-44 size-[38px]"
         aria-label="Decrease quantity"
         disabled={quantity <= 1}
         onClick={() => {
@@ -209,7 +209,7 @@ export function ProductView({ product, settings }: ProductViewProps) {
       </span>
       <button
         type="button"
-        className="ico size-[38px]"
+        className="ico tap-44 size-[38px]"
         aria-label="Increase quantity"
         disabled={quantity >= maxQty || soldOut}
         onClick={() => {
@@ -223,7 +223,7 @@ export function ProductView({ product, settings }: ProductViewProps) {
 
   return (
     <section
-      className="page-x grid items-start gap-5 pt-0 lg:grid-cols-[minmax(0,560px)_minmax(0,600px)] lg:justify-center lg:gap-16 lg:pt-5"
+      className="page-x grid grid-cols-[minmax(0,1fr)] items-start gap-5 pt-0 lg:grid-cols-[minmax(0,560px)_minmax(0,600px)] lg:justify-center lg:gap-16 lg:pt-5"
       aria-labelledby="product-title"
     >
       <Gallery
@@ -440,12 +440,20 @@ export function ProductView({ product, settings }: ProductViewProps) {
                 addToBag(e.currentTarget);
               }}
               className={cn(
-                'btn btn-dark flex-1 px-4',
+                'btn btn-dark min-w-0 flex-1 px-4 whitespace-nowrap',
                 added && 'border-sage bg-sage hover:bg-sage',
               )}
             >
               {added ? <Check aria-hidden size={18} strokeWidth={2} /> : null}
-              {addLabel.replace('✓ ', '')}
+              {soldOut || added ? (
+                addLabel.replace('✓ ', '')
+              ) : (
+                <>
+                  add to bag
+                  {/* The price is printed just above; very narrow phones drop it here. */}
+                  <span className="max-[359px]:sr-only"> · {formatINR(total)}</span>
+                </>
+              )}
             </button>
             <WishlistButton
               variant="plain"
@@ -549,8 +557,10 @@ export function ProductView({ product, settings }: ProductViewProps) {
       {/* Mobile sticky add-to-bag once the main button has scrolled away. */}
       <div
         className={cn(
-          'fixed inset-x-0 bottom-[66px] z-30 flex items-center gap-2.5 border-t border-line bg-[rgba(255,246,244,0.97)] px-4 pt-3 pb-4 transition-transform duration-300 lg:hidden',
-          ctaVisible ? 'pointer-events-none translate-y-[calc(100%+66px)]' : 'translate-y-0',
+          'fixed inset-x-0 bottom-[var(--tabbar-h)] z-30 flex items-center gap-2.5 border-t border-line bg-[rgba(255,246,244,0.97)] px-4 pt-3 pb-4 transition-transform duration-300 lg:hidden',
+          ctaVisible
+            ? 'pointer-events-none translate-y-[calc(100%+var(--tabbar-h))]'
+            : 'translate-y-0',
         )}
         aria-hidden={ctaVisible}
         inert={ctaVisible}

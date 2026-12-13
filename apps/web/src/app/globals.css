@@ -87,6 +87,15 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    /* Height of the phone tab bar, including the iPhone home-bar area; 0 on desktop. */
+    --tabbar-h: calc(66px + env(safe-area-inset-bottom, 0px));
+    /* Taps get the brand focus ring and :active states instead of a grey flash. */
+    -webkit-tap-highlight-color: transparent;
+  }
+  @media (min-width: 1024px) {
+    html {
+      --tabbar-h: 0px;
+    }
   }
   body {
     margin: 0;
@@ -906,8 +915,9 @@
   .page-x {
     max-width: 1440px;
     margin: 0 auto;
-    padding-left: 20px;
-    padding-right: 20px;
+    /* Phones in landscape: keep content clear of the notch. */
+    padding-left: max(20px, env(safe-area-inset-left, 0px));
+    padding-right: max(20px, env(safe-area-inset-right, 0px));
   }
   @media (min-width: 1024px) {
     .page-x {
@@ -1274,5 +1284,56 @@
   }
   .nav a::after {
     transition-property: opacity !important;
+  }
+}
+
+/* ------------------------------------------------------------ phones & touch */
+
+@layer components {
+  @media (max-width: 1023px) {
+    /* iOS zooms into any field under 16 px; keep forms at 16 px on phones and tablets. */
+    .input,
+    input:not([type='checkbox']):not([type='radio']):not([type='range']),
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+
+  @media (pointer: coarse) {
+    /*
+     * Touch screens: chips, small icon buttons and text links keep their designed size but get
+     * an invisible 44 px tap area (WCAG 2.5.5 / Apple & Material guidance).
+     */
+    .chip,
+    .tap-44 {
+      position: relative;
+    }
+    .chip::after,
+    .tap-44::after {
+      content: '';
+      position: absolute;
+      /* Centred without a transform (a transformed layer can widen the page on load). */
+      left: min(0px, calc(50% - 22px));
+      right: min(0px, calc(50% - 22px));
+      top: min(0px, calc(50% - 22px));
+      bottom: min(0px, calc(50% - 22px));
+    }
+    /* A control inside (a chip's hidden radio or checkbox) stays above the tap area, so a tap
+       reaches it directly. Utilities still win, so an `absolute` input keeps its position. */
+    :is(.chip, .tap-44) > :is(input, select, button) {
+      position: relative;
+      z-index: 1;
+    }
+    /* Press feedback on touch, where there is no hover. */
+    .btn:active:not(:disabled),
+    .ico:active:not(:disabled) {
+      opacity: 0.85;
+    }
+  }
+
+  /* Sheets and drawers: scrolling inside them never scrolls the page behind. */
+  [role='dialog'] {
+    overscroll-behavior: contain;
   }
 }

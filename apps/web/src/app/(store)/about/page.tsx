@@ -27,7 +27,7 @@ export default async function AboutPage() {
         {store.tagline}
       </PageHeader>
 
-      <div className="page-x grid gap-10 py-10 lg:grid-cols-[minmax(0,720px)_1fr] lg:gap-16 lg:py-16">
+      <div className="page-x grid grid-cols-[minmax(0,1fr)] gap-10 py-10 lg:grid-cols-[minmax(0,720px)_1fr] lg:gap-16 lg:py-16">
         <div className="flex flex-col gap-5 text-[17px] leading-[1.7]">
           {page.intro ? <p className="m-0">{page.intro}</p> : null}
           {page.story.map((para) => (

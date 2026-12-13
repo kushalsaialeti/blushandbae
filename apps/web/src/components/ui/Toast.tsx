@@ -64,7 +64,7 @@ export function Toaster() {
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-[84px] z-[70] flex justify-center px-5 lg:bottom-[30px]"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tabbar-h)+18px)] z-[70] flex justify-center px-5 lg:bottom-[30px]"
     >
       <AnimatePresence>
         {current ? (

@@ -52,7 +52,7 @@ export function ProductRail({
           aside={
             <>
               {viewAllHref ? (
-                <Link href={viewAllHref} className="text-[13px] underline lg:hidden">
+                <Link href={viewAllHref} className="tap-44 text-[13px] underline lg:hidden">
                   {viewAllLabel}
                 </Link>
               ) : null}

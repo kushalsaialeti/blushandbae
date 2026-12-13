@@ -68,7 +68,7 @@ export function BagPageView({ settings }: { settings: StorefrontSettings }) {
   }
 
   return (
-    <div className="page-x grid items-start gap-8 py-8 lg:grid-cols-[1fr_400px] lg:gap-12 lg:py-12">
+    <div className="page-x grid grid-cols-[minmax(0,1fr)] items-start gap-8 py-8 lg:grid-cols-[1fr_400px] lg:gap-12 lg:py-12">
       <div>
         {heading}
         {view.unavailable.length ? (
@@ -154,7 +154,7 @@ export function BagPageView({ settings }: { settings: StorefrontSettings }) {
                     {productId ? (
                       <button
                         type="button"
-                        className="min-h-6 border-0 bg-transparent p-0 text-[13px] underline underline-offset-2"
+                        className="tap-44 min-h-6 border-0 bg-transparent p-0 text-[13px] underline underline-offset-2"
                         aria-label={`Move ${line.name} to wishlist`}
                         onClick={() => {
                           if (!wished.includes(productId)) void toggleWishlist(productId);
@@ -170,7 +170,7 @@ export function BagPageView({ settings }: { settings: StorefrontSettings }) {
                     ) : null}
                     <button
                       type="button"
-                      className="min-h-6 border-0 bg-transparent p-0 text-[13px] text-rose underline underline-offset-2"
+                      className="tap-44 min-h-6 border-0 bg-transparent p-0 text-[13px] text-rose underline underline-offset-2"
                       aria-label={`Remove ${line.name}`}
                       onClick={() => {
                         remove(line.id);

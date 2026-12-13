@@ -147,7 +147,7 @@ export function PaymentOptions({
               Prefer to save {formatINR(save)}?{' '}
               <button
                 type="button"
-                className="min-h-6 border-0 bg-transparent p-0 text-rose underline underline-offset-2"
+                className="tap-44 min-h-6 border-0 bg-transparent p-0 text-rose underline underline-offset-2"
                 onClick={() => {
                   onChange('online');
                 }}

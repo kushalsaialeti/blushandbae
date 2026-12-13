@@ -112,7 +112,7 @@ export function Drawer({
                 {...panelMotion(side, reduced)}
                 style={{ width: `min(${width}px, 100vw)` }}
                 className={cn(
-                  'fixed top-0 bottom-0 z-[51] flex flex-col bg-paper outline-none',
+                  'fixed top-0 bottom-0 z-[51] flex flex-col bg-paper pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] outline-none',
                   side === 'right'
                     ? 'right-0 rounded-l-[24px] shadow-[var(--shadow-drawer)]'
                     : 'left-0 rounded-r-[24px] shadow-[30px_0_60px_-30px_rgba(74,46,36,0.5)]',
@@ -187,7 +187,7 @@ export function Sheet({
                 dragElastic={{ top: 0, bottom: 0.6 }}
                 onDragEnd={onDragEnd}
                 className={cn(
-                  'fixed inset-x-0 bottom-0 z-[51] max-h-[88vh] overflow-y-auto rounded-t-[26px] bg-paper px-5 pt-2.5 pb-[22px] shadow-[var(--shadow-sheet)] outline-none',
+                  'fixed inset-x-0 bottom-0 z-[51] max-h-[88dvh] overflow-y-auto rounded-t-[26px] bg-paper px-5 pt-2.5 pb-[max(22px,env(safe-area-inset-bottom))] shadow-[var(--shadow-sheet)] outline-none',
                   className,
                 )}
               >
@@ -279,7 +279,7 @@ export function Dialog({
                   }
                   style={{ maxWidth: width }}
                   className={cn(
-                    'pointer-events-auto max-h-[90vh] w-full overflow-y-auto rounded-[24px] bg-paper p-6 shadow-[var(--shadow-toast)] outline-none',
+                    'pointer-events-auto max-h-[90dvh] w-full overflow-y-auto rounded-[24px] bg-paper p-6 shadow-[var(--shadow-toast)] outline-none',
                     className,
                   )}
                 >

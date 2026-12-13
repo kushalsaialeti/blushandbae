@@ -25,7 +25,7 @@ export default function CheckoutLayout({ children }: { children: ReactNode }) {
             <span className="hidden sm:inline">continue shopping</span>
             <span className="sm:hidden">shop</span>
           </Link>
-          <Link href="/" aria-label="blush & bae home">
+          <Link href="/" aria-label="blush & bae home" className="tap-44">
             <Wordmark height={36} heightClassName="h-7 lg:h-9" alt="" />
           </Link>
           <span className="flex items-center gap-1.5 justify-self-end text-[13px] text-cocoa-700">
@@ -34,7 +34,7 @@ export default function CheckoutLayout({ children }: { children: ReactNode }) {
           </span>
         </div>
       </header>
-      <main id="main" tabIndex={-1} className="outline-none">
+      <main id="main" tabIndex={-1} className="overflow-x-clip outline-none">
         {children}
       </main>
     </>

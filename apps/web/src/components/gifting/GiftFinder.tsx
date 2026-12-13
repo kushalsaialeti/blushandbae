@@ -129,7 +129,7 @@ export function GiftFinder({ copy }: { copy: GiftingContent['finder'] }) {
   return (
     <section
       aria-label="Gift finder"
-      className="mx-auto max-w-[900px] px-5 pt-10 pb-24 text-center lg:px-12 lg:pt-12"
+      className="mx-auto max-w-[900px] overflow-x-clip px-5 pt-10 pb-24 text-center lg:px-12 lg:pt-12"
     >
       <p className="m-0 text-[13px] text-cocoa-700" aria-live="polite">
         {question ? `question ${answered + 1} of ${QUESTIONS.length}` : 'all done'}

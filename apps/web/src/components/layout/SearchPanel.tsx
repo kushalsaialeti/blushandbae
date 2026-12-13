@@ -220,6 +220,9 @@ function SearchBody({
           <input
             type="text"
             role="combobox"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
             aria-label="Search products and categories"
             aria-expanded={options.length > 0}
             aria-controls={listId}
@@ -266,7 +269,7 @@ function SearchBody({
         id={listId}
         role="listbox"
         aria-label="Suggestions"
-        className="mt-5 grid gap-6 lg:grid-cols-2"
+        className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2"
       >
         {groups.map(({ group, items }) => (
           <div key={group} role="group" aria-labelledby={`${listId}-${group}`}>

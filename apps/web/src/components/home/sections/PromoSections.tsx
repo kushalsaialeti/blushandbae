@@ -153,7 +153,7 @@ export function VideoHeroSection({ section }: { section: SectionInstance<'videoH
   return (
     <section
       aria-labelledby={id}
-      className="reveal page-x grid items-center gap-6 pt-10 md:grid-cols-[2fr_3fr] lg:gap-14 lg:pt-24"
+      className="reveal page-x grid grid-cols-[minmax(0,1fr)] items-center gap-6 pt-10 md:grid-cols-[2fr_3fr] lg:gap-14 lg:pt-24"
     >
       <div className="flex flex-col gap-4">
         <SectionTitle id={id} eyebrow={p.eyebrow} heading={p.heading} />
@@ -254,7 +254,7 @@ export async function TestimonialsSection({
   return (
     <section aria-labelledby={id} className="reveal page-x pt-10 lg:pt-24">
       <SectionTitle id={id} eyebrow={p.eyebrow} heading={p.heading} align="center" />
-      <ul className="m-0 mt-6 grid list-none gap-4 p-0 md:grid-cols-2 lg:mt-10 lg:grid-cols-3 lg:gap-6">
+      <ul className="m-0 mt-6 grid grid-cols-[minmax(0,1fr)] list-none gap-4 p-0 md:grid-cols-2 lg:mt-10 lg:grid-cols-3 lg:gap-6">
         {list.map((t) => (
           <li
             key={t.id}

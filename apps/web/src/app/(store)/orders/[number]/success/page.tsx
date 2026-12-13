@@ -39,7 +39,7 @@ export default async function OrderSuccessPage(props: PageProps<'/orders/[number
 
   return (
     <HeartsBand aria-labelledby="success-title">
-      <div className="mx-auto grid max-w-[1100px] items-start gap-8 px-5 py-10 lg:grid-cols-[1fr_380px] lg:gap-14 lg:px-12 lg:py-16">
+      <div className="mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[1100px] items-start gap-8 px-5 py-10 lg:grid-cols-[1fr_380px] lg:gap-14 lg:px-12 lg:py-16">
         <div className="rise">
           <ConfirmedMark confirmed={o.status === 'confirmed'} />
           <PurchaseEvent order={o} />

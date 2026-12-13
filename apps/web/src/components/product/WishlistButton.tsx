@@ -59,7 +59,7 @@ export function WishlistButton({
         if (!active) setBurst((n) => n + 1);
         onToggle();
       }}
-      className={cn(variant === 'card' ? 'wish' : 'btn btn-line btn-icon', className)}
+      className={cn(variant === 'card' ? 'wish' : 'btn btn-line btn-icon shrink-0', className)}
     >
       <span key={burst} className={cn('relative flex', burst > 0 && active && 'pop')}>
         <HeartIcon filled={active} size={variant === 'card' ? 20 : 22} />

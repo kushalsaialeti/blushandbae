@@ -42,6 +42,9 @@ test.describe('sign in and the wishlist', () => {
     await page.getByRole('button', { name: 'Save Bunny Plush Bag Charm to wishlist' }).click();
     await expect(page).toHaveURL(/\/login\?next=%2Fproducts%2Fbunny-plush-bag-charm$/);
     await page.getByRole('link', { name: 'create an account' }).click();
+    // Let the form finish loading first: typing before React takes over is wiped on a slow dev server.
+    await expect(page).toHaveURL(/\/register\?next=/);
+    await page.waitForLoadState('networkidle');
     const email = uniqueEmail('merge');
     await page.getByLabel('your name').fill('Riya Sharma');
     await page.getByLabel('email').fill(email);
@@ -58,11 +61,11 @@ test.describe('sign in and the wishlist', () => {
       page.getByRole('button', { name: 'Remove Cherry Bow Keychain from wishlist' }),
     ).toBeVisible();
 
-    // A different device starts with an empty wishlist, signs in, and sees both pieces.
+    // A different device, signed out, is asked to sign in; after it does, it sees both pieces.
     const other = await browser.newContext({ baseURL: baseURL ?? undefined });
     const phone = await other.newPage();
     await phone.goto('/wishlist');
-    await expect(phone.getByText('nothing saved')).toBeVisible();
+    await expect(phone.getByText('sign in to see your wishlist')).toBeVisible();
     await phone.goto('/login?next=%2Fwishlist');
     await signInViaForm(phone, email);
     await expect(phone).toHaveURL(/\/wishlist$/);

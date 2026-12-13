@@ -91,7 +91,7 @@ export function ProductGridView({
         heading={heading}
         aside={
           viewAll ? (
-            <Link href={viewAll.href} className="text-[13px] underline lg:text-[14px]">
+            <Link href={viewAll.href} className="tap-44 text-[13px] underline lg:text-[14px]">
               {viewAll.label}
             </Link>
           ) : undefined

@@ -41,7 +41,7 @@ export function MobileTabBar() {
     <nav
       aria-label="Quick links"
       style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}
-      className="fixed inset-x-0 bottom-0 z-30 grid h-[66px] items-center border-t border-line bg-[rgba(255,246,244,0.97)] pb-[env(safe-area-inset-bottom)] text-center text-[10px] tracking-[0.06em] lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 grid h-[var(--tabbar-h)] items-start pt-[11px] border-t border-line bg-[rgba(255,246,244,0.97)] pb-[env(safe-area-inset-bottom)] text-center text-[10px] tracking-[0.06em] lg:hidden"
     >
       {TABS.map((tab) => {
         const current = tab.href === '/' ? pathname === '/' : pathname.startsWith(tab.href);

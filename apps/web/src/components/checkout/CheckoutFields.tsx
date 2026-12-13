@@ -55,7 +55,7 @@ export function ContactCard({
 }) {
   return (
     <CheckoutCard step={1} title="contact" id="co-contact">
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
         <Input
           id="co-name"
           label="full name"
@@ -125,7 +125,7 @@ export function AddressCard({
   return (
     <CheckoutCard step={2} title="delivery address" id="co-address">
       {before}
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
         <Input
           id="co-pincode"
           label="pincode"

@@ -32,7 +32,7 @@ export function InstagramStrip({
   return (
     <section
       aria-labelledby="ig-title"
-      className="reveal page-x grid gap-4 pt-10 lg:grid-cols-[4fr_8fr] lg:gap-12 lg:pt-24"
+      className="reveal page-x grid grid-cols-[minmax(0,1fr)] gap-4 pt-10 lg:grid-cols-[4fr_8fr] lg:gap-12 lg:pt-24"
     >
       <div>
         <SectionHeading

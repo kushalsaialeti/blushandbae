@@ -43,7 +43,7 @@ export function TrackForm({ initialNumber }: { initialNumber: string }) {
   };
 
   return (
-    <div className="page-x grid gap-8 py-10 lg:grid-cols-[minmax(0,460px)_1fr] lg:gap-16 lg:py-16">
+    <div className="page-x grid grid-cols-[minmax(0,1fr)] gap-8 py-10 lg:grid-cols-[minmax(0,460px)_1fr] lg:gap-16 lg:py-16">
       <form
         noValidate
         className="flex flex-col gap-4"
@@ -54,6 +54,7 @@ export function TrackForm({ initialNumber }: { initialNumber: string }) {
       >
         <Input
           id="track-number"
+          autoCapitalize="characters"
           label="order number"
           placeholder="BB10001"
           autoComplete="off"

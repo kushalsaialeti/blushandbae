@@ -36,7 +36,7 @@ export default async function PolicyPage(props: PageProps<'/policies/[slug]'>) {
   return (
     <>
       <PageHeader id="policy-title" eyebrow="policies" before={meta.before} script={meta.script} />
-      <div className="page-x grid gap-10 py-10 lg:grid-cols-[minmax(0,720px)_1fr] lg:gap-16 lg:py-16">
+      <div className="page-x grid grid-cols-[minmax(0,1fr)] gap-10 py-10 lg:grid-cols-[minmax(0,720px)_1fr] lg:gap-16 lg:py-16">
         <article className="flex flex-col gap-8 text-[16px] leading-[1.7]">
           {facts.length ? (
             <section

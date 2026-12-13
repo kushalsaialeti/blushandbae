@@ -58,7 +58,7 @@ export function Newsletter({
     <section aria-labelledby="bae-list-title" className="reveal page-x py-10 lg:py-24">
       <HeartsBand
         as="div"
-        className="grid items-center gap-4 rounded-[24px] px-[22px] py-[26px] lg:grid-cols-2 lg:gap-12 lg:rounded-[28px] lg:p-[60px]"
+        className="grid grid-cols-[minmax(0,1fr)] items-center gap-4 rounded-[24px] px-[22px] py-[26px] lg:grid-cols-2 lg:gap-12 lg:rounded-[28px] lg:p-[60px]"
       >
         <div>
           {content.eyebrow ? (

@@ -20,7 +20,7 @@ export function CollectionView({
   return (
     <>
       <HeartsBand aria-labelledby="collection-title">
-        <div className="page-x grid items-center gap-6 py-8 lg:grid-cols-[7fr_5fr] lg:gap-14 lg:py-16">
+        <div className="page-x grid grid-cols-[minmax(0,1fr)] items-center gap-6 py-8 lg:grid-cols-[7fr_5fr] lg:gap-14 lg:py-16">
           <div>
             <div className="eyebrow">
               the {c.title} edit · {c.productCount} pieces

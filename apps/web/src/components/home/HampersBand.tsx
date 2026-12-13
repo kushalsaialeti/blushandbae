@@ -18,7 +18,7 @@ export function HampersBand({
       aria-labelledby="hampers-title"
       className="reveal mt-11 bg-deeprose-band text-paper lg:mt-24"
     >
-      <div className="page-x grid items-center gap-[18px] py-[34px] lg:grid-cols-[5fr_7fr] lg:gap-14 lg:py-20">
+      <div className="page-x grid grid-cols-[minmax(0,1fr)] items-center gap-[18px] py-[34px] lg:grid-cols-[5fr_7fr] lg:gap-14 lg:py-20">
         <div>
           {content.eyebrow ? (
             <div className="text-[11px] tracking-[0.24em] lg:text-[12px]">{content.eyebrow}</div>

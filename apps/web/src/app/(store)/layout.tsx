@@ -31,7 +31,7 @@ export default async function StoreLayout({ children }: { children: ReactNode })
         short={announcementShort(content.announcements, settings, content.store)}
       />
       <StoreChrome settings={settings} />
-      <main id="main" tabIndex={-1} className="outline-none">
+      <main id="main" tabIndex={-1} className="overflow-x-clip outline-none">
         {children}
       </main>
       <Footer navigation={content.navigation} store={content.store} published={published} />

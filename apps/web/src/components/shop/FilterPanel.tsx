@@ -137,7 +137,7 @@ export function FilterPanel({ basePath, filters: f, styles, tones, keep = {} }: 
                     href={href(toggleStyle(f, s.tag))}
                     scroll={false}
                     aria-current={on ? 'true' : undefined}
-                    className="flex min-h-9 items-center gap-2.5"
+                    className="flex min-h-11 items-center gap-2.5"
                   >
                     <span
                       aria-hidden
@@ -166,7 +166,7 @@ export function FilterPanel({ basePath, filters: f, styles, tones, keep = {} }: 
           href={href(withFilters(f, { inStock: !f.inStock }))}
           scroll={false}
           aria-current={f.inStock ? 'true' : undefined}
-          className="flex min-h-9 items-center gap-2.5"
+          className="flex min-h-11 items-center gap-2.5"
         >
           <span
             aria-hidden

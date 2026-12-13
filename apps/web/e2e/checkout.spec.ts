@@ -162,7 +162,8 @@ test.describe('checkout', () => {
     await page.goto('/checkout');
     await page.getByLabel('mobile number', { exact: true }).fill('12345');
     await page.getByRole('button', { name: /^pay ₹/ }).click();
-    await expect(page.getByLabel('full name', { exact: true })).toBeFocused();
+    // The signed-in shopper's name is filled in already, so the first field to fix is the phone.
+    await expect(page.getByLabel('mobile number', { exact: true })).toBeFocused();
     await expect(page.getByLabel('mobile number', { exact: true })).toHaveAttribute(
       'aria-invalid',
       'true',

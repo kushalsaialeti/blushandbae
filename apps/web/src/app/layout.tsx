@@ -31,6 +31,8 @@ export const viewport: Viewport = {
   themeColor: '#FFF6F4',
   width: 'device-width',
   initialScale: 1,
+  /* Edge to edge on notched phones; the tab bar and page padding use the safe-area insets. */
+  viewportFit: 'cover',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

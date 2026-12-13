@@ -59,6 +59,7 @@ export function DeliveryCheck({ value }: { value: Paise }) {
         </label>
         <input
           id="pdp-pincode"
+          enterKeyHint="go"
           className="input h-[46px] flex-1"
           inputMode="numeric"
           autoComplete="postal-code"

@@ -62,7 +62,7 @@ export function AccountOrder({ number }: { number: string }) {
     <article aria-labelledby="order-title" className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Link href="/account" className="text-[13px] text-cocoa-700 underline">
+          <Link href="/account" className="tap-44 text-[13px] text-cocoa-700 underline">
             ← your orders
           </Link>
           <h2 id="order-title" className="mt-2 mb-0 text-[24px] font-normal">
@@ -137,7 +137,10 @@ export function AccountOrder({ number }: { number: string }) {
       ) : null}
 
       {f ? (
-        <section aria-label="Items and totals" className="grid gap-6 lg:grid-cols-2">
+        <section
+          aria-label="Items and totals"
+          className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2"
+        >
           <div className="flex flex-col gap-3 text-[14px]">
             {f.items.map((i, k) => (
               <div key={k} className="flex justify-between gap-3">

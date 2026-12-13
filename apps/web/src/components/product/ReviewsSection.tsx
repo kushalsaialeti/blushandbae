@@ -41,7 +41,7 @@ export function ReviewsSection({ product }: { product: ProductDetail }) {
         what <span className="script text-[40px] lg:text-[62px]">she</span> said
       </h2>
       {reviews && count > 0 ? (
-        <div className="mt-6 grid gap-8 lg:grid-cols-[300px_1fr] lg:gap-14">
+        <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[300px_1fr] lg:gap-14">
           <div>
             <div className="flex items-baseline gap-3">
               <span className="text-[56px] leading-none font-light text-cocoa lg:text-[72px]">

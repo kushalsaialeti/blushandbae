@@ -38,6 +38,10 @@ const apiEnv: Record<string, string> = {
   // No owner from your .env in the e2e database (the reset hook makes an e2e team member).
   SUPER_ADMIN_EMAIL: '',
   SUPER_ADMIN_PASSWORD: '',
+  // Never your real Cloudinary account: the tests use public demo links and a stand-in lookup.
+  CLOUDINARY_CLOUD_NAME: '',
+  CLOUDINARY_API_KEY: '',
+  CLOUDINARY_API_SECRET: '',
   EMAIL_PROVIDER: 'console',
   LOG_LEVEL: 'warn',
   INTERNAL_API_SECRET: internalSecret,
@@ -47,6 +51,7 @@ const webEnv: Record<string, string> = {
   ...inherited,
   API_URL: apiOrigin,
   INTERNAL_API_SECRET: internalSecret,
+  CLOUDINARY_CLOUD_NAME: '',
   // Locally a second `next dev` needs its own folder; CI serves the normal production build.
   ...(isCI ? {} : { NEXT_DIST_DIR: '.next-e2e' }),
 };

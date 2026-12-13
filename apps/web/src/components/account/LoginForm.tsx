@@ -80,7 +80,7 @@ export function LoginForm({ next }: { next: string | null }) {
       />
       <Link
         href="/forgot-password"
-        className="flex min-h-6 items-center self-start text-[13px] underline underline-offset-2"
+        className="tap-44 flex min-h-6 items-center self-start text-[13px] underline underline-offset-2"
       >
         forgot your password?
       </Link>

@@ -22,13 +22,13 @@ export function Footer({
   const year = new Date().getFullYear();
   return (
     <footer className="ftr">
-      <div className="page-x pt-[30px] pb-[90px] lg:pt-16 lg:pb-7">
+      <div className="page-x pt-[30px] pb-[calc(var(--tabbar-h)+24px)] lg:pt-16 lg:pb-7">
         <div
-          className="grid gap-10 lg:grid-cols-[2fr_repeat(var(--cols),minmax(0,1fr))]"
+          className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[2fr_repeat(var(--cols),minmax(0,1fr))]"
           style={{ ['--cols' as string]: Math.max(1, footerColumns.length) }}
         >
           <div className="text-center lg:text-left">
-            <Link href="/" aria-label="blush & bae home" className="inline-block">
+            <Link href="/" aria-label="blush & bae home" className="tap-44 inline-block">
               <Wordmark height={40} tone="ivory" alt="" className="mx-auto lg:mx-0" />
             </Link>
             <p className="mx-auto mt-4 mb-0 max-w-[300px] text-[14px] leading-[1.6] text-paper lg:mx-0">

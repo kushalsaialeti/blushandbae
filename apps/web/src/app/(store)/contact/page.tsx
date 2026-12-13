@@ -105,7 +105,7 @@ export default async function ContactPage() {
           <h2 id="reach-title" className="eyebrow m-0 font-medium">
             reach us
           </h2>
-          <ul className="m-0 mt-4 grid list-none gap-4 p-0 md:grid-cols-2 lg:grid-cols-4">
+          <ul className="m-0 mt-4 grid grid-cols-[minmax(0,1fr)] list-none gap-4 p-0 md:grid-cols-2 lg:grid-cols-4">
             {contactOptions(c).map((o) => (
               <li
                 key={o.title}

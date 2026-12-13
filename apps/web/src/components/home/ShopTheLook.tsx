@@ -32,7 +32,7 @@ export function ShopTheLook({
   return (
     <section
       aria-labelledby="look-title"
-      className="reveal page-x grid items-center gap-6 pt-10 lg:grid-cols-[7fr_5fr] lg:gap-12 lg:pt-24"
+      className="reveal page-x grid grid-cols-[minmax(0,1fr)] items-center gap-6 pt-10 lg:grid-cols-[7fr_5fr] lg:gap-12 lg:pt-24"
     >
       <div className="relative aspect-[6/5] overflow-hidden rounded-[24px]">
         {look.heroImage ? (

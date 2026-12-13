@@ -44,7 +44,7 @@ export function Customisation({
           >
             {content.cta.label}
           </Link>
-          <Link href={content.cta.href} className="text-[13px] underline lg:hidden">
+          <Link href={content.cta.href} className="tap-44 text-[13px] underline lg:hidden">
             {content.cta.label} →
           </Link>
         </div>
@@ -74,7 +74,7 @@ export function Customisation({
       </div>
 
       {address ? (
-        <div className="grid items-center gap-6 rounded-[22px] bg-ink p-6 text-paper lg:grid-cols-[1fr_200px] lg:rounded-[24px] lg:p-11">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-6 rounded-[22px] bg-ink p-6 text-paper lg:grid-cols-[1fr_200px] lg:rounded-[24px] lg:p-11">
           <div>
             {content.storeEyebrow ? (
               <div className="text-[11px] tracking-[0.24em] text-petal lg:text-[12px]">

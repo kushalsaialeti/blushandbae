@@ -11,7 +11,7 @@ export function GiftingPromo({ content }: { content: SectionProps<'studio'> }) {
   const STEPS = content.steps;
   return (
     <HeartsBand aria-labelledby="studio-title" className="reveal mt-0 lg:mt-24">
-      <div className="page-x grid items-center gap-4 py-9 lg:grid-cols-2 lg:gap-16 lg:py-[88px]">
+      <div className="page-x grid grid-cols-[minmax(0,1fr)] items-center gap-4 py-9 lg:grid-cols-2 lg:gap-16 lg:py-[88px]">
         <div
           className="relative flex h-[210px] items-center justify-center lg:h-[440px]"
           aria-hidden

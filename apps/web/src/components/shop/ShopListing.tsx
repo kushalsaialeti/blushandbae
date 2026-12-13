@@ -102,7 +102,9 @@ export async function ShopListing({
                 {breadcrumb.map((b, i) => (
                   <li key={b.label} className="flex gap-1">
                     {b.href ? (
-                      <Link href={b.href}>{b.label}</Link>
+                      <Link href={b.href} className="tap-44">
+                        {b.label}
+                      </Link>
                     ) : (
                       <span aria-current="page" className="font-medium text-ink">
                         {b.label}

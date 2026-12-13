@@ -215,7 +215,7 @@ export function ProfileForms({ phoneSignIn }: { phoneSignIn: boolean }) {
         </h2>
         <form
           noValidate
-          className="mt-4 grid max-w-[560px] gap-3 md:grid-cols-2"
+          className="mt-4 grid grid-cols-[minmax(0,1fr)] max-w-[560px] gap-3 md:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
             saveProfile();
@@ -270,7 +270,7 @@ export function ProfileForms({ phoneSignIn }: { phoneSignIn: boolean }) {
           </h2>
           <form
             noValidate
-            className="mt-4 grid max-w-[560px] gap-3 md:grid-cols-2"
+            className="mt-4 grid grid-cols-[minmax(0,1fr)] max-w-[560px] gap-3 md:grid-cols-2"
             onSubmit={(e) => {
               e.preventDefault();
               savePassword();

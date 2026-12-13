@@ -17,7 +17,7 @@ export function CompleteTheSet({ product }: { product: ProductDetail }) {
   return (
     <section
       aria-labelledby="set-title"
-      className="reveal page-x grid items-center gap-6 pt-12 lg:grid-cols-[4fr_8fr] lg:gap-12 lg:pt-24"
+      className="reveal page-x grid grid-cols-[minmax(0,1fr)] items-center gap-6 pt-12 lg:grid-cols-[4fr_8fr] lg:gap-12 lg:pt-24"
     >
       <div>
         <div className="eyebrow">goes with</div>

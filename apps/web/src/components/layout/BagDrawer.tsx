@@ -190,7 +190,7 @@ export function BagDrawer({
                       onClick={() => {
                         onRemove(line.id);
                       }}
-                      className="w-fit border-0 bg-transparent p-0 py-1 text-[13px] text-rose underline underline-offset-2"
+                      className="tap-44 w-fit border-0 bg-transparent p-0 py-1 text-[13px] text-rose underline underline-offset-2"
                       aria-label={`Remove ${line.name}`}
                     >
                       remove
@@ -228,7 +228,7 @@ export function BagDrawer({
               <Link
                 href={bagHref}
                 onClick={close}
-                className="text-center text-[14px] underline underline-offset-2"
+                className="flex min-h-11 items-center justify-center text-[14px] underline underline-offset-2"
               >
                 view bag
               </Link>

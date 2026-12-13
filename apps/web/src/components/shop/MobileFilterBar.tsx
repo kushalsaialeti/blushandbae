@@ -32,7 +32,7 @@ export function MobileFilterBar({
   const sortLabel = SORT_OPTIONS.find((s) => s.value === filters.sort)?.label ?? 'sort';
   return (
     <>
-      <div className="pointer-events-none sticky bottom-[84px] z-[35] flex justify-center lg:hidden">
+      <div className="pointer-events-none sticky bottom-[calc(var(--tabbar-h)+18px)] z-[35] flex justify-center lg:hidden">
         <div className="pointer-events-auto flex overflow-hidden rounded-pill bg-ink shadow-[0_16px_34px_-14px_rgba(74,46,36,0.7)]">
           <button
             type="button"

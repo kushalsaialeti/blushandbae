@@ -214,6 +214,8 @@ export function OrderSummary({
           </label>
           <input
             id="co-coupon"
+            autoCapitalize="characters"
+            enterKeyHint="go"
             className="input h-11 flex-1 text-[14px] uppercase"
             placeholder="coupon code"
             autoComplete="off"

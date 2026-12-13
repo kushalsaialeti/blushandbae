@@ -76,7 +76,7 @@ export function SignInOptions({
           {mode === 'signin' ? 'New here? ' : 'Already have an account? '}
           <Link
             href={`${mode === 'signin' ? '/register' : '/login'}${nextQuery}`}
-            className="text-rose underline underline-offset-2"
+            className="tap-44 text-rose underline underline-offset-2"
           >
             {mode === 'signin' ? 'create an account' : 'sign in'}
           </Link>

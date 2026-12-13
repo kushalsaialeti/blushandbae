@@ -30,7 +30,7 @@ export function Hero({
   const note = hero.note.enabled ? fillTokens(hero.note.text, tokens) : null;
   return (
     <HeartsBand className="relative overflow-hidden" aria-labelledby="hero-title">
-      <div className="page-x grid items-center gap-4 pt-[26px] pb-[30px] lg:min-h-[700px] lg:grid-cols-2 lg:gap-10 lg:pt-14 lg:pb-[72px]">
+      <div className="page-x grid grid-cols-[minmax(0,1fr)] items-center gap-4 pt-[26px] pb-[30px] lg:min-h-[700px] lg:grid-cols-2 lg:gap-10 lg:pt-14 lg:pb-[72px]">
         <div className="order-2 lg:order-1">
           {hero.eyebrow ? (
             <div className="eyebrow rise d1 text-[11px] lg:text-[12px]">{hero.eyebrow}</div>

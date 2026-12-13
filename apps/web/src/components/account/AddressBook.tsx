@@ -139,7 +139,7 @@ export function AddressBook() {
       ) : list.length === 0 ? (
         <p className="muted mt-4">No saved addresses yet. Add one to check out faster.</p>
       ) : (
-        <ul className="m-0 mt-4 grid list-none gap-3 p-0 md:grid-cols-2">
+        <ul className="m-0 mt-4 grid grid-cols-[minmax(0,1fr)] list-none gap-3 p-0 md:grid-cols-2">
           {list.map((a) => (
             <li
               key={a.id}
@@ -188,7 +188,7 @@ export function AddressBook() {
                 ) : null}
                 <button
                   type="button"
-                  className="min-h-6 border-0 bg-transparent p-0 text-rose underline"
+                  className="tap-44 min-h-6 border-0 bg-transparent p-0 text-rose underline"
                   disabled={busy}
                   onClick={() => {
                     void run(() =>
@@ -214,7 +214,7 @@ export function AddressBook() {
       >
         <form
           noValidate
-          className="grid gap-3 md:grid-cols-2"
+          className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
             void save();

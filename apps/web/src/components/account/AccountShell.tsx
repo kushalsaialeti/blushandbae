@@ -46,7 +46,7 @@ export function AccountShell({ children }: { children: ReactNode }) {
       : pathname.startsWith(href);
 
   return (
-    <div className="page-x grid items-start gap-8 py-8 lg:grid-cols-[220px_1fr] lg:gap-12 lg:py-12">
+    <div className="page-x grid grid-cols-[minmax(0,1fr)] items-start gap-8 py-8 lg:grid-cols-[220px_1fr] lg:gap-12 lg:py-12">
       <div className="lg:col-span-2">
         <div className="eyebrow">my account</div>
         <h1 className="mt-2 mb-0 text-[36px] font-light tracking-[0.05em] text-cocoa lg:text-[48px]">

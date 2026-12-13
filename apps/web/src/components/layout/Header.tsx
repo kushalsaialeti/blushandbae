@@ -180,7 +180,7 @@ export function Header({
         </div>
 
         {/* centre: wordmark */}
-        <Link href="/" aria-label="blush & bae home" className="justify-self-center">
+        <Link href="/" aria-label="blush & bae home" className="tap-44 justify-self-center">
           <Wordmark height={38} heightClassName="h-6 lg:h-[38px]" priority alt="" />
         </Link>
 

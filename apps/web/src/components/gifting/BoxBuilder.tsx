@@ -175,7 +175,7 @@ export function BoxBuilder({ config }: { config: GiftingConfig }) {
   };
 
   return (
-    <div className="page-x grid items-start gap-8 pt-6 pb-44 lg:grid-cols-[220px_1fr_400px] lg:gap-9 lg:pt-8 lg:pb-24">
+    <div className="page-x grid grid-cols-[minmax(0,1fr)] items-start gap-8 pt-6 pb-44 lg:grid-cols-[220px_1fr_400px] lg:gap-9 lg:pt-8 lg:pb-24">
       <nav aria-label="Box steps" className="lg:sticky lg:top-28">
         <ol className="no-scrollbar m-0 flex list-none gap-1.5 overflow-x-auto p-0 lg:flex-col">
           {([1, 2, 3, 4] as const).map((n) => {
@@ -231,7 +231,7 @@ export function BoxBuilder({ config }: { config: GiftingConfig }) {
               <div
                 role="radiogroup"
                 aria-label="Box size"
-                className="grid gap-[18px] sm:grid-cols-3"
+                className="grid grid-cols-[minmax(0,1fr)] gap-[18px] sm:grid-cols-3"
               >
                 {config.boxes.map((b, i) => {
                   const on = b.id === draft.boxId;
@@ -410,7 +410,7 @@ export function BoxBuilder({ config }: { config: GiftingConfig }) {
               </fieldset>
               <fieldset className="m-0 mt-[26px] border-0 p-0">
                 <legend className="mb-3 p-0 font-medium">your note (we handwrite it)</legend>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
                   <Input
                     id="note-to"
                     label="to"
@@ -500,7 +500,7 @@ export function BoxBuilder({ config }: { config: GiftingConfig }) {
       </aside>
 
       {/* Mobile: the preview becomes a bottom bar that opens a sheet (section 5.4). */}
-      <div className="fixed inset-x-0 bottom-[66px] z-20 flex items-center gap-3 border-t border-line bg-[rgba(255,246,244,.97)] px-4 py-3 lg:hidden">
+      <div className="fixed inset-x-0 bottom-[var(--tabbar-h)] z-20 flex items-center gap-3 border-t border-line bg-[rgba(255,246,244,.97)] px-4 py-3 lg:hidden">
         <button
           type="button"
           className="flex min-h-11 flex-1 flex-col items-start border-0 bg-transparent p-0 text-left"

@@ -473,7 +473,7 @@ export function CheckoutView({ settings }: { settings: StorefrontSettings }) {
         : `pay ${formatINR(total)}`;
 
   return (
-    <div className="mx-auto grid max-w-[1240px] items-start gap-6 px-5 pt-6 pb-40 lg:grid-cols-[1fr_420px] lg:gap-12 lg:px-12 lg:pt-9 lg:pb-16">
+    <div className="mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[1240px] items-start gap-6 px-5 pt-6 pb-40 lg:grid-cols-[1fr_420px] lg:gap-12 lg:px-12 lg:pt-9 lg:pb-16">
       <form
         id="checkout-form"
         noValidate
