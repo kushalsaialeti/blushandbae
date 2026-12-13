@@ -14,7 +14,13 @@ import type {
 import { and, asc, eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { orders, paymentTransactions, stockMovements, variants } from '../src/db/schema';
+import {
+  orders,
+  paymentEvents,
+  paymentTransactions,
+  stockMovements,
+  variants,
+} from '../src/db/schema';
 import { expireOrders } from '../src/services/orders';
 import { reconcileBeforeExpiry } from '../src/services/payment-flow';
 import {
@@ -268,6 +274,54 @@ describe('verify asks the gateway', () => {
 });
 
 describe('webhooks', () => {
+  it('stores only ids, amounts and statuses of a webhook, never personal or card details', async () => {
+    const o = await placeOnline('cherry-bow-keychain');
+    gw.plant({ id: 'pay_pii', orderId: o.gatewayOrderId, amount: o.total, status: 'captured' });
+    const res = await webhook(
+      {
+        event: 'payment.captured',
+        created_at: 1_765_000_000,
+        payload: {
+          payment: {
+            entity: {
+              id: 'pay_pii',
+              order_id: o.gatewayOrderId,
+              amount: o.total,
+              currency: 'INR',
+              status: 'captured',
+              method: 'card',
+              email: 'shopper@example.com',
+              contact: '+919876543210',
+              vpa: 'shopper@upi',
+              card: { last4: '1111', name: 'A Shopper' },
+              notes: { address: '1 Rose Lane' },
+            },
+          },
+        },
+      },
+      'evt_pii',
+    );
+    expect(res.status).toBe(200);
+    const [row] = await api.db
+      .select({ payload: paymentEvents.payload })
+      .from(paymentEvents)
+      .where(eq(paymentEvents.eventId, 'evt_pii'));
+    expect(row?.payload).toEqual({
+      event: 'payment.captured',
+      created_at: 1_765_000_000,
+      payment: {
+        id: 'pay_pii',
+        order_id: o.gatewayOrderId,
+        amount: o.total,
+        currency: 'INR',
+        status: 'captured',
+        method: 'card',
+      },
+    });
+    expect(JSON.stringify(row?.payload)).not.toMatch(/example\.com|9876543210|upi|1111|Rose/);
+    expect(await orderRow(o.number)).toMatchObject({ status: 'confirmed', paymentStatus: 'paid' });
+  });
+
   it('captures on payment.authorized, records payment.failed, refuses other currencies', async () => {
     const o = await placeOnline('cherry-bow-keychain');
     const entity = (over: object) => ({

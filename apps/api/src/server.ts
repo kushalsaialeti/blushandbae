@@ -1,5 +1,6 @@
 import { createApp } from './app';
 import { createDatabase, databaseOptions, isUnverifiedTls } from './db/client';
+import { razorpayMode } from './env';
 import { sweepSessions } from './lib/auth';
 import { loadEnvOrExit } from './lib/load-env';
 import { createLogger } from './lib/logger';
@@ -43,9 +44,20 @@ async function main(): Promise<void> {
   });
   const server = app.listen(env.PORT, () => {
     logger.info(
-      { port: env.PORT, env: env.NODE_ENV, db: database.kind, payments: env.PAYMENT_PROVIDER },
+      {
+        port: env.PORT,
+        env: env.NODE_ENV,
+        db: database.kind,
+        payments:
+          env.PAYMENT_PROVIDER === 'razorpay'
+            ? `razorpay (${razorpayMode(env.RAZORPAY_KEY_ID) ?? 'unknown'} mode)`
+            : env.PAYMENT_PROVIDER,
+      },
       'api listening',
     );
+    if (env.PAYMENT_PROVIDER === 'razorpay' && razorpayMode(env.RAZORPAY_KEY_ID) === 'live') {
+      logger.warn('Razorpay LIVE mode: payments take real money.');
+    }
   });
 
   // Section 11.3: every 60 s, cancel unpaid online orders whose payment window has passed and

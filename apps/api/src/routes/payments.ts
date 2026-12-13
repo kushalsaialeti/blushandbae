@@ -52,6 +52,47 @@ function eventName(body: unknown): string {
   return typeof e === 'string' ? e.slice(0, 100) : 'unknown';
 }
 
+/** Keeps only these fields of each entity: no email, phone, UPI id, card, bank or notes. */
+const KEEP: Readonly<Record<'payment' | 'refund' | 'order', readonly string[]>> = {
+  payment: [
+    'id',
+    'order_id',
+    'amount',
+    'currency',
+    'status',
+    'method',
+    'captured',
+    'amount_refunded',
+    'refund_status',
+    'error_code',
+    'error_reason',
+    'created_at',
+  ],
+  refund: ['id', 'payment_id', 'amount', 'currency', 'status', 'created_at'],
+  order: ['id', 'amount', 'amount_paid', 'currency', 'status', 'attempts', 'created_at'],
+};
+
+/**
+ * What payment_events stores of a webhook: the event, its time and the ids, amounts and statuses
+ * of the payment, refund and order. Shoppers' personal and card details are never kept.
+ */
+export function webhookRecord(body: unknown): Record<string, unknown> {
+  const out: Record<string, unknown> = { event: eventName(body) };
+  const created = at(body, 'created_at');
+  if (typeof created === 'number') out.created_at = created;
+  for (const [entity, fields] of Object.entries(KEEP)) {
+    const e = at(body, 'payload', entity, 'entity');
+    if (typeof e !== 'object' || e === null) continue;
+    const kept: Record<string, unknown> = {};
+    for (const f of fields) {
+      const v = (e as Record<string, unknown>)[f];
+      if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') kept[f] = v;
+    }
+    out[entity] = kept;
+  }
+  return out;
+}
+
 export function paymentsRouter(ctx: RouteContext): Router {
   const r = Router();
   const strict = limiter(ctx.rateLimits.checkout, { store: { db: ctx.db, name: 'payments' } });
@@ -281,7 +322,11 @@ export function paymentsRouter(ctx: RouteContext): Router {
     const { duplicate, confirmed } = await ctx.db.transaction(async (tx) => {
       const stored = await tx
         .insert(paymentEvents)
-        .values({ eventId: eventId.slice(0, 200), type: eventName(body), payload: body })
+        .values({
+          eventId: eventId.slice(0, 200),
+          type: eventName(body),
+          payload: webhookRecord(body),
+        })
         .onConflictDoNothing({ target: paymentEvents.eventId })
         .returning({ id: paymentEvents.id });
       if (stored.length === 0) return { duplicate: true, confirmed: null };

@@ -16,6 +16,14 @@ const optionalInt = (min: number, max: number) =>
     z.coerce.number().int().min(min).max(max).optional(),
   );
 
+/** Razorpay key mode from the key id; null when it isn't a Razorpay key. */
+export function razorpayMode(keyId: string | undefined): 'test' | 'live' | null {
+  if (!keyId) return null;
+  if (/^rzp_test_[A-Za-z0-9]+$/.test(keyId)) return 'test';
+  if (/^rzp_live_[A-Za-z0-9]+$/.test(keyId)) return 'live';
+  return null;
+}
+
 /** True when a postgres:// URL points at this machine. */
 function isLocalDatabase(url: string): boolean {
   try {
@@ -98,6 +106,14 @@ export const envSchema = z
     RAZORPAY_KEY_ID: optionalString,
     RAZORPAY_KEY_SECRET: optionalString,
     RAZORPAY_WEBHOOK_SECRET: optionalString,
+    /**
+     * Production refuses Razorpay test keys (test payments would confirm real orders) unless this
+     * is true, e.g. for a trial run on the deployed site before switching to live keys.
+     */
+    RAZORPAY_ALLOW_TEST_KEYS: z
+      .enum(['true', 'false', ''])
+      .default('false')
+      .transform((v) => v === 'true'),
 
     /**
      * Google sign-in (OAuth client of type "Web application"). Authorised redirect URI:
@@ -176,6 +192,30 @@ export const envSchema = z
             message: `${key} is required for Razorpay.`,
           });
         }
+      }
+      const mode = razorpayMode(env.RAZORPAY_KEY_ID);
+      if (env.RAZORPAY_KEY_ID && mode === null) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['RAZORPAY_KEY_ID'],
+          message: 'RAZORPAY_KEY_ID must start with rzp_test_ or rzp_live_ (Razorpay → API keys).',
+        });
+      }
+      if (env.NODE_ENV === 'production' && mode === 'test' && !env.RAZORPAY_ALLOW_TEST_KEYS) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['RAZORPAY_KEY_ID'],
+          message:
+            'Razorpay test keys are refused in production: test payments would confirm real orders. Use live keys, or set RAZORPAY_ALLOW_TEST_KEYS=true for a trial run.',
+        });
+      }
+      if (env.RAZORPAY_WEBHOOK_SECRET && env.RAZORPAY_WEBHOOK_SECRET.length < 16) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['RAZORPAY_WEBHOOK_SECRET'],
+          message:
+            'Use a long random webhook secret (at least 16 characters, e.g. openssl rand -hex 24).',
+        });
       }
     }
     if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)) {

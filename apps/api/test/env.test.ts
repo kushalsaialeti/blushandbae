@@ -69,9 +69,32 @@ describe('environment validation', () => {
         PAYMENT_PROVIDER: 'razorpay',
         RAZORPAY_KEY_ID: 'rzp_live_x',
         RAZORPAY_KEY_SECRET: 'secret',
-        RAZORPAY_WEBHOOK_SECRET: 'whsec',
+        RAZORPAY_WEBHOOK_SECRET: 'whsec_0123456789abcdef',
       }),
     ).toEqual([]);
+  });
+
+  it('checks the Razorpay keys’ form and mode', () => {
+    const rzp = {
+      PAYMENT_PROVIDER: 'razorpay',
+      RAZORPAY_KEY_ID: 'rzp_test_abc123',
+      RAZORPAY_KEY_SECRET: 'secret',
+      RAZORPAY_WEBHOOK_SECRET: 'whsec_0123456789abcdef',
+    };
+    expect(problems(rzp)).toEqual([]);
+    expect(problems({ ...rzp, RAZORPAY_KEY_ID: 'abc' }).join()).toMatch(/rzp_test_ or rzp_live_/);
+    expect(problems({ ...rzp, RAZORPAY_WEBHOOK_SECRET: 'short' }).join()).toMatch(
+      /long random webhook secret/,
+    );
+    const prod = {
+      ...rzp,
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgres://user:pass@db.example.com/blushandbae?sslmode=verify-full',
+      TRUST_PROXY: '2',
+    };
+    expect(problems(prod).join()).toMatch(/test keys are refused in production/);
+    expect(problems({ ...prod, RAZORPAY_ALLOW_TEST_KEYS: 'true' })).toEqual([]);
+    expect(problems({ ...prod, RAZORPAY_KEY_ID: 'rzp_live_abc123' })).toEqual([]);
   });
 
   describe('production safety', () => {
@@ -80,7 +103,7 @@ describe('environment validation', () => {
       PAYMENT_PROVIDER: 'razorpay',
       RAZORPAY_KEY_ID: 'rzp_live_x',
       RAZORPAY_KEY_SECRET: 'secret',
-      RAZORPAY_WEBHOOK_SECRET: 'whsec',
+      RAZORPAY_WEBHOOK_SECRET: 'whsec_0123456789abcdef',
       TRUST_PROXY: '2',
     };
     const remote = 'postgres://user:pass@db.example.com/blushandbae';
